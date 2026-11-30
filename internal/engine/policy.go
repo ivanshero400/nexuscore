@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/url"
 	"slices"
+	"strings"
 )
 
 // Policies is keyed by role alias and resource. Fields restrict projection,
@@ -61,9 +62,81 @@ func ValidatePolicies(s Spec, p Policies) error {
 	}
 	return nil
 }
+
+// restrictFields keeps projection, input and query validation on the same field set.
+func (v *recordView) restrictFields(fields []string) {
+	order := []string{"id"}
+	for _, name := range v.order[1:] {
+		if slices.Contains(fields, name) {
+			order = append(order, name)
+		} else {
+			delete(v.visible, name)
+		}
+	}
+	v.order = order
+}
+
+func roleDenied() *Error {
+	return &Error{Status: 403, Code: "forbidden", Message: "The project role does not grant this action."}
+}
+
+// AllowsOwner reports whether a fixed policy owner agrees with the verified session owner.
+func (g Grant) AllowsOwner(r Resource, user string) bool {
+	fixed, ok := g.Match[r.OwnerField]
+	if !ok || user == "" || r.OwnerField == "" {
+		return true
+	}
+	owner, ok := fixed.(string)
+	return ok && strings.EqualFold(owner, user)
+}
+
+// rowPredicates is shared by CRUD and every resource in a relationship query.
+func rowPredicates(r Resource, grant *Grant, user string, b *bindings) ([]string, error) {
+	var conditions []string
+	if user != "" && r.OwnerField != "" {
+		p, err := b.add(idField, user, false)
+		if err != nil {
+			return nil, err
+		}
+		conditions = append(conditions, quoted(r.OwnerField)+" = "+p)
+	}
+	if grant != nil {
+		for _, field := range r.Fields {
+			if val, ok := grant.Match[field.Name]; ok {
+				p, err := b.add(field, val, false)
+				if err != nil {
+					return nil, err
+				}
+				conditions = append(conditions, quoted(field.Name)+" = "+p)
+			}
+		}
+	}
+	return conditions, nil
+}
+
 func RecordsWithGrant(ctx context.Context, tx *sql.Tx, s Spec, grant Grant, resource, id, method string, q url.Values, body map[string]any) (any, error) {
 	if !slices.Contains(grant.Methods, method) {
-		return nil, &Error{Status: 403, Code: "forbidden", Message: "The project role does not grant this action."}
+		return nil, roleDenied()
 	}
 	return records(ctx, tx, s, resource, id, method, q, body, false, "", &grant)
+}
+
+// SessionPolicyRecords applies the named role and binds declared ownership to the authenticated user.
+func SessionPolicyRecords(ctx context.Context, tx *sql.Tx, s Spec, policies Policies, role, user, resource, id, method string, q url.Values, body map[string]any) (any, error) {
+	grant := policies[role][resource]
+	if !uuidPattern.MatchString(user) || !slices.Contains(grant.Methods, method) {
+		return nil, roleDenied()
+	}
+	return records(ctx, tx, s, resource, id, method, q, body, false, user, &grant)
+}
+
+// CheckSessionReceipt verifies the affected row is still available under the
+// original write permission. A write-only role can replay its own valid receipt.
+func CheckSessionReceipt(ctx context.Context, tx *sql.Tx, s Spec, grant Grant, user, resource, id, method string) error {
+	if !uuidPattern.MatchString(user) || !uuidPattern.MatchString(id) ||
+		(method != "POST" && method != "PATCH") || !slices.Contains(grant.Methods, method) {
+		return roleDenied()
+	}
+	_, err := records(ctx, tx, s, resource, id, "GET", url.Values{"fields": {"id"}}, nil, false, user, &grant)
+	return err
 }

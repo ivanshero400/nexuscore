@@ -6,6 +6,7 @@
 - [Arabic installation](docs/install-ar.md)
 - [JSON/YAML compiler CLI](docs/cli.md)
 - [Agent guides and scoped relation queries](docs/query.md)
+- [Account role assignment and session data access](docs/account-roles.md) (GET /v1/guides/account-roles)
 - [HTTP and MCP](mcp/README.md)
 - [Client SDKs](sdk/README.md)
 - [Server-side project functions through HTTP and SDKs](docs/worker.md) (GET /v1/guides/functions, MCP guide then run_function)

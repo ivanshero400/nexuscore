@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "completed_utc": "2026-11-30T19:52:33.431644+00:00",
+  "core_sha256": "88a21cb24a2affdf08607d170573ed72404b6e9d1c645e0a8ab281d3a19f8058",
+  "project_mode": "production",
+  "python": [
+    "get",
+    "set",
+    "revoke"
+  ],
+  "typescript": [
+    "get",
+    "set",
+    "revoke"
+  ],
+  "typescript_node": "v24.22.3",
+  "mcp_editor": [
+    "get",
+    "set",
+    "revoke"
+  ],
+  "mcp_session_statuses": [
+    403,
+    403,
+    403
+  ],
+  "mcp_read_only_denied_tools": [
+    "set_account_role",
+    "revoke_account_role"
+  ],
+  "revocation_observed_by_existing_session": true
+}

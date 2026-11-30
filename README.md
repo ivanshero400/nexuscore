@@ -28,6 +28,8 @@ PostgreSQL has no host port. Compose publishes the kernel on loopback. `docker c
 4. Assign a limited key to a backend integration, or use the project's auth flow and a user session in a browser. An owner-scoped resource uses `owner_field` on a required UUID field. Set `NEXUS_CORS_ORIGINS` on the server to the exact trusted web origins when using a separate frontend.
 5. Use `GET /v1/integrations/paypal/instructions` for PayPal's operation schemas, configuration names, examples and security rules. Provider credentials belong to the project server. Identity guides are available at `GET /v1/projects/{id}/auth/instructions?method=passkeys`.
 
+For a marketplace with buyer, seller or reviewer accounts, enable `session_access: "assigned_role"` in the project definition. Its editor assigns one declared policy to each verified account. Browser clients use their ordinary session token. Fetch `GET /v1/guides/account-roles` for the request shapes. [Account role guide](docs/account-roles.md)
+
 A minimal first definition submitted to the plan and apply endpoints:
 
 ```json

@@ -24,6 +24,18 @@ Both SDKs include project schema reads, projected data reads and writes, workflo
 
 To cancel a function request in a TypeScript runtime that supports `AbortSignal.any`, pass the caller's signal to `core.runFunction("quote", ["3"], signal)`. The SDK also enforces its 15-second transport deadline. If execution finishes before the core observes cancellation, the caller can lose the response. [Function execution and metrics](../docs/worker.md)
 
+## Account roles
+
+Use a trusted project editor client to inspect, assign or revoke a role for a verified project user UUID. PUT replaces the previous role, including for an already signed-in user in a frozen project. A cleared assignment returns `role: null`. Keep the editor client on the trusted backend. [Define and enable account roles](../docs/account-roles.md)
+
+| Operation | Python | TypeScript |
+| --- | --- | --- |
+| Inspect | `core.get_account_role(user_id)` | `await core.getAccountRole(userId)` |
+| Assign | `core.set_account_role(user_id, "seller")` | `await core.setAccountRole(userId, "seller")` |
+| Revoke | `core.revoke_account_role(user_id)` | `await core.revokeAccountRole(userId)` |
+
+Run `python3 tests/run_account_role_clients.py --core /absolute/path/to/nexus --output role-clients.json` from the source root to verify both SDKs and MCP. Use Node 24, Python 3.10+ and a local Docker daemon with `postgres:17-alpine` cached. The test creates and removes its own private project database.
+
 ## Generate typed project reads
 
 With the intended reader credential configured, run `python3 sdk/python/nexus_codegen.py python > project_client.py`. The generator reads the live visible schema. It emits resource-specific row types and typed `list_RESOURCE` and `get_RESOURCE` methods over the bundled transport. Fields are optional in read types because callers can select projections. Use the generated Python class with `ProjectClient.from_env()`.

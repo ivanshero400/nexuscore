@@ -39,41 +39,33 @@ type QueryPage struct {
 
 func queryAccess(r Resource, policies Policies, role, user string, b *bindings) (recordView, []string, error) {
 	v := viewOf(r, role == "editor")
-	var predicates []string
+	var grant *Grant
 	switch {
 	case role == "editor" || role == "reader" || role == "writer":
+		return v, nil, nil
 	case role == "user":
 		if r.OwnerField == "" || !uuidPattern.MatchString(user) {
 			return v, nil, queryDenied()
 		}
-		p, err := b.add(idField, user, false)
-		if err != nil {
-			return v, nil, err
-		}
-		predicates = append(predicates, quoted(r.OwnerField)+" = "+p)
-	case strings.HasPrefix(role, "role:"):
-		grant, ok := policies[strings.TrimPrefix(role, "role:")][r.Name]
-		if !ok || !slices.Contains(grant.Methods, "GET") {
+	case strings.HasPrefix(role, "role:"), strings.HasPrefix(role, "session:"):
+		name, session := strings.CutPrefix(role, "session:")
+		if !session {
+			name = strings.TrimPrefix(role, "role:")
+			user = "" // Service keys have no account ownership constraint.
+		} else if !uuidPattern.MatchString(user) {
 			return v, nil, queryDenied()
 		}
-		for name := range v.visible {
-			if name != "id" && !slices.Contains(grant.Fields, name) {
-				delete(v.visible, name)
-			}
+		g, ok := policies[name][r.Name]
+		if !ok || !slices.Contains(g.Methods, "GET") || !g.AllowsOwner(r, user) {
+			return v, nil, queryDenied()
 		}
-		for _, field := range r.Fields {
-			if val, ok := grant.Match[field.Name]; ok {
-				p, err := b.add(field, val, false)
-				if err != nil {
-					return v, nil, err
-				}
-				predicates = append(predicates, quoted(field.Name)+" = "+p)
-			}
-		}
+		v.restrictFields(g.Fields)
+		grant = &g
 	default:
 		return v, nil, queryDenied()
 	}
-	return v, predicates, nil
+	predicates, err := rowPredicates(r, grant, user, b)
+	return v, predicates, err
 }
 func queryDenied() *Error {
 	return &Error{Status: 403, Code: "forbidden", Message: "This credential cannot read the requested resource or relationship."}

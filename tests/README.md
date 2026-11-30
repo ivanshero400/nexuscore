@@ -453,3 +453,21 @@ python3 tests/run_restore_inventory.py --output .nexus/restore-inventory.json
 The first drill freezes two projects, verifies a password account in each and takes an instance backup with the source API stopped. It performs logout and consumes a magic link on the original installation after that backup, then restores privately through the shipped `ops/restore.sh`. It checks both the profile and a private note, including after reactivating the archived project. A new login must recover the original user and note. To reproduce historical behavior, supply `--baseline` and `--ops-dir` pointing to a trusted previous checkout's `ops` directory, and select a separate result file.
 
 The inventory drill uses the repository's real SQL schemas with synthetic authentication rows. It checks that each transient table was cleared, confirms the saved account, enrolled credentials and SMS accounting, and verifies that an incomplete recovery stays stopped. Both runners allocate their own internal Docker networks and remove only their fixture resources.
+
+### Named roles on verified account sessions
+
+On Linux with a local Docker daemon, a cached `postgres:17-alpine` image, Python 3.10+, Node.js 24 and the Go version from `go.mod`, run the following from the repository root. The client drill also runs a native TypeScript client and the real stdio MCP server.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/roles-core ./cmd/nexus
+go build -o .nexus/roles-sign ./cmd/nexus-sign
+python3 tests/run_session_roles.py --core .nexus/roles-core --output .nexus/session-roles.json
+python3 tests/run_session_role_updates.py --core .nexus/roles-core --signer .nexus/roles-sign --output .nexus/role-updates.json
+python3 tests/run_account_role_clients.py --core .nexus/roles-core --output .nexus/role-clients.json
+python3 tests/run_session_role_traffic.py --core .nexus/roles-core --output .nexus/role-traffic.json
+```
+
+The first runner compares two marketplaces from verified account sessions, then changes and revokes assignments on frozen projects while the clients keep their tokens. To include the compatibility check on the same database, pass `--previous-core /absolute/path/to/previous/nexus` to that runner. To record the legacy baseline separately, use the previous executable as `--core` with `--baseline` and a separate output file. The signed-update runner checks policy narrowing, alias retirement, restart, mode changes and project transfer. Each runner allocates and removes its own private PostgreSQL fixture.
+
+The traffic drill offers 250, 600 and 1,000 reads/s in three short stages while a project editor revokes and restores one assignment. It compares both replicas using per-request dispatch timestamps and reports in-flight responses and skipped arrivals separately.

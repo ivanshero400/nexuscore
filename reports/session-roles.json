@@ -1,0 +1,41 @@
+{
+  "mode": "acceptance",
+  "started_utc": "2026-11-30T19:52:09.589177+00:00",
+  "core_sha256": "88a21cb24a2affdf08607d170573ed72404b6e9d1c645e0a8ab281d3a19f8058",
+  "frozen_projects": 3,
+  "verified_accounts": 4,
+  "api_replicas": 3,
+  "observed": {
+    "unassigned_listing_http": 403,
+    "foreign_account_grant_http": 404,
+    "unknown_role_http": 400,
+    "receipt_outside_filter_http": 404,
+    "receipt_other_owner_http": 404,
+    "seller_rows": 2,
+    "reviewer_rows": 3,
+    "owned_join": {
+      "name": "first"
+    },
+    "foreign_join": null,
+    "market_inventory_rows": 5,
+    "old_cursor_after_role_change_http": 400,
+    "write_replay_after_role_change_http": 403,
+    "listing_after_revoke_http": 403,
+    "write_replay_after_revoke_http": 403,
+    "audit_changes": {
+      "assigned": 3,
+      "revoked": 1
+    },
+    "unassigned_schema_empty": true,
+    "revoked_schema_empty": true,
+    "sibling_session_available": true,
+    "other_project_session_available": true
+  },
+  "mixed_version": {
+    "previous_core_sha256": "83e63340348228790d6ab2d1377003ecdae5804d861f39a00a5dad6c76d62faa",
+    "previous_replica_opted_in_owner_read_http": 500,
+    "previous_replica_legacy_owner_read_http": 200
+  },
+  "frozen_definitions_preserved": true,
+  "result": "passed"
+}

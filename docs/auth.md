@@ -58,7 +58,9 @@ Registration checks the sixteen-key limit at both start and finish. Two enrollme
 
 ### Using a session with project data
 
-Send `Authorization: Bearer <access_token>`. Sessions last eight hours. A resource with an `owner_field` referencing a required UUID field permits end-user CRUD on that user's rows. The server assigns it from the authenticated user. Mark the owner field private to omit it from responses. References to other owned resources require matching ownership. Resources without an owner field deny application sessions. Use a confidential backend to operate service credentials. Put the exact frontend origin in the core's CORS allowlist for cross-origin browser calls.
+Send `Authorization: Bearer <access_token>`. Sessions last eight hours. In the default session mode, a resource with an `owner_field` referencing a required UUID field permits end-user CRUD on that user's rows. The server assigns it from the authenticated user. Mark the owner field private to omit it from responses. References to other owned resources require matching ownership. In this mode resources without an owner field deny application sessions. Use a confidential backend to operate service credentials. Put the exact frontend origin in the core's CORS allowlist for cross-origin browser calls.
+
+Projects with `session_access` set to `assigned_role` require the user's assigned policy for record access. Where a resource declares an owner, the session must also match that owner. An explicitly granted resource without an owner field uses the policy's row match. Editors can assign and revoke roles for existing sessions. [Account roles](account-roles.md)
 
 ### Session checks from a shared backend
 

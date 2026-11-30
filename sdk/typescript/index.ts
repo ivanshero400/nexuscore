@@ -12,7 +12,8 @@ export interface Field {
   references?: string;
 }
 export interface Resource { name: string; fields: Field[]; owner_field?: string; realtime?: boolean }
-export interface Spec { resources: Resource[]; workflows?: JSONValue; functions?: JSONValue; policies?: JSONValue }
+export interface AccountRole { user_id: string; role: string | null }
+export interface Spec { session_access?: "assigned_role"; resources: Resource[]; workflows?: JSONValue; functions?: JSONValue; policies?: JSONValue }
 export interface Schema { version: number; mode: string; spec: Spec }
 
 export class NexusError extends Error {
@@ -97,6 +98,21 @@ export class NexusClient {
   create<T = unknown>(resource: string, data: Record<string, JSONValue>, idempotencyKey?: string) { return this.request<T>("POST", this.base + "/data/" + segment(resource), data, undefined, idempotencyKey); }
   update<T = unknown>(resource: string, id: string, data: Record<string, JSONValue>) { return this.request<T>("PATCH", this.base + "/data/" + segment(resource) + "/" + segment(id), data); }
   remove(resource: string, id: string) { return this.request("DELETE", this.base + "/data/" + segment(resource) + "/" + segment(id)); }
+  private accountRolePath(userId: string) {
+    if (userId.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(segment(userId))) {
+      throw new Error("Expected a project user UUID");
+    }
+    return this.base + "/users/" + userId + "/role";
+  }
+  getAccountRole(userId: string) {
+    return this.request<AccountRole>("GET", this.accountRolePath(userId));
+  }
+  setAccountRole(userId: string, role: string) {
+    return this.request<AccountRole>("PUT", this.accountRolePath(userId), { role });
+  }
+  revokeAccountRole(userId: string) {
+    return this.request<AccountRole>("DELETE", this.accountRolePath(userId));
+  }
   openapi() { return this.request("GET", this.base + "/openapi"); }
   guide(topic = "index") { return this.request("GET", "/v1/guides/" + segment(topic)); }
   metrics() { return this.request("GET", this.base + "/metrics"); }

@@ -85,6 +85,29 @@ func releaseReceiptContract() obj {
 	return obj{"get": read}
 }
 
+func accountRoleContract(policies engine.Policies) obj {
+	role := obj{"type": "string", "description": "Alias of a named policy in the installed definition."}
+	if len(policies) > 0 {
+		names := make([]string, 0, len(policies))
+		for name := range policies {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		role["enum"] = names
+	}
+	userID := obj{"type": "string", "format": "uuid"}
+	output := obj{"type": "object", "required": []string{"user_id", "role"}, "additionalProperties": false,
+		"properties": obj{"user_id": userID, "role": obj{"type": []string{"string", "null"}}}}
+	input := obj{"type": "object", "required": []string{"role"}, "additionalProperties": false, "properties": obj{"role": role}}
+	set := contract("assign_account_role", output, input)
+	set["description"] = "Assign one named policy to a verified account in an assigned_role project. Requires the project editor."
+	return obj{
+		"parameters": []obj{{"in": "path", "name": "user", "required": true, "schema": userID}},
+		"get":        contract("get_account_role", output, nil), "put": set,
+		"delete": contract("revoke_account_role", output, nil),
+	}
+}
+
 func recordPaths(paths, models obj, res engine.Resource, methods []string, managed map[string]bool) {
 	props, writeProps := obj{}, obj{}
 	required := []string{}
@@ -133,44 +156,59 @@ func recordPaths(paths, models obj, res engine.Resource, methods []string, manag
 		paths[path+"/{id}"] = item
 	}
 }
+func addRecordContracts(paths, models obj, s state, role, user string) error {
+	v, err := visible(s, role, "", user)
+	if err != nil {
+		return err
+	}
+	owners := make(map[string]string, len(s.Spec.Resources))
+	for _, source := range s.Spec.Resources {
+		owners[source.Name] = source.OwnerField
+	}
+	kind, alias, _ := strings.Cut(role, ":")
+	for _, res := range v.Spec.Resources {
+		methods := []string{"GET", "POST", "PATCH", "DELETE"}
+		managed := map[string]bool{}
+		if (role == "user" || kind == "session") && owners[res.Name] != "" {
+			managed[owners[res.Name]] = true
+		}
+		switch kind {
+		case "deploy":
+			continue
+		case "reader":
+			methods = []string{"GET"}
+		case "role", "session":
+			g := s.Spec.Policies[alias][res.Name]
+			methods = g.Methods
+			for k := range g.Match {
+				managed[k] = true
+			}
+		}
+		recordPaths(paths, models, res, methods, managed)
+	}
+	return nil
+}
+
 func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
-	return a.transaction(r, false, func(_ *sql.Tx, s state) (any, error) {
+	return a.transaction(r, false, func(tx *sql.Tx, s state) (any, error) {
+		role, err := effectiveSessionRole(r.Context(), tx, s, c)
+		if err != nil {
+			return nil, err
+		}
 		paths, models := obj{}, obj{}
-		if c.Role == "editor" || c.Role == "deploy" {
+		if role == "editor" || role == "deploy" {
 			paths["/releases/{sha256}"] = releaseReceiptContract()
 		}
-		if !strings.HasPrefix(c.Role, "function:") && !strings.HasPrefix(c.Role, "operation:") {
-			v, e := visible(s, c.Role, "")
-			if e != nil {
-				return nil, e
-			}
-			for _, res := range v.Spec.Resources {
-				methods := []string{"GET", "POST", "PATCH", "DELETE"}
-				managed := map[string]bool{}
-				switch {
-				case c.Role == "deploy":
-					continue
-				case c.Role == "reader":
-					methods = []string{"GET"}
-				case c.Role == "user":
-					for _, source := range s.Spec.Resources {
-						if source.Name == res.Name {
-							managed[source.OwnerField] = true
-							break
-						}
-					}
-				case strings.HasPrefix(c.Role, "role:"):
-					g := s.Spec.Policies[strings.TrimPrefix(c.Role, "role:")][res.Name]
-					methods = g.Methods
-					for k := range g.Match {
-						managed[k] = true
-					}
-				}
-				recordPaths(paths, models, res, methods, managed)
+		if role == "editor" {
+			paths["/users/{user}/role"] = accountRoleContract(s.Spec.Policies)
+		}
+		if !strings.HasPrefix(role, "function:") && !strings.HasPrefix(role, "operation:") {
+			if err := addRecordContracts(paths, models, s, role, c.ID); err != nil {
+				return nil, err
 			}
 		}
 		for name, w := range s.Spec.Workflows {
-			if c.Role != "editor" && c.Role != "operation:"+name {
+			if role != "editor" && role != "operation:"+name {
 				continue
 			}
 			props := obj{}
@@ -183,7 +221,7 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 			paths["/operations/"+name] = obj{"post": contract("run_operation_"+name, obj{"type": "object"}, obj{"type": "object", "properties": props, "required": required, "additionalProperties": false})}
 		}
 		for name, fn := range s.Spec.Functions {
-			if c.Role != "editor" && c.Role != "function:"+name {
+			if role != "editor" && role != "function:"+name {
 				continue
 			}
 			integerString := obj{"type": "string", "pattern": "^[+-]?[0-9]+$", "description": "Signed 64-bit decimal integer"}

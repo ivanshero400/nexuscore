@@ -1,0 +1,24 @@
+{
+  "mode": "baseline",
+  "started_utc": "2026-11-30T19:45:53.219373+00:00",
+  "core_sha256": "83e63340348228790d6ab2d1377003ecdae5804d861f39a00a5dad6c76d62faa",
+  "frozen_projects": 2,
+  "verified_accounts": 3,
+  "api_replicas": 2,
+  "legacy": {
+    "editor_assignment_http": 404,
+    "session_catalog_http": 404,
+    "session_listing_titles": [
+      "A",
+      "Joint",
+      "Unlisted"
+    ],
+    "service_listing_titles": [
+      "A",
+      "B",
+      "Joint"
+    ]
+  },
+  "frozen_definitions_preserved": true,
+  "result": "passed"
+}

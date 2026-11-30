@@ -412,3 +412,26 @@ Restoring an older backup with the previous script reactivated both a logged-out
 The complete PostgreSQL-backed Go suite passed 253 tests and subtests. Race detection passed in six packages and `go vet ./...` passed. The six-account ebook marketplace completed its 79 gateway and 28 direct checks on the rebuilt image. After updating the local preview, its database container, projected product schema and sample row were preserved, and HTTP and read-only MCP served the same recovery guide.
 
 [Measured comparison and limits](recovery.md#end-user-sessions-after-logical-restore) · [Operator procedure](../docs/backup.md#end-user-access-after-logical-restore)
+
+## Named roles for verified accounts
+
+Projects can opt in with `"session_access": "assigned_role"`. The editor assigns one declared data role to a verified account UUID. In this mode an account starts with no data grants. Data reads and writes use the current assignment, including when the account keeps its existing session across API replicas. PostgreSQL applies both the grant's row predicate and the account's ownership clause when the resource declares an owner. Ordinary projects retain their previous owner-session behavior.
+
+| Request or state transition | Observed through the shipped Linux image |
+| --- | --- |
+| Previous core | The editor assignment path returned 404. A seller session could read an owned unpublished listing and could not use the role's ownerless catalog grant. |
+| Seller grant on a frozen marketplace | The seller read two eligible owned listings, had the declared field projection and could access the released catalog. A second seller read only their own listing. A relationship to another user's imprint was absent from the joined result. |
+| Change and revoke on another replica | Switching to reviewer narrowed fields. The seller's previous pagination cursor returned 400 and an earlier seller write replay returned 403. After revocation the existing session received 403 and its resource schema and OpenAPI data paths were empty. The neighbouring project and the other seller still worked. |
+| Replay after an editor changed the row | A projected PATCH receipt returned 404 after the record left the grant's row predicate. A POST receipt returned 404 after the record moved to another owner. Restoring eligibility returned the original receipt without another write. |
+| Mixed-version API traffic | An API from the previous release returned 500 on the opted-in project's protected data, and 200 on its separate legacy project's owned record. The tagged active state prevents old replicas from falling back to a broader owner-only policy. Upgrade all serving replicas before enabling the mode. |
+| Five signed policy changes | Narrowing fields took effect on an existing session. Deleting and reintroducing an alias left the account unassigned, even after API restart. Disabling the mode restored legacy owner access. Re-enabling it required a new grant. Six history entries retained the public definition format and a new portable import carried no user assignments. |
+
+The independent six-account ebook marketplace exercised a direct reviewer session. It saw two, one and then zero pending shops as the owner approved them. An ordinary buyer and the same reviewer session after revocation both received HTTP 403. The scenario completed 79 gateway and 36 direct HTTP requests. Both buyers downloaded the expected EPUB files after confirmation by the local merchant simulator.
+
+Python, TypeScript and stdio MCP clients each read, assigned and revoked a role on a frozen project through the same API. The end-user credential received 403 on all three administrative operations. Read-only MCP exposed the lookup and refused both mutations.
+
+During a separate seven-second run, 16 clients offered 250, 600 and 1,000 reads/s against two replicas. All 666 target reads started after the revoke acknowledgement and before re-grant returned 403. All 1,236 target reads started after the new grant's acknowledgement returned the expected scoped row. Every neighbour read returned its own projected data. The generator completed 4,638 of 4,700 scheduled requests and skipped 62 arrivals in the middle stage. The last three-second stage completed all 3,000 scheduled reads, with a P95 of 9.214 ms. Across the full ramp the P50/P95/P99 were 4.370/9.792/20.717 ms. Requests already in flight during a transition are counted separately. [Load and revocation results](session-role-traffic.json)
+
+All 267 PostgreSQL-backed Go tests and subtests passed. The eight-package race run, `go vet ./...` and the stdio MCP protocol tests passed. The previous bookstore fixture and the logical session-restore drill also completed with the new image. The database container and store projection were preserved during the private preview upgrade, and its HTTP and MCP account-role recipes matched.
+
+[Role setup and HTTP contract](../docs/account-roles.md) · [Reproduction commands](../tests/README.md#named-roles-on-verified-account-sessions) · [Previous core](session-roles-baseline.json) · [Scoped access and mixed versions](session-roles.json) · [Signed changes](session-role-updates.json) · [Client results](account-role-clients.json) · [Bookstore results](ebook-account-roles.json)

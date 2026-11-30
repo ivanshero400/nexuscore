@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -243,28 +242,21 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 	}
 	v := viewOf(selected, privileged)
 	if grant != nil {
-		order := []string{"id"}
-		for _, name := range v.order {
-			if name == "id" {
-				continue
-			}
-			if !slices.Contains(grant.Fields, name) {
-				delete(v.visible, name)
-			} else {
-				order = append(order, name)
-			}
+		if !grant.AllowsOwner(selected, user) {
+			return nil, roleDenied()
 		}
-		v.order = order
+		v.restrictFields(grant.Fields)
 		for k := range grant.Match {
 			if _, attempt := body[k]; attempt {
 				return nil, unknownField(k)
 			}
 		}
 	}
-	if user != "" && selected.OwnerField == "" {
+	owned := user != "" && selected.OwnerField != ""
+	if user != "" && !owned && grant == nil {
 		return nil, missing()
 	}
-	if user != "" {
+	if owned {
 		if _, provided := body[selected.OwnerField]; provided {
 			return nil, unknownField(selected.OwnerField)
 		}
@@ -275,34 +267,24 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 	}
 	var b bindings
 	target := table(resource)
-	ownerWhere := ""
-	if user != "" && method != "POST" {
-		p, _ := b.add(idField, user, false)
-		ownerWhere = quoted(selected.OwnerField) + " = " + p
-	}
-	if grant != nil && method != "POST" {
-		var conditions []string
-		for _, f := range selected.Fields {
-			if val, ok := grant.Match[f.Name]; ok {
-				p, e := b.add(f, val, false)
-				if e != nil {
-					return nil, e
-				}
-				conditions = append(conditions, quoted(f.Name)+" = "+p)
-			}
+	var rowWhere string
+	if method != "POST" {
+		conditions, err := rowPredicates(selected, grant, user, &b)
+		if err != nil {
+			return nil, err
 		}
-		ownerWhere = strings.Join(conditions, " AND ")
+		rowWhere = strings.Join(conditions, " AND ")
 	}
 	if method == "GET" && id == "" {
 		tail, err := v.listSQL(q, &b)
 		if err != nil {
 			return nil, err
 		}
-		if ownerWhere != "" {
+		if rowWhere != "" {
 			if strings.HasPrefix(tail, " WHERE ") {
-				tail = " WHERE " + ownerWhere + " AND " + strings.TrimPrefix(tail, " WHERE ")
+				tail = " WHERE " + rowWhere + " AND " + strings.TrimPrefix(tail, " WHERE ")
 			} else {
-				tail = " WHERE " + ownerWhere + tail
+				tail = " WHERE " + rowWhere + tail
 			}
 		}
 		stmt := "SELECT row_to_json(r)::text FROM (SELECT " + projection + " FROM " + target + tail + ") AS r"
@@ -333,24 +315,26 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 		return nil, invalid("id", "A UUID is required.")
 	}
 	stmt := ""
-	ownerSuffix := ""
-	if ownerWhere != "" {
-		ownerSuffix = " AND " + ownerWhere
+	rowSuffix := ""
+	if rowWhere != "" {
+		rowSuffix = " AND " + rowWhere
 	}
-	if user != "" {
-		// The owner is set by this function; ordinary validation must ignore this
-		// server-managed field even when a schema marks it required and public.
+	if owned {
 		delete(v.visible, selected.OwnerField)
-		if method == "POST" || method == "PATCH" || method == "PUT" {
-			if err := checkOwnedReferences(ctx, tx, s, v, body, user); err != nil {
-				return nil, err
-			}
+	}
+	if user != "" && (method == "POST" || method == "PATCH" || method == "PUT") {
+		var defaults map[string]any
+		if method == "POST" && grant != nil {
+			defaults = grant.Match
+		}
+		if err := checkOwnedReferences(ctx, tx, s, v, body, defaults, user); err != nil {
+			return nil, err
 		}
 	}
 	switch method {
 	case "GET":
 		p, _ := b.add(idField, id, true)
-		stmt = "SELECT row_to_json(r)::text FROM (SELECT " + projection + " FROM " + target + " WHERE id = " + p + ownerSuffix + ") AS r"
+		stmt = "SELECT row_to_json(r)::text FROM (SELECT " + projection + " FROM " + target + " WHERE id = " + p + rowSuffix + ") AS r"
 	case "POST":
 		if id != "" {
 			return nil, invalid("id", "Create a record on the collection endpoint.")
@@ -364,6 +348,9 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 		if grant != nil && err == nil {
 			for _, f := range selected.Fields {
 				if val, ok := grant.Match[f.Name]; ok {
+					if owned && f.Name == selected.OwnerField {
+						continue
+					}
 					bound, e := b.add(f, val, false)
 					if e != nil {
 						return nil, e
@@ -381,7 +368,7 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 			return nil, &Error{Status: 500, Code: "id_generation_failed", Message: "Could not create a record identifier."}
 		}
 		p, _ := b.add(idField, newUUID, false)
-		if user != "" {
+		if owned {
 			ownerParam, _ := b.add(idField, user, false)
 			names = append(names, quoted(selected.OwnerField))
 			params = append(params, ownerParam)
@@ -405,13 +392,13 @@ func records(ctx context.Context, tx *sql.Tx, s Spec, resource, id, method strin
 			assignments[i] = names[i] + " = " + params[i]
 		}
 		p, _ := b.add(idField, id, true)
-		stmt = "WITH changed AS (UPDATE " + target + " SET " + strings.Join(assignments, ", ") + " WHERE id = " + p + ownerSuffix + " RETURNING " + projection + ") SELECT row_to_json(r)::text FROM changed AS r"
+		stmt = "WITH changed AS (UPDATE " + target + " SET " + strings.Join(assignments, ", ") + " WHERE id = " + p + rowSuffix + " RETURNING " + projection + ") SELECT row_to_json(r)::text FROM changed AS r"
 	case "DELETE":
 		if id == "" {
 			return nil, invalid("id", "Deleting a record requires its identifier.")
 		}
 		p, _ := b.add(idField, id, true)
-		stmt = "WITH changed AS (DELETE FROM " + target + " WHERE id = " + p + ownerSuffix + " RETURNING id) SELECT row_to_json(r)::text FROM changed AS r"
+		stmt = "WITH changed AS (DELETE FROM " + target + " WHERE id = " + p + rowSuffix + " RETURNING id) SELECT row_to_json(r)::text FROM changed AS r"
 	default:
 		return nil, &Error{Status: 405, Code: "method_not_allowed", Message: "This record operation is unsupported."}
 	}

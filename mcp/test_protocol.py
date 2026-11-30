@@ -43,6 +43,27 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(attempt["error"]["code"], -32602)
         self.assertEqual(client.methods, ["GET"])
 
+    def test_read_only_membership_tools(self):
+        from server import Server
+
+        class Reader:
+            def get_account_role(self, user_id):
+                return {"user_id": user_id, "role": "seller"}
+
+        session = Server(Reader(), read_only=True)
+        session.dispatch("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {}})
+        names = {item["name"] for item in session.dispatch("tools/list", {})["tools"]}
+        self.assertIn("get_account_role", names)
+        user = "ba753729-5906-40f4-99f7-3141003bc324"
+        read = session.dispatch("tools/call", {"name": "get_account_role", "arguments": {"user_id": user}})
+        self.assertEqual(json.loads(read["content"][0]["text"]), {"user_id": user, "role": "seller"})
+        for name, args in (("set_account_role", {"user_id": user, "role": "seller"}),
+                           ("revoke_account_role", {"user_id": user})):
+            self.assertNotIn(name, names)
+            reply = session.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                    "params": {"name": name, "arguments": args}})
+            self.assertEqual(reply["error"]["code"], -32602)
+
     def test_negotiation_tools_and_resources(self):
         init = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
         methods = [

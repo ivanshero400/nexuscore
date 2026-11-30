@@ -229,7 +229,7 @@ func (s *Store) provision(ctx context.Context, id, environment, editor, deploy s
 	}
 	defer t.Rollback()
 	stmts := []string{"REVOKE ALL ON DATABASE " + dbname + " FROM PUBLIC", "GRANT CONNECT ON DATABASE " + dbname + " TO " + runtime + "," + migrator,
-		"REVOKE ALL ON SCHEMA public FROM PUBLIC", projectSQL, eventsSQL, "GRANT SELECT,INSERT,UPDATE ON nexus.schedule_ticks TO " + runtime, "GRANT SELECT,INSERT ON nexus.events TO " + runtime, identity.MigrationSQL, identity.Grants(runtime),
+		"REVOKE ALL ON SCHEMA public FROM PUBLIC", projectSQL, eventsSQL, "GRANT SELECT,INSERT,UPDATE ON nexus.schedule_ticks TO " + runtime, "GRANT SELECT,INSERT ON nexus.events TO " + runtime, identity.MigrationSQL, identity.Grants(runtime, migrator),
 		"ALTER SCHEMA app OWNER TO " + migrator,
 		"GRANT USAGE ON SCHEMA app,nexus TO " + runtime,
 		"GRANT USAGE ON SCHEMA nexus TO " + migrator,

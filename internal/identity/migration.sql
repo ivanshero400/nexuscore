@@ -6,6 +6,11 @@ CREATE TABLE IF NOT EXISTS nexus.auth_users (
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((password_hash IS NULL) = (password_salt IS NULL))
 );
+CREATE TABLE IF NOT EXISTS nexus.auth_user_roles (
+  user_id uuid PRIMARY KEY REFERENCES nexus.auth_users(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role COLLATE "C" ~ '^[a-z][a-z0-9_]{0,47}$')
+);
+CREATE INDEX IF NOT EXISTS auth_user_roles_role ON nexus.auth_user_roles(role);
 CREATE TABLE IF NOT EXISTS nexus.auth_sessions (
   digest bytea PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES nexus.auth_users(id) ON DELETE CASCADE,

@@ -55,7 +55,14 @@ func (a *API) queryRecords(r *http.Request, c store.Credential) (any, error) {
 	}
 	project := r.PathValue("id")
 	return a.transaction(r, false, func(tx *sql.Tx, s state) (any, error) {
-		binding, err := release.Digest([]any{"query.v1", project, c.ID, c.Role, s.Version, q})
+		role, err := effectiveSessionRole(r.Context(), tx, s, c)
+		if err != nil {
+			return nil, err
+		}
+		if role == "session:" {
+			return nil, forbidden
+		}
+		binding, err := release.Digest([]any{"query.v1", project, c.ID, role, s.Version, q})
 		if err != nil {
 			return nil, invalid
 		}
@@ -71,7 +78,7 @@ func (a *API) queryRecords(r *http.Request, c store.Credential) (any, error) {
 				return nil, err
 			}
 		}
-		page, anchor, err := engine.RelatedPage(r.Context(), tx, s.Spec.Spec, s.Spec.Policies, c.Role, c.ID, q, after)
+		page, anchor, err := engine.RelatedPage(r.Context(), tx, s.Spec.Spec, s.Spec.Policies, role, c.ID, q, after)
 		if err != nil {
 			return nil, err
 		}

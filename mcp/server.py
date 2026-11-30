@@ -48,6 +48,12 @@ TOOLS = [
          {"name": S, "data": O, "idempotency_key": S}, ["name", "data", "idempotency_key"]),
     tool("guide", "Fetch a single core recipe with request, response, security and examples. Use index to list topics.", {"topic": S}, ["topic"], True),
     tool("identity_instructions", "Read a single project sign-in recipe, with setup and session instructions.", {"method":{"type":"string","enum":["email","oauth","phone","passkeys"]}}, ["method"], True),
+    tool("get_account_role", "Read one verified account's assigned policy with this project's editor credential.",
+         {"user_id": {"type": "string", "format": "uuid"}}, ["user_id"], True),
+    tool("set_account_role", "Assign or replace a verified account's declared role. Requires a project editor.",
+         {"user_id": {"type": "string", "format": "uuid"}, "role": S}, ["user_id", "role"]),
+    tool("revoke_account_role", "Remove the account's role in this project. Requires a project editor.",
+         {"user_id": {"type": "string", "format": "uuid"}}, ["user_id"]),
     tool("metrics", "Read project latency samples, request counters and DB pool usage.", {}, [], True),
     tool("identity_providers", "Read configured public identity provider names and supported sign-in actions.", {}, [], True),
     tool("generate_tests", "Generate a read-only executable Python contract test from the visible OpenAPI document.", {"resource": S}, [], True),
@@ -142,6 +148,8 @@ def call_tool(c, name, a):
         return nexus_archives.restore(c,a["archive_id"])
     if name == "create_project":
         return c.create_project(a["name"])
+    if name in ("get_account_role", "set_account_role", "revoke_account_role"):
+        return getattr(c, name)(**a)
     if name == "check_resource":
         resource = a["resource"]
         results = []

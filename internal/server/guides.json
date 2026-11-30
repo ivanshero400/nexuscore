@@ -218,7 +218,7 @@
       {
         "method": "POST",
         "path": "/v1/projects/{id}/query",
-        "credential": "editor, reader, writer, role with GET grants, or end-user session for owned resources",
+        "credential": "editor, reader, writer, role with GET grants, legacy session for owned resources, or session assigned a role with GET grants",
         "request": {
           "resource": "resource name",
           "fields": "1 to 32 permitted fields",
@@ -337,7 +337,150 @@
     "related": [
       "schemas",
       "auth",
-      "workflows"
+      "workflows",
+      "account-roles"
+    ]
+  },
+  "account-roles": {
+    "title": "Assign a named data policy to a verified user",
+    "setup": [
+      "Upgrade all API replicas for this project first. The versioned definition makes older replicas fail closed on definition-backed requests after the mode is enabled. Set spec.session_access to assigned_role in the complete desired definition. Review the plan and apply in development. Frozen projects require a signed release to change the definition.",
+      "With assigned_role enabled, an unassigned session has no project record grants. Profile and personal inbox access continue. Omitting session_access keeps legacy owner-only data access.",
+      "After verifying seller eligibility, a trusted backend uses the user UUID returned by this project’s auth/me and assigns one declared alias with its project editor key. PUT replaces the current assignment. Work with the current alias through GET and DELETE."
+    ],
+    "security": [
+      "Keep editor and service keys on the trusted server. A client uses its ordinary verified session. Select the alias from operator-approved policies. Ignore roles and user IDs supplied as proof of entitlement by the applicant.",
+      "On an owned resource, a session must satisfy both the role policy and ownership. The core sets the owner on insert. A resource without an owner field can expose all rows that satisfy the policy. Check each participating resource in a relationship query.",
+      "Assignment changes apply to the next request with an existing session and work after freeze. Removing an alias clears its assignments. Disabling assigned-role mode clears all assignments. Re-enabling needs fresh assignments. Full SQL restore brings back the assignments at backup time. Reconcile subsequent revocations before reopening access. Portable exports omit account assignments."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/plan",
+        "credential": "project editor",
+        "example": {
+          "base_version": 0,
+          "spec": {
+            "session_access": "assigned_role",
+            "resources": [
+              {
+                "name": "listings",
+                "owner_field": "seller_id",
+                "fields": [
+                  {
+                    "name": "seller_id",
+                    "type": "uuid",
+                    "private": true,
+                    "required": true
+                  },
+                  {
+                    "name": "title",
+                    "type": "text",
+                    "required": true
+                  },
+                  {
+                    "name": "stage",
+                    "type": "text",
+                    "private": true,
+                    "required": true
+                  }
+                ]
+              }
+            ],
+            "policies": {
+              "seller": {
+                "listings": {
+                  "methods": [
+                    "GET",
+                    "POST",
+                    "PATCH"
+                  ],
+                  "fields": [
+                    "title"
+                  ],
+                  "match": {
+                    "stage": "draft"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "response": {
+          "changes": "definition changes for review",
+          "session_access_review": {
+            "mode_change": "require_assignment when enabling",
+            "clear_all_assignments": "true when disabling",
+            "revoked_roles": "aliases retired when keeping assigned_role"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/auth/me",
+        "credential": "applicant session",
+        "response": {
+          "id": "verified project user UUID"
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "request": {
+          "role": "installed policy alias"
+        },
+        "example": {
+          "role": "seller"
+        },
+        "response": {
+          "user_id": "project user UUID",
+          "role": "assigned policy alias or null"
+        },
+        "errors": {
+          "unknown_role": "HTTP 400. Check the alias in the installed definition.",
+          "session_role_mode_required": "HTTP 409. Enable assigned_role before assigning accounts.",
+          "not_found": "HTTP 404. Select an existing user in this project."
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "response": {
+          "user_id": "project user UUID",
+          "role": "assigned policy alias or null"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "response": {
+          "user_id": "project user UUID",
+          "role": null
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/data/listings",
+        "credential": "session assigned seller in example definition",
+        "example": {
+          "title": "Selected Poems"
+        },
+        "response": {
+          "id": "record UUID",
+          "title": "Selected Poems"
+        }
+      }
+    ],
+    "related": [
+      "permissions",
+      "auth",
+      "queries",
+      "releases",
+      "transfer",
+      "backup-recovery"
     ]
   },
   "auth": {
@@ -470,7 +613,8 @@
       }
     ],
     "related": [
-      "permissions"
+      "permissions",
+      "account-roles"
     ]
   },
   "workflows": {

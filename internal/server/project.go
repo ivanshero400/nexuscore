@@ -20,8 +20,9 @@ import (
 )
 
 type Definition struct {
-	Triggers  map[string]Trigger  `json:"triggers,omitempty"`
-	Schedules map[string]Schedule `json:"schedules,omitempty"`
+	SessionAccess sessionAccessMode   `json:"session_access,omitempty"`
+	Triggers      map[string]Trigger  `json:"triggers,omitempty"`
+	Schedules     map[string]Schedule `json:"schedules,omitempty"`
 	engine.Spec
 	Policies  engine.Policies `json:"policies,omitempty"`
 	Functions Functions       `json:"functions,omitempty"`
@@ -40,9 +41,7 @@ func fetch(ctx context.Context, t *sql.Tx) (state, error) {
 	var b []byte
 	e := t.QueryRowContext(ctx, "SELECT version,mode,spec,digest,release_target FROM nexus.state WHERE singleton").Scan(&s.Version, &s.Mode, &b, &s.Digest, &s.Target)
 	if e == nil {
-		d := json.NewDecoder(bytes.NewReader(b))
-		d.UseNumber()
-		e = d.Decode(&s.Spec)
+		s.Spec, e = decodeStoredDefinition(b)
 	}
 	return s, e
 }
@@ -73,8 +72,17 @@ func (a *API) transaction(r *http.Request, migration bool, f func(*sql.Tx, state
 	}
 	return result, nil
 }
-func visible(s state, role, resource string) (state, error) {
+func visible(s state, role, resource, actor string) (state, error) {
 	alias, custom := strings.CutPrefix(role, "role:")
+	sessionAlias, session := strings.CutPrefix(role, "session:")
+	visibleToSession := map[string]bool{}
+	if session {
+		alias, custom = sessionAlias, true
+		for _, res := range s.Spec.Resources {
+			grant, granted := s.Spec.Policies[alias][res.Name]
+			visibleToSession[res.Name] = granted && grant.AllowsOwner(res, actor)
+		}
+	}
 	if !custom && role != "user" && role != "editor" && role != "deploy" && role != "reader" && role != "writer" {
 		return s, forbidden
 	}
@@ -84,13 +92,16 @@ func visible(s state, role, resource string) (state, error) {
 			continue
 		}
 		grant, allowed := s.Spec.Policies[alias][res.Name]
-		if custom && !allowed || role == "user" && res.OwnerField == "" {
+		if custom && !allowed || session && !visibleToSession[res.Name] || role == "user" && res.OwnerField == "" {
 			continue
 		}
 		fields := []engine.Field{}
 		for _, f := range res.Fields {
 			if custom && !slices.Contains(grant.Fields, f.Name) {
 				continue
+			}
+			if session && f.References != "" && !visibleToSession[f.References] {
+				f.References = ""
 			}
 			if !f.Private || role == "editor" || role == "deploy" {
 				fields = append(fields, f)
@@ -123,8 +134,12 @@ func (a *API) schema(r *http.Request, c store.Credential) (any, error) {
 	if selection != "" && resource == "" {
 		return nil, invalid
 	}
-	return a.transaction(r, false, func(_ *sql.Tx, s state) (any, error) {
-		v, e := visible(s, c.Role, resource)
+	return a.transaction(r, false, func(t *sql.Tx, s state) (any, error) {
+		role, e := effectiveSessionRole(r.Context(), t, s, c)
+		if e != nil {
+			return nil, e
+		}
+		v, e := visible(s, role, resource, c.ID)
 		if e != nil || selection == "" {
 			return v, e
 		}
@@ -154,6 +169,9 @@ type proposal struct {
 }
 
 func validateDefinitionModules(spec Definition) error {
+	if err := spec.SessionAccess.validate(); err != nil {
+		return err
+	}
 	if e := workflow.Validate(spec.Workflows, spec.Spec); e != nil {
 		return e
 	}
@@ -192,6 +210,13 @@ func check(r *http.Request, s state, base int, newSpec Definition) ([]string, st
 	if oldPol != newPol {
 		changes = append(changes, "update access policies")
 	}
+	if newSpec.SessionAccess != s.Spec.SessionAccess {
+		if newSpec.SessionAccess == assignedRoleAccess {
+			changes = append(changes, "require a named role for session data access")
+		} else {
+			changes = append(changes, "restore owner-based session data access and clear account roles")
+		}
+	}
 	if functionChanges(s.Spec.Functions, newSpec.Functions) {
 		changes = append(changes, "update function definitions")
 	}
@@ -220,17 +245,20 @@ func apply(ctx context.Context, t *sql.Tx, s state, spec Definition, digest stri
 	return saveDefinition(ctx, t, s, spec, digest)
 }
 func saveDefinition(ctx context.Context, t *sql.Tx, s state, spec Definition, digest string) (state, error) {
-	raw, e := json.Marshal(spec)
+	if err := pruneAccountRoles(ctx, t, s.Spec, spec); err != nil {
+		return s, err
+	}
+	version, active, e := encodeStoredDefinition(spec)
 	if e != nil {
 		return s, e
 	}
 	s.Spec = spec
 	s.Version++
 	s.Digest = digest
-	if _, e = t.ExecContext(ctx, "UPDATE nexus.state SET spec=$1,version=$2,digest=$3 WHERE singleton", raw, s.Version, digest); e != nil {
+	if _, e = t.ExecContext(ctx, "UPDATE nexus.state SET spec=$1,version=$2,digest=$3 WHERE singleton", active, s.Version, digest); e != nil {
 		return s, e
 	}
-	if _, e = t.ExecContext(ctx, "INSERT INTO nexus.versions(version,spec,digest) VALUES($1,$2,$3)", s.Version, raw, digest); e != nil {
+	if _, e = t.ExecContext(ctx, "INSERT INTO nexus.versions(version,spec,digest) VALUES($1,$2,$3)", s.Version, version, digest); e != nil {
 		return s, e
 	}
 	return s, audit(ctx, t, "schema.applied")
@@ -261,12 +289,19 @@ func (a *API) change(r *http.Request, c store.Credential) (any, error) {
 				if e = engine.Apply(r.Context(), t, s.Spec.Spec, p.Spec.Spec); e != nil {
 					return nil, e
 				}
+				if e = pruneAccountRoles(r.Context(), t, s.Spec, *p.Spec); e != nil {
+					return nil, e
+				}
 				if _, e = t.ExecContext(r.Context(), "ROLLBACK TO SAVEPOINT simulation"); e != nil {
 					return nil, e
 				}
 				simulated = true
 			}
-			return map[string]any{"simulated": simulated, "base_version": s.Version, "changes": diff, "digest": digest, "requires_signed_release": s.Mode != "development"}, nil
+			plan := map[string]any{"simulated": simulated, "base_version": s.Version, "changes": diff, "digest": digest, "requires_signed_release": s.Mode != "development"}
+			if review := reviewSessionAccess(s.Spec, *p.Spec); review != nil {
+				plan["session_access_review"] = review
+			}
+			return plan, nil
 		}
 		return apply(r.Context(), t, s, *p.Spec, digest)
 	})
@@ -285,6 +320,9 @@ func (a *API) freeze(r *http.Request, c store.Credential) (any, error) {
 	return a.transaction(r, true, func(t *sql.Tx, s state) (any, error) {
 		if s.Mode == "production" {
 			return s, nil
+		}
+		if e := s.Spec.SessionAccess.validate(); e != nil {
+			return nil, e
 		}
 		if e := validateFunctions(s.Spec.Functions); e != nil {
 			return nil, e
@@ -448,10 +486,28 @@ func (a *API) data(r *http.Request, c store.Credential) (any, error) {
 	}
 	return a.transaction(r, false, func(t *sql.Tx, s state) (any, error) {
 		ctx := r.Context()
+		role, err := effectiveSessionRole(ctx, t, s, c)
+		if err != nil {
+			return nil, err
+		}
+		sessionAlias, assigned := strings.CutPrefix(role, "session:")
+		resource := r.PathValue("resource")
+		if assigned {
+			grant, ok := s.Spec.Policies[sessionAlias][resource]
+			if !ok || !slices.Contains(grant.Methods, r.Method) {
+				return nil, forbidden
+			}
+		}
 		cache := idem != "" && r.Method != "GET"
+		guardReceipt := assigned && cache && (r.Method == http.MethodPost || r.Method == http.MethodPatch)
+		query := r.URL.Query()
 		var sig string
 		if cache {
-			sig, e = release.Digest([]any{s.Version, r.Method, r.URL.RequestURI(), body})
+			input := []any{s.Version, r.Method, r.URL.RequestURI(), body}
+			if assigned {
+				input = append(input, role)
+			}
+			sig, e = release.Digest(input)
 			if e != nil {
 				return nil, e
 			}
@@ -465,25 +521,34 @@ func (a *API) data(r *http.Request, c store.Credential) (any, error) {
 				if existing != sig {
 					return nil, fail(409, "idempotency_conflict", "The key is bound to another request or schema version.")
 				}
+				if guardReceipt {
+					return replaySessionReceipt(ctx, t, s.Spec.Spec, s.Spec.Policies[sessionAlias][resource], c.ID, resource, r.Method, raw)
+				}
 				return raw, nil
 			}
 			if !errors.Is(e, sql.ErrNoRows) {
 				return nil, e
 			}
 		}
+		hideReceiptID := false
+		if guardReceipt {
+			hideReceiptID = addSessionReceiptID(query)
+		}
 		var result any
 		if op != "" {
 			result, e = workflow.Run(ctx, t, s.Spec.Workflows, s.Spec.Spec, op, body)
+		} else if assigned {
+			result, e = engine.SessionPolicyRecords(ctx, t, s.Spec.Spec, s.Spec.Policies, sessionAlias, c.ID, resource, r.PathValue("record"), r.Method, query, body)
 		} else if role, ok := strings.CutPrefix(c.Role, "role:"); ok {
 			g, ok := s.Spec.Policies[role][r.PathValue("resource")]
 			if !ok {
 				return nil, forbidden
 			}
-			result, e = engine.RecordsWithGrant(ctx, t, s.Spec.Spec, g, r.PathValue("resource"), r.PathValue("record"), r.Method, r.URL.Query(), body)
+			result, e = engine.RecordsWithGrant(ctx, t, s.Spec.Spec, g, r.PathValue("resource"), r.PathValue("record"), r.Method, query, body)
 		} else if c.Role == "user" {
-			result, e = engine.RecordsForUser(ctx, t, s.Spec.Spec, r.PathValue("resource"), r.PathValue("record"), r.Method, r.URL.Query(), body, c.ID)
+			result, e = engine.RecordsForUser(ctx, t, s.Spec.Spec, r.PathValue("resource"), r.PathValue("record"), r.Method, query, body, c.ID)
 		} else {
-			result, e = engine.Records(ctx, t, s.Spec.Spec, r.PathValue("resource"), r.PathValue("record"), r.Method, r.URL.Query(), body, c.Role == "editor")
+			result, e = engine.Records(ctx, t, s.Spec.Spec, r.PathValue("resource"), r.PathValue("record"), r.Method, query, body, c.Role == "editor")
 		}
 		if e != nil {
 			return nil, e
@@ -503,7 +568,12 @@ func (a *API) data(r *http.Request, c store.Credential) (any, error) {
 			}
 		}
 		if cache {
-			raw, e := json.Marshal(result)
+			var raw []byte
+			if guardReceipt {
+				raw, e = encodeSessionReceipt(result, hideReceiptID)
+			} else {
+				raw, e = json.Marshal(result)
+			}
 			if e != nil {
 				return nil, e
 			}

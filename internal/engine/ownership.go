@@ -8,15 +8,21 @@ import (
 
 // A native foreign key verifies existence. For end-user writes the referenced
 // row must also belong to that user whenever its resource declares ownership.
-func checkOwnedReferences(ctx context.Context, tx *sql.Tx, s Spec, v recordView, body map[string]any, owner string) error {
+func checkOwnedReferences(ctx context.Context, tx *sql.Tx, s Spec, v recordView, body, defaults map[string]any, owner string) error {
 	resources := resourceIndex(s)
 	for _, field := range v.resource.Fields {
 		val, set := body[field.Name]
-		if field.References == "" || !set || val == nil {
+		if field.References == "" {
 			continue
 		}
-		if _, ok := v.visible[field.Name]; !ok {
+		if _, ok := v.visible[field.Name]; set && !ok {
 			return unknownField(field.Name)
+		}
+		if !set {
+			val = defaults[field.Name]
+		}
+		if val == nil {
+			continue
 		}
 		target := resources[field.References]
 		if target.OwnerField == "" {

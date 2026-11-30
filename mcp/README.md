@@ -24,6 +24,10 @@ Call `check_resource` with the resource name for read-only contract checks again
 
 Available tools include scoped record reads and writes, workflow execution, compilation previews and application, provider instructions, schema revisions, audit, OpenAPI and Python/TypeScript client generation. Resources include `nexus://project/schema`, `nexus://project/openapi` and `nexus://service/capabilities`. Inspect a failed tool call's `isError` and structured HTTP details. Validation of the MCP request itself uses JSON-RPC errors.
 
+## Assign a role to an account
+
+Fetch `guide` with `{"topic":"account-roles"}` for the definition and approval process. On a trusted project-scoped MCP connection with the project editor credential, call `get_account_role` with `{"user_id":"<verified UUID>"}`, `set_account_role` with `{"user_id":"<verified UUID>","role":"seller"}`, or `revoke_account_role` with the same user ID. The returned `role` is the policy alias or null. A read-only MCP connection exposes only the lookup. The core checks the configured credential on each request. [Policy and session behavior](../docs/account-roles.md)
+
 ## Separate provisioning process
 
 For a trusted project administrator, start `python3 mcp/server.py --provision` with `NEXUS_ADMIN_TOKEN`, `NEXUS_URL` and an absolute `NEXUS_CREDENTIALS_DIR` on the provisioning host. The directory must be owned by the process user and have mode 0700. This session exposes only `list_projects` and `create_project`. Project creation writes the newly issued editor/deployment credentials to a unique mode-0600 file; MCP receives the project ID and file path. Configure a fresh project-scoped MCP session for subsequent work. Keep the provisioning process and its local filesystem accessible only to trusted platform administrators.

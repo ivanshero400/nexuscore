@@ -130,6 +130,20 @@ class NexusClient:
     def revoke_key(self, key_id):
         return self._request("DELETE", self._project_path + "/keys/" + segment(key_id))
 
+    def _account_role_path(self, user_id):
+        if not re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", segment(user_id)):
+            raise ValueError("Expected a project user UUID")
+        return f"{self._project_path}/users/{user_id}/role"
+
+    def get_account_role(self, user_id):
+        return self._request("GET", self._account_role_path(user_id))
+
+    def set_account_role(self, user_id, role):
+        return self._request("PUT", self._account_role_path(user_id), {"role": role})
+
+    def revoke_account_role(self, user_id):
+        return self._request("DELETE", self._account_role_path(user_id))
+
     def versions(self):
         return self._request("GET", self._project_path + "/versions")
 
