@@ -577,3 +577,19 @@ python3 tests/run_sms_peer_timezones.py --legacy-ahead --source-core /path/to/22
 ```
 
 The first two stores send in opposite peer order. Each has one project slot. The fixed-version runs also race the first reservation of a third store and compare the HTTP results with pending challenges, the saved UTC row and the provider's independent count. The `--legacy-ahead` variant places the first peer’s local hour one minute after the UTC bucket to exercise a previous API cleaning up what it considers an old row.
+
+### A legacy tenant restored across a UTC boundary
+
+For a quick database-only comparison, use the previous operator directory from commit `cfc859a` and the current checkout. These runs give only the initial cutoff sample a controlled value one microsecond before the current UTC hour. They preserve the real clock for tenant installation. The test submits the old API's reservation and cleanup statements using the tenant runtime login.
+
+```sh
+python3 tests/run_restore_inventory.py --delayed-sms previous --ops-dir /path/to/cfc859a/ops --output .nexus/sms-late-before.json
+python3 tests/run_restore_inventory.py --delayed-sms current --output .nexus/sms-late-after.json
+```
+
+For a full HTTP comparison on an actual UTC boundary, launch the following runners between HH:58:00 and HH:58:25 UTC on a warmed host. Use separate terminals to test the same boundary, or run each at a different hour. Each run allocates its own installation, uses the `22db194` executable on the source, and restores with the updated executable. A test-only database trigger holds the operator's first tenant transaction until 250 milliseconds after the hour. The script records the earlier shared cutoff and both sides of the wait. It counts the provider's actual calls and checks the original shopper’s private receipt on the corrected version. The source API is stopped before recovery. Exit 77 records an invocation outside the required window.
+
+```sh
+python3 tests/run_sms_delayed_rollover.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --ops-dir /path/to/cfc859a/ops --expect-install-hour-hold --output .nexus/sms-late-http-before.json
+python3 tests/run_sms_delayed_rollover.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-late-http-after.json
+```

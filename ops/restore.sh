@@ -180,11 +180,21 @@ END;
 $sms$;
 CREATE OR REPLACE TRIGGER guard_recovery_sms_hour BEFORE INSERT ON nexus.auth_phone_usage
     FOR EACH ROW EXECUTE FUNCTION nexus.guard_recovery_sms_hour(:'sms_cutoff');
+SELECT NOT EXISTS (
+    SELECT FROM pg_trigger WHERE tgrelid = 'nexus.auth_phone_usage'::regclass AND tgname = 'canonical_sms_hour'
+) AS first_utc_install \gset
 SQL
 # The same migration is embedded in the runtime. It also normalizes older
 # peers' inserts and protects the active UTC row from their local-hour cleanup.
 cat "$here/smsquota/migration.sql" >> "$tenant_script"
 cat >> "$tenant_script" <<'SQL'
+\if :first_utc_install
+-- The source was fenced before the shared recovery cutoff. A late tenant may
+-- already be in the following UTC hour. Applying an ordinary upgrade hold at
+-- its local installation time would withhold that new hour unnecessarily.
+CREATE OR REPLACE TRIGGER canonical_sms_hour BEFORE INSERT OR DELETE ON nexus.auth_phone_usage
+    FOR EACH ROW EXECUTE FUNCTION nexus.canonical_sms_hour();
+\endif
 DO $emails$
 DECLARE
     source_owner name;

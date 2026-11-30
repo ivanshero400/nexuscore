@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 from tempfile import TemporaryDirectory
@@ -74,7 +75,7 @@ def require(value, message):
         raise AssertionError(message)
 
 
-def snapshot(fault=None, *, large_keys=False):
+def snapshot(fault=None, *, large_keys=False, delayed_sms=False):
     control = (ROOT / "internal/store/migrations/control.sql").read_text()
     project_schema = (ROOT / "internal/store/migrations/project.sql").read_text()
     identity = (ROOT / "internal/identity/migration.sql").read_text()
@@ -124,9 +125,21 @@ def snapshot(fault=None, *, large_keys=False):
             lines.append("INSERT INTO nexus.auth_phone_usage VALUES ('2025-01-01 00:00Z',7);")
         if project in (ACTIVE, ARCHIVED, UNREGISTERED):
             count = 12001 if project == ACTIVE else 9
-            lines.append("INSERT INTO nexus.auth_phone_usage VALUES "
-                         f"(date_trunc('hour',now(),'Asia/Kathmandu'),{count});")
+            # A Kathmandu bucket opened at :15 UTC. In the delayed case all
+            # source reservations predate the simulated shared cutoff at :59.
+            bucket = ("date_trunc('hour',now(),'UTC') - interval '45 minutes'" if delayed_sms else
+                      "date_trunc('hour',now(),'Asia/Kathmandu')")
+            lines.append(f"INSERT INTO nexus.auth_phone_usage VALUES ({bucket},{count});")
         lines.append("CREATE TABLE public.inventory_snapshot_sms AS TABLE nexus.auth_phone_usage;")
+        if project == ARCHIVED and fault is None and not delayed_sms:
+            migration = (ROOT / "ops/smsquota/migration.sql").read_text()
+            lines.extend(["BEGIN;", migration, "COMMIT;"])
+        lines.append("""
+            CREATE TABLE public.inventory_original_sms_hold AS
+            SELECT convert_from(substring(tgargs FROM 1 FOR octet_length(tgargs)-1),'UTF8')::bigint AS epoch
+              FROM pg_trigger WHERE tgrelid='nexus.auth_phone_usage'::regclass AND tgname='canonical_sms_hour'
+                AND tgnargs=1;
+        """)
         if project == LEGACY and fault is None:
             lines.extend(["ALTER TABLE nexus.auth_phone_usage DROP CONSTRAINT auth_phone_usage_pkey, "
                           "ALTER COLUMN hour SET NOT NULL;",
@@ -355,10 +368,10 @@ def sms_state(query, project_id):
         return {"snapshot_counts": state["messages"], "nonaligned_snapshot_rows": state["nonaligned"]}
     require(state["canonical"] is True, "Invalid canonical quota trigger, owner or permissions")
     hold = state["upgrade_hold"]
-    if project_id == LEGACY:
-        require(hold is None, "Empty legacy ledger acquired an upgrade hold")
-    else:
-        require(isinstance(hold, int) and hold > 0 and hold % 3600 == 0, "Legacy usage lacks a UTC-aligned hold")
+    original = query("SELECT coalesce(to_json((SELECT epoch FROM public.inventory_original_sms_hold)),'null'::json)")
+    require(hold == original, "Restore created or changed the original quota migration hold")
+    if project_id == ARCHIVED:
+        require(isinstance(hold, int) and hold > 0 and hold % 3600 == 0, "Expected the archived tenant's original UTC hold")
     require(guard and guard["installed"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", guard["cutoff"]),
             "Invalid SMS recovery trigger, permissions or UTC cutoff")
     # Run both statements of the previous API under the real tenant runtime
@@ -442,6 +455,7 @@ def verify_key_inputs(docker, env, output, ops):
                                   "inventory_entries": len(approved), "inventory_bytes": len(policy.encode("utf-8")),
                                   "restore_elapsed_seconds": elapsed, "email_inventory": large_email_state(output, first)}
         first_sms = sms_state(partial(tenant_query, output, first, ACTIVE), ACTIVE)
+        first_archived = sms_state(partial(tenant_query, output, first, ARCHIVED), ARCHIVED)
         # Capture the actual recovered control marker and retained key rows for another logical restore.
         dump_command = ("exec", "--user", "postgres", first + "-db-1", "pg_dumpall", "-w", "-U", "inventory_dump")
         recovered_dump = output(*dump_command)
@@ -455,12 +469,14 @@ def verify_key_inputs(docker, env, output, ops):
     with isolated_restore(docker, env, ops, recovered_dump) as (second, status, _):
         require(second and second != first and status == 0, "Repeat logical restore failed")
         second_sms = sms_state(partial(tenant_query, output, second, ACTIVE), ACTIVE)
+        second_archived = sms_state(partial(tenant_query, output, second, ARCHIVED), ARCHIVED)
         require(second_sms["cutoff"] > first_sms["cutoff"], "Repeat restore retained an old SMS cutoff")
-        require(second_sms["upgrade_hold_hour_unix"] == first_sms["upgrade_hold_hour_unix"],
-                "Repeat restore changed the original quota migration hold")
+        require(second_archived["upgrade_hold_hour_unix"] == first_archived["upgrade_hold_hour_unix"],
+                "Repeat restore changed the archived tenant's original quota migration hold")
         cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True,
                                    "email_inventory": large_email_state(output, second),
-                                   "sms_cutoff_advanced": True, "sms_inventory": second_sms}
+                                   "sms_cutoff_advanced": True, "sms_inventory": second_sms,
+                                   "archived_snapshot_hold_unix": second_archived["upgrade_hold_hour_unix"]}
 
     with isolated_restore(docker, env, ops, grantor_dump) as (recovery, status, log):
         require(recovery and status != 0 and 'must have the ADMIN option on role "pg_read_all_data"' in log,
@@ -494,7 +510,91 @@ def verify_key_inputs(docker, env, output, ops):
     return cases
 
 
-def run(ops):
+def delayed_sms_restore(docker, env, output, ops, prior):
+    # Shift only the operator's single cluster-wide cutoff query. Its COPY,
+    # staged tenant SQL, migration and all runtime clocks execute unchanged.
+    with TemporaryDirectory(prefix="nexus-delayed-sms-") as directory:
+        folder = Path(directory)
+        docker_path = shutil.which("docker", path=env["PATH"])
+        require(docker_path, "Could not resolve the Docker client")
+        marker = folder / "sampled"
+        shim = folder / "docker"
+        shim.write_text(f"""#!/usr/bin/env python3
+import os, subprocess, sys
+args = sys.argv[1:]
+real = {docker_path!r}
+if 'psql' in args and 'PGDATABASE=postgres' in args and '-qAt' in args:
+    sql = sys.stdin.buffer.read()
+    probe = b"SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC',"
+    if sql.count(probe) != 1:
+        sys.exit("Unexpected operator cutoff query")
+    with open({str(marker)!r}, 'xb') as out:
+        out.write(b'one cutoff sample')
+    replacement = b"SELECT to_char((date_trunc('hour',clock_timestamp(),'UTC') - interval '1 microsecond') AT TIME ZONE 'UTC',"
+    sys.exit(subprocess.run([real, *args], input=sql.replace(probe,replacement)).returncode)
+os.execv(real, [real, *args])
+""")
+        shim.chmod(0o700)
+        settings = {**env, "PATH": directory + os.pathsep + env["PATH"]}
+        with isolated_restore(docker, settings, ops, snapshot(delayed_sms=True)) as (project, status, _):
+            require(project and status == 0 and marker.exists(), "Could not restore the delayed-tenant fixture")
+            query = partial(tenant_query, output, project, ACTIVE)
+            before = query("""
+                WITH args AS (SELECT tgname, tgnargs, tgargs FROM pg_trigger
+                              WHERE tgrelid='nexus.auth_phone_usage'::regclass),
+                     current_bucket AS (SELECT date_trunc('hour', clock_timestamp(),'UTC') AS hour)
+                SELECT json_build_object(
+                    'cutoff', (SELECT convert_from(substring(tgargs FROM 1 FOR octet_length(tgargs)-1),'UTF8')
+                               FROM args WHERE tgname='guard_recovery_sms_hour'),
+                    'current_utc_hour',current_bucket.hour, 'hold_args', (SELECT tgnargs FROM args WHERE tgname='canonical_sms_hour'),
+                    'snapshot_rows', (SELECT json_agg(json_build_array(hour,messages) ORDER BY hour)
+                                      FROM nexus.auth_phone_usage))
+                FROM current_bucket;
+            """)
+            hour = datetime.fromisoformat(before["current_utc_hour"])
+            cutoff = datetime.fromisoformat(before["cutoff"])
+            assert_time = hour.timestamp() - cutoff.timestamp()
+            require(0 < assert_time < 0.001, "Delayed restore crossed a real UTC hour during fixture setup; retry")
+            legacy = before["snapshot_rows"]
+            require([row[1] for row in legacy] == [7, 12001] and
+                    datetime.fromisoformat(legacy[1][0]).timestamp() == hour.timestamp() - 2700,
+                    "Expected a spent legacy bucket within the final hour before the common cutoff")
+            require(before["hold_args"] == int(prior), "Unexpected first-install quota hold on delayed tenant")
+            # This is the previous runtime's transaction under the tenant role.
+            # As in the API, success commits and a quota denial rolls back.
+            admitted = []
+            for n, zone in enumerate(("Asia/Kathmandu", "UTC")):
+                allowed = n == 0 and not prior
+                outcome = query(f"""BEGIN;
+                    SET LOCAL TIME ZONE '{zone}';
+                    DELETE FROM nexus.auth_phone_usage WHERE hour<date_trunc('hour',now());
+                    WITH reserved AS (INSERT INTO nexus.auth_phone_usage AS u(hour,messages)
+                        VALUES(date_trunc('hour',now()),1) ON CONFLICT(hour)
+                        DO UPDATE SET messages=u.messages+1 WHERE u.messages<1 RETURNING hour,messages)
+                    SELECT json_build_object('role', current_user, 'zone', current_setting('TimeZone'),
+                        'rows', coalesce((SELECT json_agg(json_build_array(hour,messages)) FROM reserved),'[]'));
+                    {'COMMIT' if allowed else 'ROLLBACK'};""", runtime=True)
+                rows = outcome["rows"]
+                require(outcome["role"] == "nr_" + ACTIVE and outcome["zone"] == zone and
+                        len(rows) == int(allowed), "Legacy runtime reservation had an unexpected result")
+                if allowed:
+                    require(datetime.fromisoformat(rows[0][0]) == hour and rows[0][1] == 1, "Incorrect UTC ledger entry")
+                admitted.append(len(rows))
+            after = query("""
+                SELECT json_build_object('clock_hour',date_trunc('hour',clock_timestamp(),'UTC'),
+                    'rows',(SELECT json_agg(json_build_array(hour,messages) ORDER BY hour) FROM nexus.auth_phone_usage));
+            """)
+            require(datetime.fromisoformat(after["clock_hour"]) == hour, "UTC hour changed during reservation checks; retry")
+            current = [row[1] for row in after["rows"] if datetime.fromisoformat(row[0]) == hour]
+            require(current == ([] if prior else [1]), "Unexpected final UTC reservation counter")
+            return {"case": "first canonical installation on a legacy tenant after the shared UTC cutoff",
+                    "fixture_clock": "Only the isolated operator cutoff sample is set to the end of the previous UTC hour.",
+                    **before, "legacy_runtime_timezones": ["Asia/Kathmandu", "UTC"],
+                    "cap": 1, "reservations_returned": admitted, "final_ledger_rows": after["rows"],
+                    "provider_contacted": False}
+
+
+def run(ops, delayed_sms=None):
     restore_digest = hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest()
     migration_path = ops / "smsquota/migration.sql"
     migration_digest = hashlib.sha256(migration_path.read_bytes()).hexdigest()
@@ -509,6 +609,13 @@ def run(ops):
                                        text=True, timeout=15).strip()
 
     output("image", "inspect", "--format", "{{.Id}}", "postgres:17-alpine")
+    if delayed_sms:
+        result = delayed_sms_restore(docker, env, output, ops, delayed_sms == "previous")
+        require(hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest() == restore_digest and
+                hashlib.sha256(migration_path.read_bytes()).hexdigest() == migration_digest,
+                "Operator assets changed during the delayed-tenant run")
+        return {"status": "passed", "completed_utc": datetime.now(timezone.utc).isoformat(), "mode": delayed_sms,
+                "restore_script_sha256": restore_digest, "sms_quota_migration_sha256": migration_digest, **result}
     cases = {}
     for fault in (None, "missing_database", "missing_flow_table", "missing_passkey_table",
                   "missing_sms_usage", "malformed_sms_usage", "partial_sms_index",
@@ -593,10 +700,12 @@ def run(ops):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ops-dir", type=Path, default=ROOT / "ops")
+    parser.add_argument("--delayed-sms", choices=("previous", "current"),
+                        help="Exercise a late first-time tenant install with a controlled previous-hour cutoff.")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, interrupt)
-    result = json.dumps(run(args.ops_dir.resolve()), indent=2, allow_nan=False) + "\n"
+    result = json.dumps(run(args.ops_dir.resolve(), args.delayed_sms), indent=2, allow_nan=False) + "\n"
     if args.output:
         args.output.write_text(result)
     print(result, end="")
