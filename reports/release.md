@@ -23,6 +23,24 @@
 
 The high water mark at 3,000 offered requests/s included substantial load-generator shedding. The stages lasted 20 seconds each and shared hardware with other processes. The raw reports contain latency distributions, process CPU, RSS, observed database connections, request mix and timings. The queue timing in these reports describes the load generator. Measure worker dispatch lag separately for a deployment's real background workload. [Final binary](load-final-binary.json) · [Compose candidate](load-release.json) · [Baseline and pool tuning](verification.md)
 
+### Five-minute load on one frozen project
+
+The core from `c621259` ran on Linux AMD64 with Go 1.26.11 and PostgreSQL 17.12. A loopback generator offered 800 requests/s across five consecutive one-minute windows with 48 clients. Each window reused the same database, frozen schema and seed. The workload comprised 70% point reads, 20% ten-row lists and 10% inserts.
+
+Of 240,000 offered requests, 239,936 reached the API and returned HTTP 200. The generator dropped 64 before dispatch. The measured windows including drain totalled 300.040 seconds, or 799.68 successful requests/s. The table shows per-window end-to-end latency including the generator's queue. Memory and connection counts are sampled peaks.
+
+| Minute | HTTP 200 | Dropped before dispatch | P95 | P99 | Peak core RSS | Peak project connections |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 47,995 | 5 | 9.916 ms | 77.284 ms | 26.14 MiB | 9 |
+| 2 | 47,941 | 59 | 10.073 ms | 88.509 ms | 26.30 MiB | 9 |
+| 3 | 48,000 | 0 | 8.471 ms | 44.639 ms | 26.12 MiB | 8 |
+| 4 | 48,000 | 0 | 7.219 ms | 37.028 ms | 26.12 MiB | 8 |
+| 5 | 48,000 | 0 | 6.941 ms | 27.437 ms | 26.20 MiB | 8 |
+
+After writes stopped, the same project credential read 240 cursor pages. The 23,994 unique rows matched the seed and 23,993 acknowledged inserts. The scan also verified unique labels and strictly increasing record IDs. After 40 seconds of idle time, the project database had zero connections, core RSS measured 24.89 MiB and the next seed read succeeded.
+
+An initial run completed all traffic windows, but the verifier reused its setup socket after the core's 45-second idle timeout. The test now opens a fresh connection for readback. All figures above come from a fresh fixture that completed the entire check. This shared-host measurement covers five minutes and one traffic mix. Multi-hour endurance and multi-node failover still require separate tests. [Raw metrics](load-sustained.json) · [Reproduce the workload](../tests/README.md#sustained-load-against-a-frozen-project)
+
 ### Webhook delivery after worker loss
 
 A follow-up on Linux AMD64 ran the release candidate core and webhook worker against a fresh PostgreSQL 17 container with a temporary in-memory filesystem. The local receiver committed each effect to a SQLite file. After it committed the first delivery, the test killed the worker before it received the HTTP acknowledgment. The replacement delivered all 96 other jobs before retrying the interrupted job. That retry arrived 61.083 seconds after the first delivery. The receiver verified 98 signatures and recorded 97 unique effects. Its primary key on the delivery ID prevented a second effect.

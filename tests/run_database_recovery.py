@@ -3,7 +3,9 @@
 
 import argparse
 import base64
-from contextlib import ExitStack
+from collections.abc import Callable
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,25 @@ import tempfile
 from local_client import Api
 from restart import stop, wait_ready
 from run_queue_recovery import FixtureError, executable, interrupt, local_docker, wait_database
+
+
+@dataclass(frozen=True)
+class PrivateDatabaseCore:
+    base: str
+    admin: str = field(repr=False)
+    container: str
+    process: subprocess.Popen
+    crash: Callable[[], None]
+    start_database: Callable[[], None]
+    _contains_credential: Callable[[str], bool] = field(repr=False)
+
+    def serialize_report(self, report):
+        if not isinstance(report, dict):
+            raise FixtureError("The database recovery scenario must return a JSON object")
+        result = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        if self._contains_credential(result):
+            raise FixtureError("The recovery report contains a fixture credential")
+        return result
 
 
 def loopback_port():
@@ -34,9 +55,9 @@ def remove_database(docker, cidfile):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def run(core):
-    from database_recovery import exercise
-
+@contextmanager
+def private_database_core(core):
+    """Provide a fresh PostgreSQL container and API; clean up both on context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
     admin = secrets.token_hex(32)
@@ -101,13 +122,20 @@ def run(core):
         finally:
             probe.close()
 
-        report = exercise(base, admin, crash, start_database, lambda: process.poll() is None)
-        if not isinstance(report, dict):
-            raise FixtureError("The database recovery scenario must return a JSON object")
-        result = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        if password in result or admin in result:
-            raise FixtureError("The recovery report contains a fixture credential")
-        return result
+        yield PrivateDatabaseCore(
+            base=base, admin=admin, container=cid, process=process,
+            crash=crash, start_database=start_database,
+            _contains_credential=lambda text: password in text or admin in text,
+        )
+
+
+def run(core):
+    from database_recovery import exercise
+
+    with private_database_core(core) as fixture:
+        report = exercise(fixture.base, fixture.admin, fixture.crash, fixture.start_database,
+                          lambda: fixture.process.poll() is None)
+        return fixture.serialize_report(report)
 
 
 if __name__ == "__main__":

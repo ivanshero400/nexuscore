@@ -14,6 +14,7 @@
 - Clean Compose install, real persistence across container recreation, backup recovery into an isolated cluster, interruption during a write and continuation from the previous committed state were tested. The ARM64 binaries were cross-compiled. Runtime verification used Linux amd64.
 - A replacement webhook worker drained 96 other jobs during an outstanding lease, then redelivered the interrupted job with the same ID. The receiver committed its effect once. [Recovery and measured dispatch delay](reports/release.md#webhook-delivery-after-worker-loss)
 - Post-RC maintenance fixed a project request returning a generic 500 when PostgreSQL was offline. The crash drill preserved 24 acknowledged writes and their idempotency receipts across two frozen projects while the original core stayed running. [Database crash evidence](reports/recovery.md#postgresql-crash-with-the-core-online)
+- A five-minute frozen-project workload returned 239,936 successful responses at 800 offered requests/s. The generator dropped 64 arrivals. A complete HTTP readback matched every acknowledged insert by count. [Sustained-load results](reports/release.md#five-minute-load-on-one-frozen-project)
 
 ## Deployment-specific validation
 

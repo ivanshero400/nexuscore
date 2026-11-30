@@ -78,3 +78,17 @@ python3 tests/run_database_recovery.py --core "$bin_dir/nexus"
 ```
 
 The runner owns a fresh database container and anonymous volume. It sends SIGKILL to that database after recording successful writes in two frozen projects, observes the HTTP readiness and write responses while the database is down, and starts the same container. It keeps the original API process running. The scenario verifies record IDs and payloads, schema digests, project isolation and idempotency receipts using the original credentials. Use `--output PATH` to save the result. Recovery timing begins just before the Docker start command and includes 50 ms polling intervals.
+
+### Sustained load against a frozen project
+
+With a local `postgres:17-alpine` image, Python 3.10+, Docker and Go on Linux, run:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_soak.py --core "$bin_dir/nexus" --output /tmp/nexus-soak.json
+```
+
+The runner starts a private core and database on loopback. It offers 800 requests/s in five successive 60-second windows against one frozen project. Each window uses 48 HTTP clients and a mix of 70% point reads, 20% ten-record lists and 10% inserts. The queue is bounded; the report records arrivals the generator dropped separately from dispatched requests. Latency percentiles are per window. The core, database and seed row persist when the clients reconnect between windows.
+
+After the final window, a writer credential walks every cursor page to check the seed, unique labels, strictly ordered record IDs and the row count against successful inserts. The runner also measures core memory and project database connections following 40 seconds of idle time, verifies readiness and reads the seed again before removing the fixture. Allow about six minutes.

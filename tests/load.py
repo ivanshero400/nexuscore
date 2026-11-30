@@ -11,8 +11,9 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
-from queue import Full, Queue
+from queue import Empty, Full, Queue
 import sys
 import threading
 import time
@@ -55,14 +56,18 @@ class ConnectionSampler:
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._run)
 
+    def sample(self):
+        """Read a single connection count without starting the sampler thread."""
+        output = subprocess.check_output(
+            ["docker", "exec", self.container, "psql", "-XqAt", "-U", "postgres", "-d", "postgres", "-c", self.query],
+            timeout=4, stderr=subprocess.DEVNULL, text=True,
+        )
+        return int(output.strip())
+
     def _run(self):
         try:
             while not self.stop.is_set():
-                output = subprocess.check_output(
-                    ["docker", "exec", self.container, "psql", "-XqAt", "-U", "postgres", "-d", "postgres", "-c", self.query],
-                    timeout=4, stderr=subprocess.DEVNULL, text=True,
-                )
-                self.samples.append(int(output.strip()))
+                self.samples.append(self.sample())
                 self.stop.wait(1)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             self.error = type(error).__name__
@@ -74,24 +79,32 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
     lock = threading.Lock()
     run_id = str(uuid4())
     ready = threading.Barrier(workers + 1)
+    cancelled = threading.Event()
     list_url = project.data("items", limit=10, sort="id")
     get_url = project.data("items", seed_id)
     post_url = project.data("items")
 
     def worker():
+        try:
+            ready.wait()
+        except threading.BrokenBarrierError:
+            return
         api = Api(project.base, token)
         samples = []
         try:
-            ready.wait()
-            while True:
-                job = pending.get()
+            while not cancelled.is_set():
+                try:
+                    job = pending.get(timeout=0.25)
+                except Empty:
+                    continue
                 if job is None:
                     pending.task_done()
                     break
                 index, due = job
                 start = time.monotonic()
+                is_insert = index % 10 == 0
                 try:
-                    if index % 10 == 0:
+                    if is_insert:
                         status, _ = api.raw("POST", post_url, {"label": f"{run_id}-{index}"})
                     elif index % 10 in (1, 2):
                         status, _ = api.raw("GET", list_url)
@@ -100,7 +113,7 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
                 except (OSError, http.client.HTTPException):
                     status = "transport_error"
                 end = time.monotonic()
-                samples.append((status, start - due, end - start, end - due))
+                samples.append((status, start - due, end - start, end - due, is_insert))
                 pending.task_done()
         finally:
             api.close()
@@ -108,47 +121,62 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
                 results.extend(samples)
 
     clients = [threading.Thread(target=worker) for _ in range(workers)]
-    for client in clients:
-        client.start()
     monitor = ConnectionSampler(pg_container, project.path.rsplit("/", 1)[1]) if pg_container else None
-    if monitor:
-        monitor.thread.start()
-    ready.wait()
-    sent = 0
-    dropped = 0
-    cpu0 = time.process_time()
-    before = proc_usage(server_pid)
-    rss_samples = [before["rss_bytes"]] if before else []
-    start = time.monotonic()
-    sample_at = start + 1
-    total = int(rate * seconds)
-    for i in range(total):
-        due = start + i / rate
-        wait = due - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        # Drop stale arrivals if the generator itself was descheduled.
-        now = time.monotonic()
-        if now >= sample_at and server_pid is not None:
-            rss_samples.append(proc_usage(server_pid)["rss_bytes"])
-            sample_at = now + 1
-        if now - due > 0.1:
-            dropped += 1
-            continue
-        try:
-            pending.put_nowait((i, due))
-            sent += 1
-        except Full:
-            dropped += 1
-    for _ in clients:
-        pending.put(None)
-    for client in clients:
-        client.join()
-    elapsed = time.monotonic() - start
-    after = proc_usage(server_pid)
-    if monitor:
-        monitor.stop.set()
-        monitor.thread.join()
+    try:
+        for client in clients:
+            client.start()
+        if monitor:
+            monitor.thread.start()
+        ready.wait()
+        sent = 0
+        dropped = 0
+        cpu0 = time.process_time()
+        before = proc_usage(server_pid)
+        rss_samples = [before["rss_bytes"]] if before else []
+        start = time.monotonic()
+        sample_at = start + 1
+        total = int(rate * seconds)
+        for i in range(total):
+            due = start + i / rate
+            wait = due - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            # Drop stale arrivals if the generator itself was descheduled.
+            now = time.monotonic()
+            if now >= sample_at and server_pid is not None:
+                rss_samples.append(proc_usage(server_pid)["rss_bytes"])
+                sample_at = now + 1
+            if now - due > 0.1:
+                dropped += 1
+                continue
+            try:
+                pending.put_nowait((i, due))
+                sent += 1
+            except Full:
+                dropped += 1
+        remaining = len(clients)
+        while remaining and any(client.is_alive() for client in clients):
+            try:
+                pending.put(None, timeout=0.25)
+                remaining -= 1
+            except Full:
+                continue
+        for client in clients:
+            client.join()
+        elapsed = time.monotonic() - start
+        after = proc_usage(server_pid)
+    finally:
+        cancelled.set()
+        ready.abort()
+        if monitor:
+            monitor.stop.set()
+        for client in clients:
+            if client.ident is not None:
+                client.join()
+        if monitor and monitor.thread.ident is not None:
+            monitor.thread.join()
+    if len(results) != sent:
+        raise RuntimeError(f"Load workers completed {len(results)} of {sent} dispatched requests")
     statuses = Counter(str(s[0]) for s in results)
     successes = [s for s in results if isinstance(s[0], int) and 200 <= s[0] < 300]
     rejected = statuses.get("429", 0)
@@ -162,6 +190,7 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
         "seconds_including_drain": round(elapsed, 3),
         "completed_rps": round(len(results) / elapsed, 2),
         "successful_rps": round(len(successes) / elapsed, 2),
+        "successful_insert_count": sum(s[4] for s in successes),
         "status_counts": dict(statuses),
         "http_429_count": rejected,
         "error_percent_of_dispatched": round(100 * (len(results) - len(successes)) / len(results), 3) if results else None,
@@ -173,6 +202,8 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
         "project_db_peak_sampled_connections": max(monitor.samples) if monitor and monitor.samples else None,
         "project_db_connection_samples": len(monitor.samples) if monitor else None,
         "project_db_sampling_error": monitor.error if monitor else None,
+        "server_start_rss_bytes": before["rss_bytes"] if before else None,
+        "server_end_rss_bytes": after["rss_bytes"] if after else None,
         "server_peak_sampled_rss_bytes": max(rss_samples) if rss_samples else None,
     }
 
@@ -266,4 +297,5 @@ def main():
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     main()
