@@ -31,6 +31,7 @@ class PrivateDatabaseCore:
     start_database: Callable[[], None]
     start_replica: Callable[[], tuple[str, subprocess.Popen]]
     _contains_credential: Callable[[str], bool] = field(repr=False)
+    start_core_on_port: Callable[[int], tuple[str, subprocess.Popen]]
 
     def serialize_report(self, report):
         if not isinstance(report, dict):
@@ -107,14 +108,16 @@ def private_database_core(core):
             "TMPDIR":tmp,
             "NEXUS_ADMIN_TOKEN":admin,
             "NEXUS_RELEASE_PUBLIC_KEY_FILE":str(trust),
-            "NEXUS_DATABASE_URL":f"postgres://postgres:{password}@127.0.0.1:{db_port}/nexus?sslmode=disable",
         })
 
-        def start_replica():
+        def start_core_on_port(port):
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise ValueError("Specify a loopback PostgreSQL port from 1 to 65535")
+            database_url = f"postgres://postgres:{password}@127.0.0.1:{port}/nexus?sslmode=disable"
             address = f"127.0.0.1:{loopback_port()}"
             base = f"http://{address}"
             process = subprocess.Popen(
-                [core], env={**env, "NEXUS_LISTEN":address}, cwd=tmp,
+                [core], env={**env, "NEXUS_LISTEN":address, "NEXUS_DATABASE_URL":database_url}, cwd=tmp,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             cleanup.callback(stop, process)
@@ -124,6 +127,9 @@ def private_database_core(core):
                 stop(process)
                 raise
             return base, process
+
+        def start_replica():
+            return start_core_on_port(db_port)
 
         base, process = start_replica()
         probe = Api(base, admin)
@@ -135,7 +141,7 @@ def private_database_core(core):
 
         yield PrivateDatabaseCore(
             base=base, admin=admin, container=cid, process=process,
-            crash=crash, start_database=start_database, start_replica=start_replica,
+            crash=crash, start_database=start_database, start_replica=start_replica, start_core_on_port=start_core_on_port,
             _contains_credential=lambda text: password in text or admin in text,
         )
 

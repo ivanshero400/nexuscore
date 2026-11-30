@@ -42,3 +42,9 @@ A local Docker drill created a dedicated PostgreSQL 17 Alpine source cluster con
 Installations using the vault must retain the original master key separately. Record the current signer-trust generation and revoked signers outside the cluster; after restoring an old backup, reconcile it against that inventory before permitting deployments. Restore external provider configurations and recheck queued third-party side effects against provider records before resuming workers.
 
 The full application drill in `tests/recovery.py` exercises the original project credentials, frozen schema, related rows and attachment through a rebuilt core connected only to the restored cluster. [Recorded verification](../reports/recovery.md)
+
+## Physical standby promotion
+
+For a deployment that needs acknowledged writes to survive primary loss, the tested PostgreSQL setup used a designated synchronous standby and `synchronous_commit=remote_apply`. This makes a commit wait for the standby to apply the change. Loss of the designated standby can therefore stall writes. Monitor the actual sender, its `sync_state`, and replay progress.
+
+Fence the old primary before promotion so only one server accepts writes. Route NexusCore to the promoted primary and verify readiness plus an authenticated read of a known tenant record. The drill started a fresh core with the original admin credential and release trust. A deployment using a vault must also supply its original vault key. Restore standby coverage after promotion and retain independent backups for historical recovery. [Test procedure and measured recovery](../reports/recovery.md#physical-postgresql-standby-promotion)

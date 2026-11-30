@@ -66,6 +66,10 @@ After SIGKILL stopped the first process, the client replayed the uncertain write
 
 The survivor accepted a new write. A replacement process joined the same database and read the identical frozen definition. Both live processes returned all 18 records and rejected the writer key with HTTP 403 after revocation on the survivor. The client selected the surviving endpoint explicitly. Production load-balancer detection, host loss and database failover require separate tests. [Raw result](replica-recovery.json) · [Reproduce the drill](../tests/README.md#api-replica-loss-after-a-committed-write)
 
+### Physical PostgreSQL primary loss
+
+A real streaming standby on a separate volume was promoted after the primary was killed immediately after an acknowledged write. Both frozen projects, all 15 original receipts and a 256 KiB attachment survived. The first verified read through a fresh core took 969.272 ms from the kill command. This same-host test used synchronous remote apply and explicit promotion and routing. [Recovery drill and measurements](recovery.md#physical-postgresql-standby-promotion)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

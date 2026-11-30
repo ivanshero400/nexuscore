@@ -104,3 +104,15 @@ python3 tests/run_replica_recovery.py --core "$bin_dir/nexus" --output /tmp/repl
 ```
 
 The runner starts two separate API processes on loopback with one fresh PostgreSQL volume. Sixteen pairs of simultaneous requests submit the same logical write through both processes. A one-shot local relay then forwards another write, observes a successful upstream response and closes its downstream socket before the caller receives headers. The runner kills that API process and directs the original request to the surviving endpoint. It checks receipt identity, conflicting replay rejection, cursor continuity, the frozen definition and revocation on a replacement replica. The reported interval starts just before sending SIGKILL and ends when the surviving API acknowledges the replay on an existing client connection.
+
+### Physical PostgreSQL standby promotion
+
+On a Linux Docker host with a local `postgres:17-alpine` image, Python 3.10+ and Go, run:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_postgres_promotion.py --core "$bin_dir/nexus" --output /tmp/postgres-promotion.json
+```
+
+The drill creates its own primary and standby with separate data volumes. One frozen project is in the physical base backup. The test creates the second while streaming WAL and enables synchronous remote apply before its final writes. Immediately after the last HTTP acknowledgment it kills the primary, checks the original core's readiness response, promotes the standby and starts a fresh core pointed at its loopback port. The original project keys then verify the frozen schemas, record IDs and contents, idempotency receipts, attachment bytes and access decisions. The final write and replay exercise the promoted database as a primary. Timing starts at the kill command and includes the readiness check, promotion, core launch and first verified read. The harness selects the replacement database explicitly.

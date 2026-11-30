@@ -16,6 +16,7 @@
 - Post-RC maintenance fixed a project request returning a generic 500 when PostgreSQL was offline. The crash drill preserved 24 acknowledged writes and their idempotency receipts across two frozen projects while the original core stayed running. [Database crash evidence](reports/recovery.md#postgresql-crash-with-the-core-online)
 - A five-minute frozen-project workload returned 239,936 successful responses at 800 offered requests/s. The generator dropped 64 arrivals. A complete HTTP readback matched every acknowledged insert by count. [Sustained-load results](reports/release.md#five-minute-load-on-one-frozen-project)
 - A local client replayed a committed write after losing the response and the serving API process. A peer returned the original record and continued the original cursor. The survivor and a replacement process agreed on all 18 rows and the revoked writer credential. [Replica failover drill](reports/release.md#api-replica-loss-after-a-committed-write)
+- After primary database loss, a synchronously replicated PostgreSQL standby promoted on its own volume. A newly connected core recovered the last acknowledged write, both frozen projects and the attachment. [Physical standby promotion](reports/recovery.md#physical-postgresql-standby-promotion)
 
 ## Deployment-specific validation
 

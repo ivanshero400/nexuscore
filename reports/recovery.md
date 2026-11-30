@@ -23,3 +23,19 @@ The post-RC core maps transient database connection failures during project-key 
 The fixture used Linux AMD64, PostgreSQL 17 on a fresh Docker volume, and two frozen projects with 12 acknowledged writes each. It sent SIGKILL to PostgreSQL, checked that readiness and both project writes returned 503, then restarted the same database container. The same core process and project keys continued serving. Both definitions and all 24 original records survived, with their IDs, payloads and replay receipts intact. Resubmitting each outage request twice created one row in each project. Changing the request under the same key returned 409. A project key still received 403 when reading the other project.
 
 In the recorded run, the first healthy response arrived 708.446 ms after issuing the Docker start command. The first subsequent successful project list arrived at 723.054 ms. These measurements cover a single local database with its original volume. Multi-node failover and volume loss require separate drills. [Recorded JSON](database-recovery.json) · [Reproduce the test](../tests/README.md#postgresql-crash-with-the-core-still-serving)
+
+## Physical PostgreSQL standby promotion
+
+The maintenance build from `3afaf09` ran against PostgreSQL 17.12 on Linux AMD64. Two local database containers had independent data volumes. A physical base backup included the first frozen project. The second project, its SQL database and its project key were created after the standby was streaming. The fixture checked that the receiver was attached to the expected primary and that the servers had the same PostgreSQL system identifier. It then selected the named standby for synchronous replication and observed `remote_apply` with replication state `sync`.
+
+Immediately after the final HTTP insert returned, the runner sent SIGKILL to the primary. It issued no intervening WAL catch-up command. The original core returned `503 database_unavailable`. With the old primary stopped, the test promoted the standby and started a fresh core with the original credentials and trust configuration pointed at the newly writable database.
+
+| Check | Observed result |
+|---|---|
+| Last acknowledged write | The original project key retrieved the same record ID and content. |
+| Both frozen projects | Both definitions and all 15 pre-crash records matched. Replaying each original write returned its original record. |
+| Attachment | All 262,144 bytes matched. |
+| Authorization | The revoked credential and the valid credential presented to the other project both received HTTP 403. |
+| New primary | A fresh insert and its replay returned one new record. |
+
+The promotion call, including the fence and write checks, took **604.448 ms**. The first verified HTTP read completed **969.272 ms** after the kill command. This interval includes checking old-core readiness, issuing promotion, launching the new core and reading the last record. A second run with fresh volumes repeated all checks in 654.575 ms from the kill command to the verified read. The harness selected the replacement endpoint explicitly and both servers ran on one host. Automatic failure detection, routing, host loss and rebuilding redundancy after promotion remain deployment-specific. [Raw results](postgres-promotion.json) · [Reproduce the drill](../tests/README.md#physical-postgresql-standby-promotion)
