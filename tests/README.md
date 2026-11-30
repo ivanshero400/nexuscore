@@ -332,3 +332,18 @@ python3 tests/run_worker_recovery.py --core .nexus/recovery-core --worker .nexus
 ```
 
 The fixture makes a private copy of the worker and starts two frozen projects on a fresh database. It temporarily removes that copy, restores it, and interrupts a running worker using a pidfd after checking its parent process and executable. A separate invocation runs until its ordinary deadline while the neighbouring project calculates a value. The runner records HTTP outcomes, worker exit and time to successful follow-up calls.
+
+### Client disconnect during function execution
+
+Use Linux with procfs, Python 3 with `os.pidfd_open`, a local Docker daemon and a cached `postgres:17-alpine` image. From the repository root run
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+python3 tests/run_function_disconnect.py --core .nexus/function-core --worker .nexus/function-worker --output .nexus/function-disconnect.json
+```
+
+The runner starts a private database and two frozen projects. It sends a complete HTTP request, confirms that the worker is running, then closes the client's connection. It measures how long the worker takes to exit and how soon the same project can complete another call. A connected request to the same function tests the normal deadline. The report includes per-project cancellation counters, audit counts and checks on the stored rows and schemas.
+
+Run the TypeScript transport tests with `node --test sdk/typescript/run-function.test.mjs` using Node 24. The tests exercise the SDK against a loopback HTTP listener and verify its transport deadline with a controlled timer.

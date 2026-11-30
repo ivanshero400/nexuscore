@@ -39,6 +39,10 @@ total_minor = int(quote["result"])
 
 Define the currency, quantity limits, rounding and discount rules appropriate to the project. Pure functions calculate a result. Use a [transactional workflow](workflows.md) for actions such as reserving stock or recording orders.
 
+The TypeScript client accepts an optional `AbortSignal` as the third argument to `client.runFunction(name, args, signal)`. When the core observes a canceled request during invocation, it stops the worker and releases the project's execution slot. A calculation can finish before the disconnect arrives. Its response may be lost. Each attempt that reaches invocation has its own `function.requested` audit entry.
+
+A project editor can read `function_cancellations_since_start` from `GET /v1/projects/{id}/metrics`. It counts these cancellations on the responding core process and is included in `errors_since_start`. An execution deadline returns `422 function_timeout` to a connected caller and leaves the cancellation count unchanged.
+
 ### HTTP and MCP discovery
 
 Fetch `GET /v1/guides/functions` for the declaration, invocation, security rules and diagnostic codes. In an MCP client, call `guide` with `{"topic":"functions"}`. A project editor can read `schema`, then use `plan_schema` and `apply_schema` with a complete definition and its current version. Configure a separate MCP session with a function-scoped credential if it should invoke the calculation.

@@ -22,6 +22,8 @@ const order = await core.operation("purchase", { product: productId, quantity: 1
 
 Both SDKs include project schema reads, projected data reads and writes, workflow calls, provider instructions, payment operations, revision history, audit and OpenAPI. Use an exact decimal field for financial amounts. JavaScript integers outside its safe-integer range require a lossless JSON reader.
 
+To cancel a function request in a TypeScript runtime that supports `AbortSignal.any`, pass the caller's signal to `core.runFunction("quote", ["3"], signal)`. The SDK also enforces its 15-second transport deadline. If execution finishes before the core observes cancellation, the caller can lose the response. [Function execution and metrics](../docs/worker.md)
+
 ## Generate typed project reads
 
 With the intended reader credential configured, run `python3 sdk/python/nexus_codegen.py python > project_client.py`. The generator reads the live visible schema. It emits resource-specific row types and typed `list_RESOURCE` and `get_RESOURCE` methods over the bundled transport. Fields are optional in read types because callers can select projections. Use the generated Python class with `ProjectClient.from_env()`.

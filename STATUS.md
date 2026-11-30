@@ -34,6 +34,7 @@
 - Portable imports check all four families of pending sign-in challenges and serialize with uploads. A surviving API process recovered the original referenced records and attachment after the import response was lost. [Import recovery measurements](reports/release.md#portable-import-recovery)
 - A project can publish guarded integer formulas as isolated functions and call them from an application backend via HTTP or through MCP. The compiler rejects forbidden capabilities and provable contradictions between adjacent workflow updates. [Worker tests and burst measurements](reports/release.md#isolated-project-pricing-functions)
 - After a worker executable disappeared or a running worker was interrupted, the API returned a retryable service error. After the worker recovered, both projects could invoke their functions again. [Worker recovery drill](reports/release.md#isolated-function-worker-interruption)
+- Closing an active function request released its worker slot before the original one-second deadline. A neighbour continued calculating. Project editors can distinguish request cancellations from worker timeouts through the metrics API, and TypeScript callers can cancel an invocation with an `AbortSignal`. [Disconnect drill](reports/release.md#client-disconnect-during-function-execution)
 
 ## Deployment-specific validation
 

@@ -1,0 +1,168 @@
+{
+  "started_utc": "2026-11-30T15:11:19.359790+00:00",
+  "core_sha256": "3e1bd2d0521ec904da2906eb03084bb3cababa0bc389f52d674ccabafc600608",
+  "worker_sha256": "5d9c113b0e12f2931c2e2dd12672b5040d8527d8deb7f320dc755ec868885a9f",
+  "module_sha256": "ec952fa5185d0f480d4dc8ede2f496999f11e37f3531e752a1d7e7b82bc619ec",
+  "frozen_projects": 2,
+  "configured_worker_deadline_ms": 1000,
+  "timer_origin": "Before the complete authorized HTTP request was sent on an established connection",
+  "initial_double_invocations": [
+    {
+      "http": 200,
+      "elapsed_ms": 4.908
+    },
+    {
+      "http": 200,
+      "elapsed_ms": 5.537
+    }
+  ],
+  "connected_deadline_control": {
+    "http": 422,
+    "code": "function_timeout",
+    "elapsed_ms": 1004.01
+  },
+  "client_disconnect_trials": [
+    {
+      "child_identity_verified": true,
+      "child_age_when_observed_ms": 19.298,
+      "same_project_while_running": {
+        "http": 429,
+        "code": "worker_busy",
+        "elapsed_ms": 0.963
+      },
+      "client_received_http_response": false,
+      "dispatch_to_disconnect_ms": 29.267,
+      "disconnect_to_reap_ms": 0.315,
+      "dispatch_to_reap_ms": 29.582,
+      "reaped_before_deadline_by_ms": 970.418,
+      "other_project_while_original_worker_live": {
+        "http": 200,
+        "elapsed_ms": 8.166
+      },
+      "disconnect_to_same_project_http_success_ms": 5.315,
+      "dispatch_to_same_project_http_success_ms": 34.581,
+      "same_project_http_success_before_deadline_by_ms": 965.419,
+      "pidfd_exited_and_proc_entry_gone": true,
+      "same_project_after_disconnect": {
+        "http": 200,
+        "busy_retries": 0,
+        "elapsed_ms": 4.974
+      },
+      "other_project_after_disconnect": {
+        "http": 200,
+        "elapsed_ms": 5.631
+      }
+    },
+    {
+      "child_identity_verified": true,
+      "child_age_when_observed_ms": 17.922,
+      "same_project_while_running": {
+        "http": 429,
+        "code": "worker_busy",
+        "elapsed_ms": 0.897
+      },
+      "client_received_http_response": false,
+      "dispatch_to_disconnect_ms": 23.609,
+      "disconnect_to_reap_ms": 0.391,
+      "dispatch_to_reap_ms": 24.001,
+      "reaped_before_deadline_by_ms": 975.999,
+      "other_project_while_original_worker_live": {
+        "http": 200,
+        "elapsed_ms": 5.352
+      },
+      "disconnect_to_same_project_http_success_ms": 5.244,
+      "dispatch_to_same_project_http_success_ms": 28.853,
+      "same_project_http_success_before_deadline_by_ms": 971.147,
+      "pidfd_exited_and_proc_entry_gone": true,
+      "same_project_after_disconnect": {
+        "http": 200,
+        "busy_retries": 0,
+        "elapsed_ms": 4.827
+      },
+      "other_project_after_disconnect": {
+        "http": 200,
+        "elapsed_ms": 4.675
+      }
+    },
+    {
+      "child_identity_verified": true,
+      "child_age_when_observed_ms": 23.652,
+      "same_project_while_running": {
+        "http": 429,
+        "code": "worker_busy",
+        "elapsed_ms": 0.977
+      },
+      "client_received_http_response": false,
+      "dispatch_to_disconnect_ms": 23.962,
+      "disconnect_to_reap_ms": 0.239,
+      "dispatch_to_reap_ms": 24.201,
+      "reaped_before_deadline_by_ms": 975.799,
+      "other_project_while_original_worker_live": {
+        "http": 200,
+        "elapsed_ms": 4.571
+      },
+      "disconnect_to_same_project_http_success_ms": 9.827,
+      "dispatch_to_same_project_http_success_ms": 33.789,
+      "same_project_http_success_before_deadline_by_ms": 966.211,
+      "pidfd_exited_and_proc_entry_gone": true,
+      "same_project_after_disconnect": {
+        "http": 200,
+        "busy_retries": 0,
+        "elapsed_ms": 9.573
+      },
+      "other_project_after_disconnect": {
+        "http": 200,
+        "elapsed_ms": 4.124
+      }
+    }
+  ],
+  "confirmed_reaped_before_deadline": 3,
+  "function_cancellations_since_start": {
+    "tenant_order": [
+      "a",
+      "b"
+    ],
+    "initial": [
+      0,
+      0
+    ],
+    "after_connected_timeout": [
+      0,
+      0
+    ],
+    "deltas_after_each_disconnect": [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        0
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "final_delta": {
+      "a": 3,
+      "b": 0
+    }
+  },
+  "handler_error_deltas": {
+    "a": 7,
+    "b": 0
+  },
+  "admission_audit_deltas": {
+    "a": {
+      "deadline": 4,
+      "double": 4
+    },
+    "b": {
+      "deadline": 0,
+      "double": 7
+    }
+  },
+  "unchanged_project_records_and_schemas": 2,
+  "core_health": "ok"
+}

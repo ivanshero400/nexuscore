@@ -304,3 +304,13 @@ The rebuilt loopback preview retained the original database container. The exist
 A client installed the documented price function, froze the project and invoked it with a key scoped to `function:quote`. Both HTTP and MCP returned 375 for three units and `422 function_precondition` for zero. The key received HTTP 403 when calling another function or listing project keys. A direct schema edit on the frozen project returned HTTP 409.
 
 [Observed results](function-quote.json) · [Reproduce](../tests/README.md#function-policies-and-pricing-quotes) · [Function guide](../docs/worker.md)
+
+## Client disconnect during function execution
+
+On revision `03e157d`, closing an authorized HTTP connection stopped the active worker, but a project editor could see only the aggregate handler error count. The current API also exposes `function_cancellations_since_start` for each project on each core process. The existing error total continues to include those requests.
+
+The recorded run used a disposable PostgreSQL instance, two frozen projects and a one-second worker deadline. In three trials the client closed its connection while its worker was running. The worker exited and was reaped within 0.239–0.391 ms of the disconnect. The same project completed a fresh invocation within 5.244–9.827 ms of the disconnect. The neighbouring project returned HTTP 200 during every active invocation. Cancellation counts rose to three for the caller and stayed at zero for its neighbour. A connected control call returned `422 function_timeout` after 1,004 ms. Both projects retained their schemas and seed rows, and their audit entries matched the admitted calls. These are loopback timings on this host.
+
+The PostgreSQL-backed Go suite passed 234 tests and subtests. Race checks passed for the server, worker supervisor, formula, workflow and worker executable packages. Two TypeScript SDK transport tests passed, as did strict type checking and `go vet ./...`. A frozen pricing function again returned 375 through both HTTP and MCP. The rebuilt local preview retained its original database and store data.
+
+[Measurements](function-disconnect.json) · [Reproduction commands](../tests/README.md#client-disconnect-during-function-execution) · [Function guide](../docs/worker.md)

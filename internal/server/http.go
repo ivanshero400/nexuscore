@@ -154,7 +154,9 @@ func (a *API) Handler() http.Handler {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			result, e := fn(w, r)
 			if e != nil {
-				errResponse(w, e)
+				if !errors.Is(e, errFunctionCanceled) {
+					errResponse(w, e)
+				}
 				return
 			}
 			if stream, ok := result.(interface{ WriteHTTP(http.ResponseWriter) }); ok {

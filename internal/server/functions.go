@@ -30,6 +30,7 @@ type Function struct {
 }
 
 var functionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,47}$`)
+var errFunctionCanceled = errors.New("request canceled during function invocation")
 
 func validateFunctions(fns Functions) error {
 	if len(fns) > 8 {
@@ -138,6 +139,9 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 	}
 	fn := value.(Function)
 	result, e := wasmfunc.Invoke(r.Context(), exe, wasmfunc.Job{Module: fn.Module, Expression: fn.Expression, Args: args, Timeout: time.Second})
+	if errors.Is(e, context.Canceled) {
+		return nil, errFunctionCanceled
+	}
 	if errors.Is(e, wasmfunc.ErrUnavailable) {
 		return nil, fail(503, "worker_unavailable", "The isolated worker is unavailable.")
 	}

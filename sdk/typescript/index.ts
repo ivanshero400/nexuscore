@@ -45,16 +45,19 @@ export class NexusClient {
     this.#token = token;
   }
 
-  private async send(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string, timeout = 15000): Promise<Response> {
+  private async send(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string, timeout = 15000, callerSignal?: AbortSignal): Promise<Response> {
     const url = new URL(path, this.origin);
     for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: "Bearer " + this.#token, Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = body instanceof Uint8Array && !path.endsWith("/import") ? "application/octet-stream" : "application/json";
     if (idempotencyKey) headers["Idempotency-Key"] = segment(idempotencyKey);
-    const response = await fetch(url, { method, headers, body: body instanceof Uint8Array ? Uint8Array.from(body).buffer : body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(timeout) });
+    const deadline = AbortSignal.timeout(timeout);
+    const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
+    const response = await fetch(url, { method, headers, body: body instanceof Uint8Array ? Uint8Array.from(body).buffer : body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal });
     if (!response.ok) {
       let details: unknown = {code:"upstream_error"};
       try { details = JSON.parse(new TextDecoder().decode(await this.bytes(response, 16384))); } catch { /* An upstream can send a non-JSON response. */ }
+      if (signal.aborted) throw signal.reason;
       throw new NexusError(response.status, details);
     }
     return response;
@@ -78,8 +81,8 @@ export class NexusClient {
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
     return bytes;
   }
-  private async request<T = unknown>(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string): Promise<T> {
-    const response = await this.send(method, path, body, query, idempotencyKey);
+  private async request<T = unknown>(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string, signal?: AbortSignal): Promise<T> {
+    const response = await this.send(method, path, body, query, idempotencyKey, undefined, signal);
     const raw = await this.bytes(response, 4 * 1024 * 1024);
     try { return (raw.length ? JSON.parse(new TextDecoder().decode(raw)) : null) as T; }
     catch { throw new NexusError(502, {code:"invalid_upstream_response"}); }
@@ -100,7 +103,9 @@ export class NexusClient {
   identityInstructions(method: string) { return this.request("GET", this.base + "/auth/instructions", undefined, {method:segment(method)}); }
   providers() { return this.request("GET", this.base + "/auth/providers"); }
   batch(operations: JSONValue[]) { return this.request("POST", this.base + "/batch", {operations}); }
-  runFunction(name: string, args: string[]) { return this.request("POST", this.base + "/functions/" + segment(name), {args}); }
+  runFunction(name: string, args: string[], signal?: AbortSignal) {
+    return this.request("POST", this.base + "/functions/" + segment(name), {args}, undefined, undefined, signal);
+  }
   files() { return this.request("GET", this.base + "/files"); }
   upload(name: string, data: Uint8Array) {
     if (!data.length || data.length > 1048576) throw new Error("Upload 1 byte to 1 MiB");

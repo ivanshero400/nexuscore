@@ -500,7 +500,8 @@
       "Read the complete development definition using the editor credential. Merge functions.quote, then plan it against the current revision.",
       "After a successful review, POST the same full definition and base_version to /schema.",
       "For MCP, call guide with {\"topic\":\"functions\"}, then use plan_schema/apply_schema as an editor. Call run_function with {\"name\":\"quote\",\"args\":[\"3\"]} using the scoped invocation credential.",
-      "From a trusted server, set NEXUS_URL, NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY. The Python SDK invocation is NexusClient.from_env().function(\"quote\", [\"3\"])."
+      "From a trusted server, set NEXUS_URL, NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY. The Python SDK invocation is NexusClient.from_env().function(\"quote\", [\"3\"]).",
+      "TypeScript callers can pass an AbortSignal to client.runFunction(name, args, signal). If the core observes the request cancellation during invocation, it stops the worker and releases the slot. A calculation that already finished may have lost its response. Each admitted attempt that reached worker invocation has its own function.requested audit entry."
     ],
     "security": [
       "The example defines a server-owned price of 125 minor units and requires a positive quantity. The caller supplies only quantity. Specify project-specific caps, rounding and discounts in the project. Use transactional workflows for database mutations.",
@@ -628,7 +629,8 @@
       "schemas",
       "workflows",
       "releases",
-      "permissions"
+      "permissions",
+      "metrics"
     ]
   },
   "releases": {
@@ -921,6 +923,7 @@
         "response": {
           "requests_since_start": "integer",
           "errors_since_start": "integer",
+          "function_cancellations_since_start": "number of requests canceled during function invocation in this project on this process. Included in errors_since_start. A worker deadline leaves this counter unchanged.",
           "latency_sample_size": "last up to 256 requests",
           "p50_ms": "number",
           "p95_ms": "number",
