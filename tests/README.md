@@ -176,3 +176,20 @@ python3 tests/run_tls_rotation.py --core "$bin_dir/nexus" --haproxy "$(command -
 ```
 
 The offline test uses a DNS certificate issued by an intermediate CA. It exercises the operator command with the complete chain, a missing intermediate, unrelated trust roots and a passphrase-protected private key. The live test generates a private CA and renews a loopback IP certificate on a temporary HAProxy in front of two disposable core processes. Its runtime administration socket is local to a private test directory. Fresh HTTPS connections observe the certificates served during renewal. The final restart checks that the persisted certificate and the authenticated project state are usable. [Operator procedure](../docs/tls.md)
+
+### Recover release trust after a signer was retired
+
+```sh
+python3 tests/recovery.py --go "$(command -v go)" --output /tmp/nexus-signer-recovery.json
+```
+
+This exercises the same private logical restore and pinned vault documented above. The source uses generation 1 to sign a real production release. After the quiesced backup it switches to generation 2, which retires that signer. Recovery uses the older database and a separately mounted generation-2 checkpoint. The test checks tenant reads while releases are blocked, reconciliation using the instance admin credential, rejection of retired signatures, an additive release signed by the current key, idempotent replay and advancement to generation 3. Signing keys and the generated SQL dump stay in disposable storage. [Operator setup](../docs/releases.md#keep-a-signed-trust-checkpoint-outside-postgresql)
+
+To test the shipped Compose override separately, first build the local core image and signer. The runner checks invalid startup configurations and the first authenticated policy installation on a fresh, loopback-only deployment.
+
+```sh
+./ops/build.sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus-sign" ./cmd/nexus-sign
+python3 tests/compose_trust.py --signer "$bin_dir/nexus-sign"
+```

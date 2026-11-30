@@ -34,6 +34,10 @@ func main() {
 	if len(trustRoot) > 0 && bytes.Equal(key, trustRoot) {
 		log.Fatal("release root and release signer must be distinct")
 	}
+	checkpoint, e := release.LoadTrustCheckpoint(os.Getenv("NEXUS_RELEASE_TRUST_CHECKPOINT_FILE"), trustRoot)
+	if e != nil {
+		log.Fatalf("release trust checkpoint initialization failed: %v", e)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	db, e := store.Open(ctx, url)
 	defer cancel()
@@ -49,7 +53,7 @@ func main() {
 	if addr == "" {
 		addr = "127.0.0.1:8080"
 	}
-	api := &server.API{Vault: secrets, DB: db, Root: root, Trust: key, TrustRoot: trustRoot}
+	api := &server.API{Vault: secrets, DB: db, Root: root, Trust: key, TrustRoot: trustRoot, TrustCheckpoint: checkpoint}
 	srv := &http.Server{Addr: addr, Handler: api.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16 << 10}
 	stop, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer done()

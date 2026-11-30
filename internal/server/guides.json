@@ -540,7 +540,8 @@
     "title": "Freeze production and apply a signed project update",
     "security": [
       "Configure public trust on the host before freezing. Keep private Ed25519 signing material offline.",
-      "Bind each signed release to its target project, environment, base revision and expiry. Apply through an independently issued deployment credential."
+      "Bind each signed release to its target project, environment, base revision and expiry. Apply through an independently issued deployment credential.",
+      "A core configured with an externally retained root-signed trust checkpoint returns 409 trust_reconciliation_required when the installed signer policy is behind or conflicts at that generation. Keep the deployment private while an instance administrator reconciles the policy. See docs/releases.md."
     ],
     "requests": [
       {
@@ -1049,7 +1050,8 @@
       "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster.",
       "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
       "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup.",
-      "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md."
+      "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md.",
+      "When restoring managed release trust, start each replica with its independently retained root public key and current signed NEXUS_RELEASE_TRUST_CHECKPOINT_FILE. A 409 trust_reconciliation_required on deployment calls for operator reconciliation through POST /v1/release-trust."
     ],
     "security": [
       "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",

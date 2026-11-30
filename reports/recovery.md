@@ -69,3 +69,21 @@ The fixture stopped the source core, removed its master-key volume and took a qu
 | Application state | The original frozen inventory schema, stock record, related order, field permissions and all 1,048,576 attachment bytes matched. The database and API exposed zero host ports. |
 
 The drill passed twice using independent keys, volumes and projects. Its escrow volume and database ran on one host. Off-host key retention, physical host loss, merchant-side rotation and actual payment processing require separate validation. [Recorded JSON](vault-recovery.json) · [Reproduce the test](../tests/README.md#restore-a-pinned-project-vault) · [Operator procedure](../docs/vault.md#validate-a-recovered-vault)
+
+## Restore a cluster predating a signer revocation
+
+The source ran a frozen inventory project under a root-signed generation-1 policy. It accepted an update from the original signer and retained its idempotent receipt. The cluster dump included that state. After backup, the administrator installed generation 2 and the source refused the retired signer's previously accepted envelope and a pending update.
+
+The recovery process mounted the independently retained generation-2 policy and root public key read-only. SQL inspection confirmed that the restored database contained generation 1. The original reader still retrieved the inventory row and its related order. The existing application and vault recovery checks also passed, including the private field policy and all 1,048,576 attachment bytes.
+
+| Request against the restored instance | Observed result |
+|---|---|
+| Deploy the old receipt, a pending old-signer update or the new signer's update before reconciliation | All returned HTTP 409 with `trust_reconciliation_required`. The frozen definition stayed at version 2. |
+| Try to install a policy with an editor or a project deployment key | Both returned HTTP 403. |
+| Reinstall generation 1 or a different root-signed policy at generation 2 as instance administrator | Both returned HTTP 409. The retained generation-2 policy then installed and its digest matched the source receipt. |
+| Deploy after reconciliation | The retired signer returned HTTP 403 for a previous receipt and a pending update. The current signer added a resource and advanced the schema to version 3. Replay returned that version without another migration. |
+| Advance trust | A root-signed generation 3 installed, the current signer's receipt still replayed and the retired signer remained unauthorized. |
+
+A separate Compose test starts a new database using the optional override. A missing file, missing root or policy signed by another root stopped the process. With valid external files, the core served HTTP, returned 409 on freeze before a policy was installed, and froze the project after the administrator installed the checkpoint.
+
+Two complete restore runs passed using fresh keys and databases. A preliminary restore failed during an overlapping Docker build when free disk space reached 85 MiB. The restore harness did not identify a more specific cause. Old, reproducible NexusCore compiler layers were reclaimed before the succeeding runs. The Docker build now keeps compiled Go packages in a reusable BuildKit cache mount. The drill used one host. Independent custody and freshness of the externally retained files on each production replica remain operator responsibilities. [Recorded checks](signer-trust-recovery.json) · [Run the drill](../tests/README.md#recover-release-trust-after-a-signer-was-retired)

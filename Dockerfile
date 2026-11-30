@@ -6,7 +6,8 @@ RUN --mount=type=secret,id=go_ca \
     if [ -r /run/secrets/go_ca ]; then export SSL_CERT_FILE=/run/secrets/go_ca; fi; go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-RUN go build -trimpath -ldflags="-s -w" -o /out/nexus ./cmd/nexus && \
+RUN --mount=type=cache,id=nexuscore-go-build,target=/root/.cache/go-build \
+    go build -trimpath -ldflags="-s -w" -o /out/nexus ./cmd/nexus && \
     go build -trimpath -ldflags="-s -w" -o /out/nexusctl ./cmd/nexusctl && \
     go build -trimpath -ldflags="-s -w" -o /out/nexus-sign ./cmd/nexus-sign && \
     go build -trimpath -ldflags="-s -w" -o /out/nexus-notify ./cmd/nexus-notify && \

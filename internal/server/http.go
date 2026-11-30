@@ -15,6 +15,7 @@ import (
 	"nexuscore/internal/engine"
 	"nexuscore/internal/identity"
 	"nexuscore/internal/integrations"
+	"nexuscore/internal/release"
 	"nexuscore/internal/store"
 	"nexuscore/internal/vault"
 	"nexuscore/internal/workflow"
@@ -26,15 +27,16 @@ import (
 )
 
 type API struct {
-	Vault     *vault.Vault
-	metrics   metricsTable
-	DB        *store.Store
-	Root      string
-	Trust     ed25519.PublicKey
-	TrustRoot ed25519.PublicKey
-	mu        sync.Mutex
-	limits    map[string]*bucket
-	sweep     time.Time
+	Vault           *vault.Vault
+	metrics         metricsTable
+	DB              *store.Store
+	Root            string
+	Trust           ed25519.PublicKey
+	TrustRoot       ed25519.PublicKey
+	TrustCheckpoint *release.TrustCheckpoint
+	mu              sync.Mutex
+	limits          map[string]*bucket
+	sweep           time.Time
 }
 type bucket struct {
 	count int

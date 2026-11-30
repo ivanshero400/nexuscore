@@ -119,6 +119,10 @@ A private CA issued two leaf certificates with different keys for the same loopb
 
 Two runs used independent CAs and databases. The continuous reader covered the live transactions and stopped before the separate restart measurement. Public CA issuance, revocation services, DNS routing and coordination across multiple ingress hosts remain deployment-specific. The updated private preview served the first-run guidance over HTTP and read-only MCP and returned the original store schema projection and sample row. [Recorded result](tls-rotation.json) · [Operator instructions](../docs/tls.md) · [Repeat the tests](../tests/README.md#https-certificate-rotation)
 
+### Recover release trust after a signer revocation
+
+The optional signed checkpoint keeps a replica from trusting a release signer reinstated by an older database backup. The protected core continued serving the original inventory records while refusing both old and new signatures pending reconciliation. The administrator reinstalled the external generation-2 policy, the current signer deployed an additive version and the retired signer stayed blocked. The Compose startup smoke test, the existing signer rotation test and the Go suite on a disposable PostgreSQL cluster passed. The private preview served the release guide through HTTP and read-only MCP, and its projected store schema and sample product matched the pre-update digest. [Evidence and operating limits](recovery.md#restore-a-cluster-predating-a-signer-revocation) · [Configure the checkpoint](../docs/releases.md#keep-a-signed-trust-checkpoint-outside-postgresql)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

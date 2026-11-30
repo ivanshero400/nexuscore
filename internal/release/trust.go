@@ -8,9 +8,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"os"
 )
 
 const TrustFormat = "nexuscore.release-trust.v1"
+const maxTrustBundleBytes = 4096
 
 // TrustBundle replaces the entire set. An explicitly signed empty set revokes
 // every release signer. The offline root is never itself an authorized signer.
@@ -22,7 +25,7 @@ type TrustBundle struct {
 }
 
 func (b *TrustBundle) UnmarshalJSON(raw []byte) error {
-	if len(raw) > 4096 {
+	if len(raw) > maxTrustBundleBytes {
 		return errors.New("trust bundle exceeds size limit")
 	}
 	if err := exactObject(raw, "format", "generation", "keys", "signature"); err != nil {
@@ -35,6 +38,50 @@ func (b *TrustBundle) UnmarshalJSON(raw []byte) error {
 	}
 	*b = TrustBundle(parsed)
 	return nil
+}
+
+// TrustCheckpoint pins the minimum signed generation independently of database
+// backups. It cannot supply signer keys or install a database policy.
+type TrustCheckpoint struct {
+	generation int64
+	digest     string
+}
+
+func LoadTrustCheckpoint(path string, root ed25519.PublicKey) (*TrustCheckpoint, error) {
+	if path == "" {
+		return nil, nil
+	}
+	if len(root) != ed25519.PublicKeySize {
+		return nil, errors.New("configure NEXUS_RELEASE_ROOT_KEY_FILE")
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("checkpoint must be a readable regular file")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, errors.New("cannot read checkpoint file")
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, maxTrustBundleBytes+1))
+	if err != nil || len(raw) > maxTrustBundleBytes {
+		return nil, errors.New("cannot read checkpoint within trust bundle size limit")
+	}
+	var bundle TrustBundle
+	if err = json.Unmarshal(raw, &bundle); err != nil {
+		return nil, errors.New("invalid checkpoint trust bundle")
+	}
+	_, digest, err := VerifyTrust(bundle, root)
+	if err != nil {
+		return nil, errors.New("checkpoint is not a valid trust policy signed by the configured offline root")
+	}
+	return &TrustCheckpoint{generation: bundle.Generation, digest: digest}, nil
+}
+
+// Allows compares a policy that has already been authenticated against the
+// configured root. A nil checkpoint opts out of the external floor.
+func (c *TrustCheckpoint) Allows(generation int64, digest string) bool {
+	return c == nil || generation > c.generation || (generation == c.generation && digest == c.digest)
 }
 
 func PublicKey(encoded string) (ed25519.PublicKey, error) {

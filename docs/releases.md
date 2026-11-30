@@ -78,3 +78,27 @@ To rotate without interrupting releases, generate another release key pair. Sign
 Each signed policy replaces the complete set and allows up to eight distinct release keys. A policy cannot authorize its own offline root as a release signer. The control database persists the root fingerprint, highest accepted generation and signed policy. The core checks the offline signature for every release, and updates coordinate with in-flight deployments. Reinstalling the exact current policy is idempotent. An older generation or a different policy at an occupied generation fails. Once a policy is installed, a replica missing the correct root refuses releases, including those from a previously configured static signer.
 
 Back up the root private key separately and keep a protected off-instance record of the current generation and policy. A full database restore also rewinds its high-water mark. Keep restored services private, reinstall the latest externally recorded policy and verify it before allowing deployments. Replacing the offline root is a separate authority recovery operation and has no network endpoint.
+
+### Keep a signed trust checkpoint outside PostgreSQL
+
+A database backup from before a signer revocation still contains the earlier, validly signed policy. A deployment that enables `NEXUS_RELEASE_TRUST_CHECKPOINT_FILE` has an independent reference. Supply the **latest externally retained, root-signed trust policy** in the same JSON format accepted by `POST /v1/release-trust`. Supply the corresponding public root through `NEXUS_RELEASE_ROOT_KEY_FILE`. The core verifies the checkpoint at startup. A missing or invalid configured file prevents that process from starting.
+
+With Compose, make the two public artifacts readable by UID 65532 and writable only by trusted operators. Persist the host paths in deployment configuration. The following example updates the core on an installation with its database already running.
+
+```sh
+export NEXUS_TRUST_ROOT_PUBLIC_PATH=/srv/nexus-trust/root.pub
+export NEXUS_TRUST_CHECKPOINT_PATH=/srv/nexus-trust/current-signed-policy.json
+docker compose -f compose.yaml -f compose.trust.yaml up -d --no-deps --no-build --force-recreate --wait core
+```
+
+Include the vault override and the deployment's other existing overrides in this command when those services are enabled. The root's private signing key stays offline. Install the authenticated policy via the admin endpoint as described above. On first setup, a protected replica can serve application traffic while it waits for that installation.
+
+| Installed database policy | Protected replica behavior |
+|---|---|
+| Absent, below the checkpoint generation, or a different signed policy at that same generation | Freezing and signed deployment return HTTP 409 with `trust_reconciliation_required`. Ordinary project reads continue. |
+| Same generation and policy digest as the checkpoint | The installed signing keys govern updates. A signed empty key set keeps deployments disabled. |
+| Higher generation signed by the configured root | The newer installed policy governs updates. Retain it outside the cluster and advance the checkpoint on all replicas. |
+
+After recovery, keep the instance private. An instance administrator can resubmit the retained policy. The configured checkpoint also rejects proposed installations below its minimum or with a different digest at its generation. If the recovered database **already contains** a different policy at that generation, the existing generation-conflict rule requires a higher root-signed generation to resolve it. Verify a scoped read, the active signer's release and the retired signer's refusal before admitting deployments.
+
+The checkpoint is loaded once per core process. Advance the independently retained file whenever trust changes, and recreate every replica with it. An older retained file protects only the policy history through its own generation. A replica that starts without this option follows its existing trust configuration. [Backup procedure](backup.md)

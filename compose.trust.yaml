@@ -1,0 +1,19 @@
+# Optional signed release-policy checkpoint retained independently of PostgreSQL.
+services:
+  core:
+    environment:
+      NEXUS_RELEASE_ROOT_KEY_FILE: /run/nexus/trust-root.pub
+      NEXUS_RELEASE_TRUST_CHECKPOINT_FILE: /run/nexus/trust-checkpoint.json
+    volumes:
+      - type: bind
+        source: ${NEXUS_TRUST_ROOT_PUBLIC_PATH:?set the host path to the offline root public key}
+        target: /run/nexus/trust-root.pub
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NEXUS_TRUST_CHECKPOINT_PATH:?set the host path to the retained signed trust policy}
+        target: /run/nexus/trust-checkpoint.json
+        read_only: true
+        bind:
+          create_host_path: false

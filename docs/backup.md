@@ -43,6 +43,8 @@ Installations using the vault must retain the original master key separately. Re
 
 The full application drill in `tests/recovery.py` exercises the original project credentials, frozen schema, related rows and attachment through a rebuilt core connected only to the restored cluster. [Recorded verification](../reports/recovery.md)
 
+For root-managed releases, configure the signed trust checkpoint on every recovered core before admitting deployment traffic. This lets the API keep serving tenant data while it waits for the stored policy to reach the independently retained generation. [Configure the trust checkpoint](releases.md#keep-a-signed-trust-checkpoint-outside-postgresql)
+
 ## Physical standby promotion
 
 For a deployment that needs acknowledged writes to survive primary loss, the tested PostgreSQL setup used a designated synchronous standby and `synchronous_commit=remote_apply`. This makes a commit wait for the standby to apply the change. Loss of the designated standby can therefore stall writes. Monitor the actual sender, its `sync_state`, and replay progress.

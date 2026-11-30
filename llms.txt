@@ -12,7 +12,7 @@
 - [Instance backup and named recovery](docs/backup.md) (GET /v1/guides/backup-recovery)
 - [Restore project integration credentials](docs/vault.md#validate-a-recovered-vault)
 - [HTTPS certificate validation and rotation](docs/tls.md)
-- [Signing and promotion](docs/releases.md)
+- [Signing, promotion and restored signer trust](docs/releases.md)
 - [Provider instructions](docs/integrations.md)
 - [Jobs and webhook delivery](docs/jobs.md)
 - [Acceptance and limitations](STATUS.md)
