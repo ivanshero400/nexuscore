@@ -48,6 +48,8 @@ Configure `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_TWILIO_ACCOUNT_SID`, `_AUTH_TOKE
 
 When the provider call fails or returns a non-pending verification, the core releases that request’s per-number slot. A dispatched start still counts toward the project’s hourly send limit because the provider may have sent the SMS. If the core stops before cleanup, or the caller loses a successful start response, the slot can remain until its original ten-minute deadline. Use the challenge returned by a successful start with `phone_finish`. When a start returns `503 identity_unavailable`, check provider availability and the project’s server-side credentials, then start again after recovery. A `429 auth_rate_limited` can come from the provider or a local budget. An incorrect code returns `401 invalid_credentials`. Each check forwarded to the provider counts toward the challenge’s five attempts, including a check that ends in a provider error. An SMS outage does not revoke local sessions.
 
+After a scripted logical restore, a configured project's `phone_start` can return `429 auth_rate_limited` before any SMS is sent, even when the snapshot shows unused quota. Resume at the next database quota hour after the restore cutoff. Obtain a fresh challenge and use the normal verification flow. [SMS send budget after logical restore](backup.md#sms-send-budget-after-logical-restore)
+
 ### Passkeys
 
 Set `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_PASSKEY_ORIGIN` to the exact HTTPS origin of your application, e.g. `https://app.example.com`. Its hostname becomes the RP ID. Enrollment and removal require an end-user session issued within the last five minutes.

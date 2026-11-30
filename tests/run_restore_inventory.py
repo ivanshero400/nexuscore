@@ -60,13 +60,11 @@ INSERT INTO nexus.auth_phone(digest,phone,realm,expires_at)
 VALUES ('handle','+12025550123','fixture',now()+interval '10 minutes');
 INSERT INTO nexus.auth_passkey_flow VALUES ('flow','register','session','{{}}',now()+interval '10 minutes');
 INSERT INTO nexus.auth_federated VALUES ('fixture','subject','{USER}');
-INSERT INTO nexus.auth_phone_usage VALUES ('2025-01-01 00:00Z',7);
 """
 
 DURABLE = f"""
 EXISTS (SELECT 1 FROM nexus.auth_users WHERE id='{USER}'),
-EXISTS (SELECT 1 FROM nexus.auth_federated WHERE realm='fixture' AND subject='subject' AND user_id='{USER}'),
-EXISTS (SELECT 1 FROM nexus.auth_phone_usage WHERE hour='2025-01-01 00:00Z' AND messages=7)
+EXISTS (SELECT 1 FROM nexus.auth_federated WHERE realm='fixture' AND subject='subject' AND user_id='{USER}')
 """
 
 
@@ -118,6 +116,17 @@ def snapshot(fault=None, *, large_keys=False):
         for credential_id, user, counter in ENROLLMENTS:
             lines.append("INSERT INTO nexus.auth_passkeys(id,user_id,credential) VALUES "
                          f"(decode('{credential_id}','hex'),'{user}',jsonb_build_object('fixture_count',{counter}));")
+        if project != LEGACY:
+            lines.append("INSERT INTO nexus.auth_phone_usage VALUES ('2025-01-01 00:00Z',7);")
+        if project in (ACTIVE, ARCHIVED, UNREGISTERED):
+            count = 12001 if project == ACTIVE else 9
+            lines.append("INSERT INTO nexus.auth_phone_usage VALUES "
+                         f"(date_trunc('hour',now(),'Asia/Kathmandu'),{count});")
+        lines.append("CREATE TABLE public.inventory_snapshot_sms AS TABLE nexus.auth_phone_usage;")
+        if project == LEGACY and fault is None:
+            lines.extend(["ALTER TABLE nexus.auth_phone_usage DROP CONSTRAINT auth_phone_usage_pkey, "
+                          "ALTER COLUMN hour SET NOT NULL;",
+                          "CREATE UNIQUE INDEX inventory_sms_hour ON nexus.auth_phone_usage(hour);"])
         if project in (ACTIVE, LEGACY):
             # Snapshots from before the review table was introduced.
             lines.append("DROP TABLE nexus.auth_role_reviews, nexus.auth_email_reviews;")
@@ -152,6 +161,14 @@ def snapshot(fault=None, *, large_keys=False):
             lines.append("DROP TABLE nexus.auth_passkey_flow;")
         if project == ARCHIVED and fault == "missing_passkey_table":
             lines.append("DROP TABLE nexus.auth_passkeys;")
+        if project == ARCHIVED and fault == "missing_sms_usage":
+            lines.append("DROP TABLE nexus.auth_phone_usage;")
+        if project == ARCHIVED and fault == "malformed_sms_usage":
+            lines.append("ALTER TABLE nexus.auth_phone_usage ALTER COLUMN hour TYPE timestamp USING hour AT TIME ZONE 'UTC';")
+        if project == ARCHIVED and fault == "partial_sms_index":
+            lines.extend(["ALTER TABLE nexus.auth_phone_usage DROP CONSTRAINT auth_phone_usage_pkey, "
+                          "ALTER COLUMN hour SET NOT NULL;",
+                          "CREATE UNIQUE INDEX inventory_sms_hour ON nexus.auth_phone_usage(hour) WHERE messages > 0;"])
         if project == ACTIVE and fault == "tagged_missing_membership_table":
             lines.append("DROP TABLE nexus.auth_user_roles;")
         lines.append("RESET ROLE;")
@@ -280,6 +297,48 @@ def tenant_query(output, recovery, project_id, sql):
                              "-U", "inventory_observer", "-d", "nx_" + project_id, "-c", sql))
 
 
+def sms_state(query, project_id):
+    state = query("""
+        SELECT json_build_object(
+            'changed_rows', (SELECT count(*) FROM public.inventory_snapshot_sms s
+                             FULL JOIN nexus.auth_phone_usage u USING(hour)
+                             WHERE s.messages IS DISTINCT FROM u.messages),
+            'messages', ARRAY(SELECT messages FROM nexus.auth_phone_usage ORDER BY messages),
+            'guard', (SELECT json_build_object(
+                'cutoff', convert_from(substring(t.tgargs from 1 for octet_length(t.tgargs)-1),'UTF8'),
+                'installed', t.tgenabled='O' AND t.tgtype=7 AND t.tgnargs=1
+                       AND t.tgfoid=to_regprocedure('nexus.guard_recovery_sms_hour()')
+                       AND p.proowner=c.relowner AND NOT p.prosecdef
+                       AND p.proconfig=ARRAY['search_path=pg_catalog']
+                       AND NOT has_function_privilege('inventory_unprivileged',p.oid,'EXECUTE'))
+                FROM pg_trigger t JOIN pg_proc p ON t.tgfoid=p.oid JOIN pg_class c ON t.tgrelid=c.oid
+                WHERE t.tgrelid='nexus.auth_phone_usage'::regclass AND t.tgname='guard_recovery_sms_hour'))
+    """)
+    expected = {ACTIVE: [7, 12001], ARCHIVED: [7, 9], LEGACY: [], UNREGISTERED: [7, 9], PROVISIONING: [7]}
+    require(state["changed_rows"] == 0 and state["messages"] == expected[project_id],
+            "Restore changed SMS accounting for a tenant")
+    guard = state["guard"]
+    if project_id in OUTSIDE:
+        require(guard is None, "Restore installed an SMS guard outside its tenant inventory")
+        return {"snapshot_counts": state["messages"]}
+    require(guard and guard["installed"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", guard["cutoff"]),
+            "Invalid SMS recovery trigger, permissions or UTC cutoff")
+    # A transaction using the old reserve statement should get no RETURNING row,
+    # even for an empty ledger and a partial-hour time zone.
+    result = query(f"""BEGIN;
+        WITH buckets(hour) AS (
+            SELECT DISTINCT date_trunc('hour','{guard["cutoff"]}'::timestamptz,zone)
+            FROM unnest(ARRAY['UTC','Asia/Kathmandu','America/St_Johns']) zones(zone)
+        ), admitted AS (
+            INSERT INTO nexus.auth_phone_usage AS u(hour,messages) SELECT hour,1 FROM buckets
+            ON CONFLICT(hour) DO UPDATE SET messages=u.messages+1 WHERE u.messages<10000 RETURNING hour
+        )
+        SELECT json_build_array((SELECT count(*) FROM buckets),(SELECT count(*) FROM admitted));
+        ROLLBACK;""")
+    require(result == [3, 0], "Restore reopened a potentially spent SMS hour")
+    return {"snapshot_counts": state["messages"], "cutoff": guard["cutoff"], "blocked_buckets": result[0]}
+
+
 def large_email_state(output, recovery):
     # Bidirectional equality detects gaps, unexpected rows and swapped bindings.
     state = tenant_query(output, recovery, ACTIVE, f"""
@@ -335,6 +394,7 @@ def verify_key_inputs(docker, env, output, ops):
         cases["approved_keys"] = {**key_state(output, first, approved), "snapshot_keys": LARGE_KEY_COUNT,
                                   "inventory_entries": len(approved), "inventory_bytes": len(policy.encode("utf-8")),
                                   "restore_elapsed_seconds": elapsed, "email_inventory": large_email_state(output, first)}
+        first_sms = sms_state(lambda sql: tenant_query(output, first, ACTIVE, sql), ACTIVE)
         # Capture the actual recovered control marker and retained key rows for another logical restore.
         dump_command = ("exec", "--user", "postgres", first + "-db-1", "pg_dumpall", "-w", "-U", "inventory_dump")
         recovered_dump = output(*dump_command)
@@ -347,8 +407,11 @@ def verify_key_inputs(docker, env, output, ops):
         grantor_dump = output(*dump_command)
     with isolated_restore(docker, env, ops, recovered_dump) as (second, status, _):
         require(second and second != first and status == 0, "Repeat logical restore failed")
+        second_sms = sms_state(lambda sql: tenant_query(output, second, ACTIVE, sql), ACTIVE)
+        require(second_sms["cutoff"] > first_sms["cutoff"], "Repeat restore retained an old SMS cutoff")
         cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True,
-                                   "email_inventory": large_email_state(output, second)}
+                                   "email_inventory": large_email_state(output, second),
+                                   "sms_cutoff_advanced": True, "sms_inventory": second_sms}
 
     with isolated_restore(docker, env, ops, grantor_dump) as (recovery, status, log):
         require(recovery and status != 0 and 'must have the ADMIN option on role "pg_read_all_data"' in log,
@@ -383,6 +446,7 @@ def verify_key_inputs(docker, env, output, ops):
 
 
 def run(ops):
+    restore_digest = hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest()
     docker = local_docker()
     env = {**os.environ, "DOCKER_HOST": docker[-1], "COMPOSE_DISABLE_ENV_FILE": "1",
            "NEXUS_RESTORE_CONTROL_DB": CONTROL,
@@ -396,6 +460,7 @@ def run(ops):
     output("image", "inspect", "--format", "{{.Id}}", "postgres:17-alpine")
     cases = {}
     for fault in (None, "missing_database", "missing_flow_table", "missing_passkey_table",
+                  "missing_sms_usage", "malformed_sms_usage", "partial_sms_index",
                   "tagged_missing_membership_table", "invalid_registry_status",
                   "email_review_account_conflict", "email_review_address_conflict"):
         with isolated_restore(docker, env, ops, snapshot(fault)) as (project, status, restore_log):
@@ -414,6 +479,9 @@ def run(ops):
                     "missing_database": f'database "nx_{ARCHIVED}" does not exist',
                     "missing_flow_table": 'relation "nexus.auth_passkey_flow" does not exist',
                     "missing_passkey_table": 'relation "nexus.auth_passkeys" does not exist',
+                    "missing_sms_usage": 'relation "nexus.auth_phone_usage" does not exist',
+                    "malformed_sms_usage": "The restored project has an invalid SMS usage table",
+                    "partial_sms_index": "The restored project has an invalid SMS usage table",
                     "tagged_missing_membership_table": "missing its account role table",
                     "invalid_registry_status": "restored project registry contains an invalid entry",
                     "email_review_account_conflict": "The restored accounts have conflicting email bindings",
@@ -430,6 +498,7 @@ def run(ops):
             observed_roles = {}
             observed_email = {}
             observed_passkeys = {}
+            observed_sms = {}
             seeded_passkeys = {key: [account, {"fixture_count": count}] for key, account, count in ENROLLMENTS}
             for project_id, label, expected in ((ACTIVE, "active", 0), (ARCHIVED, "archived", 0),
                                                 (LEGACY, "legacy_pre_membership", 0),
@@ -449,13 +518,19 @@ def run(ops):
                 expected_enrollments = seeded_passkeys if project_id in OUTSIDE else {}
                 require(enrollments == expected_enrollments, f"{label} enrolled passkeys differ")
                 observed_passkeys[label] = len(enrollments)
-            cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 3,
+                observed_sms[label] = sms_state(query, project_id)
+            require(len({state["cutoff"] for state in observed_sms.values() if "cutoff" in state}) == 1,
+                    "Restored tenants received different SMS cutoffs")
+            cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 2,
                                         "role_inventory": observed_roles, "email_inventory": observed_email,
-                                        "enrolled_passkeys": observed_passkeys,
+                                        "enrolled_passkeys": observed_passkeys, "sms_inventory": observed_sms,
                                         "default_service_keys": key_state(output, project, []),
                                         "unallocated_provisioning_accepted": True, "published_ports": 0}
     cases.update(verify_key_inputs(docker, env, output, ops))
+    require(hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest() == restore_digest,
+            "Restore script changed during the inventory run")
     return {"status": "passed", "completed_utc": datetime.now(timezone.utc).isoformat(),
+            "restore_script_sha256": restore_digest,
             "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
             "control_database": CONTROL, "cases": cases}
 

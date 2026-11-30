@@ -1,0 +1,56 @@
+{
+  "started_utc": "2026-11-30T22:34:03.733578+00:00",
+  "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+  "source_core_sha256": "50c111e9bb2558e1b943e29c8f399e3855035020a25bc4a30f40d9c33421b68c",
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "ordinary_mixed_version_upgrade",
+  "db_hour_start_utc": "2026-11-30T22:00:00+00:00",
+  "completed_utc": "2026-11-30T22:34:14.082797+00:00",
+  "hourly_cap_per_project": 2,
+  "race_http_by_core": {
+    "previous": 200,
+    "current": 429
+  },
+  "race_distinct_phone_numbers": 2,
+  "gateway_before_race": {
+    "shop": {
+      "sends": 1,
+      "checks": 1
+    },
+    "neighbor": {
+      "sends": 1,
+      "checks": 0
+    }
+  },
+  "gateway_after_race": {
+    "shop": {
+      "sends": 2,
+      "checks": 1
+    },
+    "neighbor": {
+      "sends": 1,
+      "checks": 0
+    }
+  },
+  "gateway_final": {
+    "shop": {
+      "sends": 2,
+      "checks": 2
+    },
+    "neighbor": {
+      "sends": 2,
+      "checks": 2
+    }
+  },
+  "additional_primary_requests_http": [
+    429,
+    429
+  ],
+  "recovery_cutoff_installed": false,
+  "original_session_and_private_receipt_preserved": true,
+  "neighbor_session_in_primary_http": 401,
+  "old_issued_challenge_redeemed_by_current": true,
+  "current_issued_challenge_redeemed_by_old": true,
+  "provider_topology": "One private TLS recorder shared by both cores on the same isolated network."
+}

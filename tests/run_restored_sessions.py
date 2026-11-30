@@ -141,8 +141,9 @@ def restore_failure(log, returncode):
     return f"Private restore exited {returncode} ({', '.join(classes) or 'unclassified error'})"
 
 
-def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_origin=None):
-    """Run one scenario with private HTTP clients and quiesced logical backup/restore callbacks."""
+def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_origin=None,
+                        sms_gateway=False, live_upgrade=False):
+    """Run private HTTP clients on an isolated installation for logical recovery or an in-place upgrade."""
     local_docker()
     template = ops / "restore.compose.yaml"
     require(all((ops / n).is_file() for n in ("backup.sh", "restore.sh", template.name)),
@@ -172,6 +173,10 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
             "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
         (folder / "trust").chmod(0o444)
 
+        gateway = None
+        if sms_gateway:
+            from restore_sms_gateway import RestoreSmsGateway
+            gateway = RestoreSmsGateway(folder, go)
         passkey_args = []
 
         def start_core(project, label, instance=None):
@@ -181,6 +186,10 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
             name = "nexus-session-api-" + (instance or label) + "-" + suffix
             settings = {**env, "NEXUS_ADMIN_TOKEN": admin,
                         "NEXUS_DATABASE_URL": f"postgres://postgres:{password}@db:5432/{CONTROL_DB}?sslmode=disable"}
+            sms_args = []
+            if gateway is not None:
+                sms_args, sms_env = gateway.core_settings(network, cleanup)
+                settings.update(sms_env)
             cidfile = folder / ((instance or label) + ".cid")
             cleanup.callback(remove_database, ["docker"], cidfile)
             cmd(["docker", "run", "--cidfile", str(cidfile), "--name", name, "--pull=never", "--network", network, "-d", "--read-only",
@@ -189,9 +198,13 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
                  "-v", str(folder / "client") + ":/run/test-client:ro", "-v", str(folder / label) + ":/run/nexus:ro",
                  "-v", str(folder / "trust") + ":/run/trust:ro", "-e", "NEXUS_ADMIN_TOKEN", "-e", "NEXUS_DATABASE_URL",
                  "-e", "NEXUS_LISTEN=127.0.0.1:8080", "-e", "NEXUS_AUTH_DEV_MAILBOX=/run/mail",
-                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/trust", *passkey_args, "--entrypoint", "/run/nexus", "alpine:3.23"],
+                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/trust", *passkey_args, *sms_args, "--entrypoint", "/run/nexus", "alpine:3.23"],
                 env=settings)
             api = Client(name)
+            api.database_container = project + "-db-1"
+            if gateway is not None:
+                api.sms_code = gateway.code
+                api.sms_counts = lambda project_id: gateway.counts(network, project_id)
             await_http(api)
             return api
 
@@ -201,6 +214,13 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
         wait_database(["docker"], source_db)
         cmd(["docker", "exec", "--user", "postgres", source_db, "createdb", "-U", "postgres", CONTROL_DB])
         src = start_core(source, "source")
+        if gateway is not None:
+            def enable_sms(limits):
+                gateway.configure(limits)
+                cmd(["docker", "stop", src.container])
+                src.container = start_core(source, "source", "source-sms").container
+
+            src.enable_sms = enable_sms
         if passkey_origin is not None:
             # Browser credentials stay local. Projects have random IDs, so only
             # after provisioning can the initial source be replaced with its RP settings.
@@ -253,12 +273,24 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
                 require(not cmd(["docker", "port", name]).stdout.strip(), "Fixture unexpectedly published a port")
             return recovered
 
+        builds = {"started_utc": started, "core_sha256": hashlib.sha256((folder / "recovered").read_bytes()).hexdigest(),
+                  "source_core_sha256": hashlib.sha256((folder / "source").read_bytes()).hexdigest()}
+        if live_upgrade:
+            require(source_core and builds["core_sha256"] != builds["source_core_sha256"],
+                    "A mixed-version control requires two distinct core builds")
+
+            def start_candidate():
+                candidate = start_core(source, "recovered", "candidate")
+                for name in (source_db, src.container, candidate.container):
+                    require(not cmd(["docker", "port", name]).stdout.strip(), "Live upgrade exposed a fixture port")
+                return candidate
+
+            details = scenario(src, admin, start_candidate)
+            return {**builds, "published_ports": 0, **details}
         elapsed = None
         details = scenario(src, admin, backup, restore)
         require(elapsed is not None, "Expected the scenario to recover the backup")
-        return {"started_utc": started, "core_sha256": hashlib.sha256((folder / "recovered").read_bytes()).hexdigest(),
-                "source_core_sha256": hashlib.sha256((folder / "source").read_bytes()).hexdigest(),
-                "restore_script_sha256": hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest(),
+        return {**builds, "restore_script_sha256": hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest(),
                 "cluster_dump_bytes": dump.stat().st_size, "restore_elapsed_seconds": elapsed,
                 "published_ports": 0, **details}
 

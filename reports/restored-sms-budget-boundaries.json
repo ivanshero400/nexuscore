@@ -1,0 +1,120 @@
+{
+  "status": "passed",
+  "completed_utc": "2026-11-30T22:38:01.561835+00:00",
+  "restore_script_sha256": "d10a7691d15fbac23028b3cb9683d7a90876825820c65964575f77b5b626b4bd",
+  "maximum_starts_per_hour": 2,
+  "synthetic_cutoff_utc": "2025-11-02T06:00:00Z",
+  "synthetic_cases": [
+    {
+      "zone": "UTC",
+      "instant": "2025-11-02T05:59:59Z",
+      "bucket": "2025-11-02T05:00:00Z",
+      "prior": 1,
+      "charged": null,
+      "stored": 1
+    },
+    {
+      "zone": "UTC",
+      "instant": "2025-11-02T06:00:00Z",
+      "bucket": "2025-11-02T06:00:00Z",
+      "prior": 1,
+      "charged": null,
+      "stored": 1
+    },
+    {
+      "zone": "UTC",
+      "instant": "2025-11-02T07:00:00Z",
+      "bucket": "2025-11-02T07:00:00Z",
+      "prior": null,
+      "charged": 1,
+      "stored": 1
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "instant": "2025-11-02T06:14:59Z",
+      "bucket": "2025-11-02T05:15:00Z",
+      "prior": null,
+      "charged": null,
+      "stored": null
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "instant": "2025-11-02T06:15:00Z",
+      "bucket": "2025-11-02T06:15:00Z",
+      "prior": 1,
+      "charged": 2,
+      "stored": 2
+    },
+    {
+      "zone": "Australia/Darwin",
+      "instant": "2025-11-02T06:29:59Z",
+      "bucket": "2025-11-02T05:30:00Z",
+      "prior": 1,
+      "charged": null,
+      "stored": 1
+    },
+    {
+      "zone": "Australia/Darwin",
+      "instant": "2025-11-02T06:30:00Z",
+      "bucket": "2025-11-02T06:30:00Z",
+      "prior": null,
+      "charged": 1,
+      "stored": 1
+    },
+    {
+      "zone": "America/New_York",
+      "instant": "2025-11-02T05:30:00Z",
+      "bucket": "2025-11-02T05:00:00Z",
+      "prior": 1,
+      "charged": null,
+      "stored": 1
+    },
+    {
+      "zone": "America/New_York",
+      "instant": "2025-11-02T06:30:00Z",
+      "bucket": "2025-11-02T06:00:00Z",
+      "prior": 1,
+      "charged": null,
+      "stored": 1
+    },
+    {
+      "zone": "America/New_York",
+      "instant": "2025-11-02T07:00:00Z",
+      "bucket": "2025-11-02T07:00:00Z",
+      "prior": null,
+      "charged": 1,
+      "stored": 1
+    }
+  ],
+  "live_transition": {
+    "zone": "NXC0:38",
+    "restore_cutoff": "2026-11-30T22:37:10.882976Z",
+    "real_boundary_utc": "2026-11-30T22:38:00Z",
+    "before": {
+      "bucket": "2026-11-30T21:38:00Z",
+      "prior": null,
+      "charged": null,
+      "stored": null
+    },
+    "after": [
+      {
+        "bucket": "2026-11-30T22:38:00Z",
+        "prior": null,
+        "charged": 1,
+        "stored": 1
+      },
+      {
+        "bucket": "2026-11-30T22:38:00Z",
+        "prior": 1,
+        "charged": 2,
+        "stored": 2
+      },
+      {
+        "bucket": "2026-11-30T22:38:00Z",
+        "prior": 2,
+        "charged": null,
+        "stored": 2
+      }
+    ]
+  }
+}

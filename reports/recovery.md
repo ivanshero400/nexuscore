@@ -205,3 +205,34 @@ An in-place core upgrade on the original database retained all 15 previously enr
 Restore removes the server’s enrollment record. It does not erase the authenticator on a user’s device. Re-enrollment needs an independently authenticated session on the original UUID. If the account holder has no separately verified sign-in method, leave access on hold. Phone and federated bindings still require an operator to check current authority. Physical database recovery replays the enrollment state at the target WAL position.
 
 [Previous behavior](restored-passkeys-baseline.json) · [Updated behavior](restored-passkeys.json) · [Inventory and failure cases](restored-passkeys-inventory.json) · [Reproduction](../tests/README.md#restore-a-bookstore-after-a-passkey-has-been-revoked)
+
+## SMS usage after a logical restore
+
+Two frozen bookstores each had a limit of two verification starts per database hour. The source issued one SMS for the primary store and archived its neighbor before backup. The backup had one usage row for the primary store and none for its neighbor. After backup both projects exhausted their budgets. The clients used the public `phone_start` endpoint and redeemed permitted challenges through `phone_finish`. For each project the same synthetic Verify service credentials authenticated requests to separate TLS recorders on the two private networks. Their combined send count is independent of the restored database counters. No API, database or recorder published a port.
+
+| Observed in the same hour | Previous API and scripts (`33a363c`) | Updated restore and API | Updated restore with previous API |
+|---|---:|---:|---:|
+| Source sends, primary / neighbor | 2 / 2 | 2 / 2 | 2 / 2 |
+| Additional sends on recovery, primary / neighbor | 1 / 2 | 0 / 0 | 0 / 0 |
+| Combined sends, primary / neighbor | 3 / 4 | 2 / 2 | 2 / 2 |
+| First recovered `phone_start` in each project | 200 | 429 | 429 |
+
+An empty snapshot ledger does not prove that no messages were sent later. The updated script installs a database trigger on active and archived tenants using a single absolute cutoff from the private database clock after dump replay. When the runtime reserves a quota slot in an hour starting at or before that cutoff, the insert returns no row. The API returns `429 auth_rate_limited` before calling the provider. In this rehearsal the saved primary count stayed at one and the neighbor still had no usage row. The observed source and restored API used the same database hour convention.
+
+In a further step on each disposable recovered project, the runner moved only the stored cutoff and current-hour row, when present, back one hour. Two of three concurrent starts succeeded, a fourth was refused, and each recorder received exactly two sends. The signed-in buyer recovered the same account and private receipt. A session from the other project or cluster was refused. A previously issued source session still opened its original receipt on the source.
+
+A separate inventory test preserved a saved count of 12,001, an archived tenant’s partial count and a legacy tenant with no usage rows. All eligible projects shared the same cutoff. Unregistered and provisioning databases retained their original state. A second restore replaced the cutoff, and separate recoveries with a missing or malformed usage table stopped before serving the database. [Inventory results](restored-sms-budget-inventory.json)
+
+In each recovery configuration a burst of 12 concurrent starts for distinct destinations produced 12 expected 429 responses, zero new provider sends and zero pending challenges after the quota was exhausted or held.
+
+The HTTP real-clock run used runtime login time zone `NXR0:40` on both clusters. The database restored this setting for both tenants. The test waited 100.179 seconds and observed the first eligible database hour start at 2026-11-30T22:40:00+00:00. Each project admitted two starts and refused the third. No fixture code changed the cutoff, clock or usage rows during that transition. A newly authenticated shopper could read the original private receipt. [Timed HTTP result](restored-sms-budget-real-hour.json)
+
+The SQL boundary test ran the existing reservation statement under the tenant runtime role. Ten deterministic assertions covered UTC, Kathmandu, Darwin and both occurrences of 01:00 during the New York autumn clock change. A bucket equal to the cutoff was refused. A separate real-clock check rejected the in-progress bucket and accepted exactly two charges in the new one. [Database boundary cases](restored-sms-budget-boundaries.json)
+
+On an ordinary live database the previous API and the candidate shared one gateway. They raced the last project slot using different phone numbers. Exactly one start succeeded and one returned 429. Both directions of cross-version challenge redemption worked, the active session kept its original private receipt, and the neighboring project kept its own budget. [In-place upgrade control](restored-sms-budget-upgrade.json)
+
+Restore-script times were 5.599 seconds on the earlier scripts, 5.408 seconds with the updated scripts and API, and 7.111 seconds with the updated scripts on the previous API. The respective dump sizes were 92,688, 92,693 and 92,693 bytes. These are single local runs.
+
+For a real cutover, fence every source SMS sender before the restore samples its cutoff and keep it fenced. Verify the database clocks are synchronized and use a consistent database session time zone on the source, the recovered deployment and every API replica. On physical recovery the database replays the ledger and any existing guard at its WAL position. Confirm actual provider expenditure separately before enabling sends.
+
+[Previous result](restored-sms-budget-baseline.json) · [Updated result](restored-sms-budget.json) · [Older API with updated restore](restored-sms-budget-previous-api.json) · [Reproduction](../tests/README.md#verification-sms-budget-after-a-logical-restore)

@@ -81,6 +81,7 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 | Connect a dashboard, agent or application | [Console](dashboard/README.md) · [MCP](mcp/README.md) · [SDKs](sdk/README.md) |
 | Configure passwordless login and social providers | [Identity](docs/auth.md) |
 | Deploy signed changes and rotate trusted signers | [Releases](docs/releases.md) |
+| Resume verification SMS after restoring a backup | [Hourly budget and cutover](docs/backup.md#sms-send-budget-after-logical-restore) · Project guide `auth/instructions?method=phone` |
 | Restore end-user email and password access | [Mailbox confirmation and passkey re-enrollment](docs/backup.md) · HTTP or MCP guide `restore-passwords` |
 | Restore project service credentials | [Key recovery on the operator host](docs/backup.md) · HTTP or MCP guide `restore-keys` |
 | Back up the dedicated cluster or move one project | [Backup and restoration](docs/backup.md) · [Transfer](docs/transfer.md) |

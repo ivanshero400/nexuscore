@@ -1,0 +1,89 @@
+{
+  "started_utc": "2026-11-30T22:38:01.653402+00:00",
+  "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+  "source_core_sha256": "50c111e9bb2558e1b943e29c8f399e3855035020a25bc4a30f40d9c33421b68c",
+  "restore_script_sha256": "d10a7691d15fbac23028b3cb9683d7a90876825820c65964575f77b5b626b4bd",
+  "cluster_dump_bytes": 94241,
+  "restore_elapsed_seconds": 7.156,
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "real_database_hour_rollover",
+  "hourly_cap": 2,
+  "runtime_role_zone": "NXR0:40",
+  "utc_offset_seconds": -2400,
+  "runtime_role_zone_survived_dump": true,
+  "setup_db_time_utc": "2026-11-30T22:38:07.652890+00:00",
+  "previous_runtime_hour_start_utc": "2026-11-30T21:40:00+00:00",
+  "restore_cutoff_utc": "2026-11-30T22:38:17.569102+00:00",
+  "actual_next_hour_start_utc": "2026-11-30T22:40:00+00:00",
+  "first_observed_new_db_hour_utc": "2026-11-30T22:40:00.189897+00:00",
+  "real_wait_seconds": 100.179,
+  "same_hour_requests": {
+    "shop": {
+      "http": 429,
+      "before_utc": "2026-11-30T22:38:19.625965+00:00",
+      "after_utc": "2026-11-30T22:38:19.751443+00:00"
+    },
+    "neighbor": {
+      "http": 429,
+      "before_utc": "2026-11-30T22:38:19.811838+00:00",
+      "after_utc": "2026-11-30T22:38:19.971012+00:00"
+    }
+  },
+  "new_hour_requests": {
+    "shop": {
+      "http": [
+        200,
+        200,
+        429
+      ],
+      "before_utc": "2026-11-30T22:40:00.294823+00:00",
+      "after_utc": "2026-11-30T22:40:01.298312+00:00",
+      "runtime_hour_messages": 2
+    },
+    "neighbor": {
+      "http": [
+        200,
+        200,
+        429
+      ],
+      "before_utc": "2026-11-30T22:40:01.453113+00:00",
+      "after_utc": "2026-11-30T22:40:02.233874+00:00",
+      "runtime_hour_messages": 2
+    }
+  },
+  "source_gateway": {
+    "shop": {
+      "sends": 2,
+      "checks": 2
+    },
+    "neighbor": {
+      "sends": 2,
+      "checks": 2
+    }
+  },
+  "recovered_gateway_before_boundary": {
+    "shop": {
+      "sends": 0,
+      "checks": 0
+    },
+    "neighbor": {
+      "sends": 0,
+      "checks": 0
+    }
+  },
+  "recovered_gateway_after_boundary": {
+    "shop": {
+      "sends": 2,
+      "checks": 2
+    },
+    "neighbor": {
+      "sends": 2,
+      "checks": 2
+    }
+  },
+  "cutoff_unchanged_across_rollover": true,
+  "original_phone_account_and_receipt": true,
+  "method": "Configured only runtime role timezones before backup, then waited for the database clock. Quota and cutoff rows were read only by the test.",
+  "elapsed_seconds_including_cleanup": 123.296
+}

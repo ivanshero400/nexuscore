@@ -103,6 +103,13 @@ psql_restore() {
 # container as the OS postgres user and cannot connect to the source cluster.
 psql_restore postgres < "$backup" > /dev/null
 
+# Source SMS dispatchers must already be fenced. A single cutoff on the private
+# database clock bounds the hours that may have been spent since the snapshot.
+sms_cutoff=$(psql_restore postgres -qAt <<'SQL'
+SET search_path TO pg_catalog;
+SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
+SQL
+)
 # The dump can predate a logout or consumption of a one-time login. Enumerate
 # completed tenants from the restored control plane while the cluster is isolated.
 project_ids=$(psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -qAt <<'SQL'
@@ -126,11 +133,48 @@ SQL
 project_count=0
 # The query emits only validated 24-digit hexadecimal IDs.
 for id in $project_ids; do
-    psql_restore "nx_$id" -q <<'SQL'
+    psql_restore "nx_$id" -q --set "sms_cutoff=$sms_cutoff" <<'SQL'
 BEGIN;
 SET LOCAL search_path TO pg_catalog;
 TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
          nexus.auth_phone, nexus.auth_passkey_flow, nexus.auth_passkeys RESTRICT;
+DO $sms$
+DECLARE
+    usage_table regclass := 'nexus.auth_phone_usage'::regclass;
+    usage_owner name;
+BEGIN
+    -- The runtime reserves an integer count with INSERT ... ON CONFLICT(hour).
+    -- Check the stored contract even when no SMS has ever been sent.
+    IF NOT EXISTS (
+        SELECT FROM pg_attribute h
+          JOIN pg_attribute m ON m.attrelid = h.attrelid
+          JOIN pg_index i ON i.indrelid = h.attrelid
+         WHERE h.attrelid = usage_table AND h.attname = 'hour' AND h.atttypid = 'timestamptz'::regtype
+           AND h.attnotnull AND m.attname = 'messages' AND m.atttypid = 'integer'::regtype AND m.attnotnull
+           AND i.indisunique AND i.indisvalid AND i.indimmediate AND i.indpred IS NULL AND i.indexprs IS NULL
+           AND i.indnkeyatts = 1 AND i.indkey[0] = h.attnum
+    ) THEN
+        RAISE EXCEPTION 'The restored project has an invalid SMS usage table';
+    END IF;
+    SELECT pg_get_userbyid(relowner) INTO STRICT usage_owner FROM pg_class WHERE oid = usage_table AND relkind = 'r';
+    CREATE OR REPLACE FUNCTION nexus.guard_recovery_sms_hour() RETURNS trigger
+        LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+        AS $guard$
+        BEGIN
+            -- INSERT triggers run before ON CONFLICT, including on older cores.
+            -- No returned row means the caller's normal hourly-quota response.
+            IF NEW.hour <= TG_ARGV[0]::timestamptz THEN
+                RETURN NULL;
+            END IF;
+            RETURN NEW;
+        END;
+        $guard$;
+    EXECUTE format('ALTER FUNCTION nexus.guard_recovery_sms_hour() OWNER TO %I', usage_owner);
+    REVOKE ALL ON FUNCTION nexus.guard_recovery_sms_hour() FROM PUBLIC;
+END;
+$sms$;
+CREATE OR REPLACE TRIGGER guard_recovery_sms_hour BEFORE INSERT ON nexus.auth_phone_usage
+    FOR EACH ROW EXECUTE FUNCTION nexus.guard_recovery_sms_hour(:'sms_cutoff');
 DO $emails$
 DECLARE
     source_owner name;
@@ -229,6 +273,7 @@ psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -q --set "generation=$suffix" 
 psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
 printf 'Invalidated restored sessions, enrolled passkeys and pending sign-ins in %s projects.\n' "$project_count"
+printf 'Held verification SMS for hours starting at or before %s.\n' "$sms_cutoff"
 printf 'Cleared restored passwords and held historical email addresses for identity review.\n'
 printf 'Restored account role assignments require editor review before use.\n'
 printf 'Snapshot project keys outside the supplied current inventory were revoked.\n'

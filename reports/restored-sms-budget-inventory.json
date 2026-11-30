@@ -1,0 +1,314 @@
+{
+  "status": "passed",
+  "completed_utc": "2026-11-30T22:37:05.795671+00:00",
+  "restore_script_sha256": "d10a7691d15fbac23028b3cb9683d7a90876825820c65964575f77b5b626b4bd",
+  "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
+  "control_database": "inventory=control",
+  "cases": {
+    "mixed_inventory": {
+      "transient_rows": {
+        "active": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "archived": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "legacy_pre_membership": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "outside_registry": {
+          "auth_sessions": 1,
+          "auth_challenges": 1,
+          "auth_oauth_state": 1,
+          "auth_phone": 1,
+          "auth_passkey_flow": 1
+        },
+        "allocated_provisioning": {
+          "auth_sessions": 1,
+          "auth_challenges": 1,
+          "auth_oauth_state": 1,
+          "auth_phone": 1,
+          "auth_passkey_flow": 1
+        }
+      },
+      "durable_markers_preserved_per_database": 2,
+      "role_inventory": {
+        "active": {
+          "assigned_rows": 0,
+          "pending_rows": 1,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        },
+        "archived": {
+          "assigned_rows": 0,
+          "pending_rows": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        },
+        "legacy_pre_membership": {
+          "pre_membership_schema": true
+        },
+        "outside_registry": {
+          "assigned_rows": 1,
+          "pending_rows": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        },
+        "allocated_provisioning": {
+          "assigned_rows": 1,
+          "pending_rows": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        }
+      },
+      "email_inventory": {
+        "active": {
+          "accounts": 3,
+          "held_addresses": 2,
+          "snapshot_passwords": 0,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [],
+            "unprivileged": []
+          }
+        },
+        "archived": {
+          "accounts": 4,
+          "held_addresses": 3,
+          "snapshot_passwords": 0,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [],
+            "unprivileged": []
+          }
+        },
+        "legacy_pre_membership": {
+          "accounts": 3,
+          "held_addresses": 2,
+          "snapshot_passwords": 0,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [],
+            "unprivileged": []
+          }
+        },
+        "outside_registry": {
+          "accounts": 4,
+          "held_addresses": 1,
+          "snapshot_passwords": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [],
+            "unprivileged": []
+          }
+        },
+        "allocated_provisioning": {
+          "accounts": 4,
+          "held_addresses": 1,
+          "snapshot_passwords": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [],
+            "unprivileged": []
+          }
+        }
+      },
+      "enrolled_passkeys": {
+        "active": 0,
+        "archived": 0,
+        "legacy_pre_membership": 0,
+        "outside_registry": 4,
+        "allocated_provisioning": 4
+      },
+      "sms_inventory": {
+        "active": {
+          "snapshot_counts": [
+            7,
+            12001
+          ],
+          "cutoff": "2026-11-30T22:35:29.152840Z",
+          "blocked_buckets": 3
+        },
+        "archived": {
+          "snapshot_counts": [
+            7,
+            9
+          ],
+          "cutoff": "2026-11-30T22:35:29.152840Z",
+          "blocked_buckets": 3
+        },
+        "legacy_pre_membership": {
+          "snapshot_counts": [],
+          "cutoff": "2026-11-30T22:35:29.152840Z",
+          "blocked_buckets": 3
+        },
+        "outside_registry": {
+          "snapshot_counts": [
+            7,
+            9
+          ]
+        },
+        "allocated_provisioning": {
+          "snapshot_counts": [
+            7
+          ]
+        }
+      },
+      "default_service_keys": {
+        "retained_keys": 0,
+        "generation_matches_cluster": true
+      },
+      "unallocated_provisioning_accepted": true,
+      "published_ports": 0
+    },
+    "missing_database": {
+      "restore_exit": 2,
+      "database_state": "exited"
+    },
+    "missing_flow_table": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "missing_passkey_table": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "missing_sms_usage": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "malformed_sms_usage": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "partial_sms_index": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "tagged_missing_membership_table": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "invalid_registry_status": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "email_review_account_conflict": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "email_review_address_conflict": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "approved_keys": {
+      "retained_keys": 4096,
+      "generation_matches_cluster": true,
+      "snapshot_keys": 8192,
+      "inventory_entries": 4096,
+      "inventory_bytes": 368667,
+      "restore_elapsed_seconds": 4.287,
+      "email_inventory": {
+        "accounts": 4099,
+        "held_addresses": 4098,
+        "live_passwords": 0
+      }
+    },
+    "repeat_restore": {
+      "retained_keys": 0,
+      "generation_matches_cluster": true,
+      "generation_replaced": true,
+      "email_inventory": {
+        "accounts": 4099,
+        "held_addresses": 4098,
+        "live_passwords": 0
+      },
+      "sms_cutoff_advanced": true,
+      "sms_inventory": {
+        "snapshot_counts": [
+          7,
+          12001
+        ],
+        "cutoff": "2026-11-30T22:36:47.928309Z",
+        "blocked_buckets": 3
+      }
+    },
+    "custom_bootstrap_global_membership": {
+      "restore_exit": 3,
+      "database_state": "exited",
+      "role": "pg_read_all_data",
+      "replayed": false
+    },
+    "malformed_inventory": {
+      "restore_exit": 1,
+      "allocated_recovery_project": false
+    },
+    "duplicate_inventory_id": {
+      "restore_exit": 1,
+      "allocated_recovery_project": false
+    },
+    "inventory_role_mismatch": {
+      "restore_exit": 3,
+      "database_state": "exited",
+      "temporary_file_unlink_failed": true
+    },
+    "inventory_project_mismatch": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    }
+  }
+}

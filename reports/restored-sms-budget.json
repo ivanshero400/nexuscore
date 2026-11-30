@@ -1,0 +1,121 @@
+{
+  "started_utc": "2026-11-30T22:34:37.022913+00:00",
+  "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+  "source_core_sha256": "50c111e9bb2558e1b943e29c8f399e3855035020a25bc4a30f40d9c33421b68c",
+  "restore_script_sha256": "d10a7691d15fbac23028b3cb9683d7a90876825820c65964575f77b5b626b4bd",
+  "cluster_dump_bytes": 92693,
+  "restore_elapsed_seconds": 5.408,
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "acceptance",
+  "hourly_cap": 2,
+  "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
+  "db_hour_start_utc": "2026-11-30T22:00:00+00:00",
+  "source_pre_backup_utc": "2026-11-30T22:34:45.228035+00:00",
+  "source_budget_exhausted_utc": "2026-11-30T22:34:47.198497+00:00",
+  "recovered_api_ready_utc": "2026-11-30T22:34:53.573489+00:00",
+  "recovered_bucket_simulation_utc": "2026-11-30T22:34:55.197361+00:00",
+  "recovered_checks_completed_utc": "2026-11-30T22:34:57.804046+00:00",
+  "source_gateway_at_snapshot": {
+    "shop": {
+      "sends": 1,
+      "checks": 1
+    },
+    "neighbor": {
+      "sends": 0,
+      "checks": 0
+    }
+  },
+  "source_gateway_final": {
+    "shop": {
+      "sends": 2,
+      "checks": 2
+    },
+    "neighbor": {
+      "sends": 2,
+      "checks": 2
+    }
+  },
+  "neighbor_archived_with_empty_quota_history": true,
+  "source_third_sms_http": 429,
+  "concurrent_same_hour_denials": 12,
+  "concurrent_gateway_sends": 0,
+  "recovered_same_hour_http": {
+    "shop": [
+      429
+    ],
+    "neighbor": [
+      429
+    ]
+  },
+  "recovered_gateway_same_hour": {
+    "shop": {
+      "sends": 0,
+      "checks": 0
+    },
+    "neighbor": {
+      "sends": 0,
+      "checks": 0
+    }
+  },
+  "restore_cutoff_utc": {
+    "shop": "2026-11-30T22:34:51.935494+00:00",
+    "neighbor": "2026-11-30T22:34:51.935494+00:00"
+  },
+  "physical_usage_at_restore": {
+    "shop": 1,
+    "neighbor": null
+  },
+  "physical_usage_after_same_hour_requests": {
+    "shop": 1,
+    "neighbor": null
+  },
+  "provider_topology": "Independent private HTTPS recorders share each project's fixture service credentials.",
+  "combined_gateway_sends_same_hour": {
+    "shop": 2,
+    "neighbor": 2
+  },
+  "combined_gateway_sends_final": {
+    "shop": 4,
+    "neighbor": 4
+  },
+  "next_window_method": "Moved each restored current usage row, if any, and its installed cutoff, if present, one hour back. The database clock and source stayed unchanged.",
+  "recovered_next_window": {
+    "shop": {
+      "race_http": [
+        200,
+        200,
+        429
+      ],
+      "extra_http": 429,
+      "gateway_sends": 2,
+      "gateway_verifications": 1,
+      "aged_bucket_messages": 1
+    },
+    "neighbor": {
+      "race_http": [
+        200,
+        200,
+        429
+      ],
+      "extra_http": 429,
+      "gateway_sends": 2,
+      "gateway_verifications": 1,
+      "aged_bucket_messages": null
+    }
+  },
+  "recovered_gateway_final": {
+    "shop": {
+      "sends": 2,
+      "checks": 1
+    },
+    "neighbor": {
+      "sends": 2,
+      "checks": 1
+    }
+  },
+  "source_budget_and_sessions_preserved": true,
+  "recovered_original_buyer_and_receipt": true,
+  "foreign_project_session_http": 401,
+  "foreign_cluster_session_http": 401
+}

@@ -542,3 +542,25 @@ python3 tests/run_restore_inventory.py --output .nexus/passkey-inventory.json
 The restore runner signs fresh WebAuthn challenges with the original devices after a post-backup password reset and checks owner-scoped receipts. Its second account is passwordless at backup time in an archived project. It verifies fresh device enrollment, original account IDs and cross-project rejection. The upgrade runner keeps the existing database and credentials while replacing the core processes. The inventory runner also checks that a missing passkey table stops recovery.
 
 For a separate mixed data workload, run `python3 tests/run_soak.py --ramp --core .nexus/recovery-core --output .nexus/mixed-ramp.json`. It offers 500, 1,500 and 3,000 requests/s in successive 20-second windows on one frozen project. It reads back every page and checks the unique row count against acknowledged inserts, then checks readiness after 40 seconds idle.
+
+## Verification SMS budget after a logical restore
+
+Use Linux, local Docker Compose, OpenSSL, Python 3.10+, the Go version specified in `go.mod`, and cached `alpine:3.23` and `postgres:17-alpine` images. These drills allocate their own disposable databases. The HTTP tests configure a synthetic project-specific Verify service on each internal network and validate its TLS certificate. No API or recorder port is published.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/recovery-core ./cmd/nexus
+python3 tests/run_restored_sms.py --core .nexus/recovery-core --output .nexus/restored-sms.json
+python3 tests/run_restored_sms.py --baseline --core /path/to/33a363c/nexus --ops-dir /path/to/33a363c/ops --output .nexus/restored-sms-baseline.json
+python3 tests/run_restored_sms.py --core /path/to/33a363c/nexus --output .nexus/restored-sms-previous-api.json
+python3 tests/run_sms_quota_boundaries.py --output .nexus/sms-sql-boundaries.json
+python3 tests/run_sms_quota_upgrade.py --previous-core /path/to/33a363c/nexus --core .nexus/recovery-core --output .nexus/sms-live-upgrade.json
+python3 tests/run_restored_sms_rollover.py --core .nexus/recovery-core --output .nexus/sms-real-rollover.json
+python3 tests/run_restore_inventory.py --output .nexus/sms-inventory.json
+```
+
+The main HTTP test spends a two-send allowance on the source, then uses both the recovered public sign-in route and the independent provider counters to check for further sends. The backup contains a partially spent account and an archived project with no usage row. The runner also races three requests for the same project's next budget and checks the winning phone session against a private receipt. Its accelerated next-window check changes only the disposable recovered fixture’s cutoff and hour rows. Use `--source-core` to make the backup with an earlier binary while testing a newer API after recovery.
+
+The live-upgrade control starts both API versions against one ordinary database and the same test gateway, then competes for the last available slot. It also redeems pending verification challenges across versions.
+
+The real-rollover runner uses the actual PostgreSQL clock and tenant runtime logins. It uses a fixed offset to bring the next database hour into the short test window. The SQL boundary runner exercises exact cutoff equality, fractional-offset zones and New York’s autumn clock change. The inventory runner checks the same cutoff across tenants, repeat restoration, retained usage counts and refusal to serve incomplete storage. [Operator procedure](../docs/backup.md)

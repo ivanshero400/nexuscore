@@ -49,6 +49,8 @@
 
 - The updated core served 2,282.39 successful mixed requests/s in a 20-second stage at 3,000 offered/s. A separate role-revocation workload at 2,000 offered reads/s compared 16, 32 and 64 connections across two replicas. [Measured rates, latency and skipped requests](reports/release.md#mixed-reads-and-inserts-on-the-updated-release)
 
+- Scripted logical restore protects a verification SMS budget already spent on the source. In two frozen stores the previous restore allowed one and two extra sends. Updated databases refused both before contacting the provider, including with the previous API executable. [SMS recovery rehearsal](reports/recovery.md#sms-usage-after-a-logical-restore)
+
 ## Deployment-specific validation
 
 - Nonstandard PostgreSQL cluster role grants can prevent a logical dump replay when the recorded grantor was the source bootstrap superuser. The private recovery database stops on this error. Validate a deployment-specific restore for those memberships. [Backup guidance](docs/backup.md)
@@ -56,6 +58,7 @@
 - Run merchant sandbox checkout, buyer approval, refund and webhook registration with the chosen provider account and deployment URLs. Live card processing, cash custody, wallet balances, chargebacks and a regulated settlement service are outside this release.
 - Configure and test the operator's own OAuth callback domains, SMTP delivery, SMS provider and hardware authenticators. Software tests cover the protocol. External delivery quality and carrier policies depend on the deployment.
 - Test the chosen object store, TLS ingress, signing-key custody, backup retention and recovery objectives. Measure sustained load and high availability on the target hardware. Short local benchmark results are evidence for one workload.
+- Current project transfer and SDK generation target NexusCore deployments. Exporting a standalone Laravel or Flask application would require a target-specific generator and independent authorization and workflow acceptance tests with NexusCore stopped.
 - The project API supports documented types, relations, declared policies and workflow actions. Custom functions use a bounded scalar ABI. Add and verify a connector before advertising a new provider. Project imports omit secrets, sessions and provider receipts. Upgrades that change column types or need a domain-specific backfill require an operator migration.
 - No public deployment or third-party security certification was performed. Consult the security report and acceptance results when choosing a production rollout.
 
@@ -63,4 +66,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, test the current-hour SMS issuance budget after a logical restore. With a local verification gateway and a two-send limit, back up after the first send, spend the second on the live source and verify the third is refused. Restore during the same database hour and compare admissions against the independent gateway’s delivery count for both the target and neighboring project. The historical usage counter is copied from the snapshot; the effect on actual post-restore sends is unverified.
+Next, test the SMS budget on two live API replicas configured with different PostgreSQL session time zones. Use a single disposable database and one private recording gateway, a one-send budget, and two distinct test numbers. Record the actual database bucket keys and provider counts before considering a transition to a single canonical budget window. Existing deployments should use the same database time zone on every source and recovery replica.

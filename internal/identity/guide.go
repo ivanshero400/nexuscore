@@ -28,6 +28,7 @@ func guide(method string) (any, error) {
 		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_<PROVIDER_UPPER>_CLIENT_ID, CLIENT_SECRET, REDIRECT_URL using that same prefix. Use a distinct HTTPS redirect per provider. For custom OIDC also set ISSUER. Discovery defaults to client_secret_basic. An issuer requiring client_secret_post must advertise it."}
 		g["identity"] = "Provider subjects are scoped to issuer, app and project. Matching email addresses across methods remain separate accounts."
 	case "phone":
+		g["logical_restore"] = "Fence all source SMS writers before running ops/restore.sh and keep them fenced through cutover. On active and archived projects the restore records a common cutoff. A phone_start in a database quota hour beginning at or before that instant returns 429 auth_rate_limited before contacting the provider. With a consistent database connection time zone, retry in the next database hour for a fresh challenge. Each new logical restore sets a fresh cutoff. Ordinary upgrades and physical recovery do not set a new cutoff. See GET /v1/guides/backup-recovery."
 		g["steps"] = []string{"POST phone_start with phone in E.164 format; retain returned challenge.", "After SMS receipt POST phone_finish with challenge and code. A successful confirmation returns a project session."}
 		g["recovery"] = map[string]string{
 			"identity_unavailable": "HTTP 503. The verification service or its project credentials need attention. After recovery, start again if no challenge was returned. Existing sessions remain usable.",
