@@ -64,6 +64,27 @@ func contract(action string, output any, input any) obj {
 	}
 	return entry
 }
+func releaseReceiptContract() obj {
+	digest := obj{"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$",
+		"description": "The signed envelope's sha256 property: the SHA-256 of the exact decoded manifest bytes."}
+	output := obj{"type": "object", "required": []string{"sha256", "version"}, "additionalProperties": false,
+		"properties": obj{"sha256": digest, "version": obj{"type": "integer", "minimum": 0,
+			"description": "Version recorded atomically with the release, including its original version after later deployments."}}}
+	read := contract("get_release_receipt", output, nil)
+	read["description"] = "Read historical commit status using this project's editor or deploy credential. This operation only reads the receipt. Current signer trust and a new envelope are validated separately on deployment."
+	read["parameters"] = []obj{{"name": "sha256", "in": "path", "required": true, "schema": digest}}
+	responses := read["responses"].(obj)
+	receiptError := func(code, description string) obj {
+		detail := obj{"type": "object", "required": []string{"code", "message"},
+			"properties": obj{"code": obj{"type": "string", "const": code}, "message": obj{"type": "string"}}}
+		return obj{"description": description, "content": content(obj{"type": "object",
+			"required": []string{"error"}, "properties": obj{"error": detail}})}
+	}
+	responses["400"] = receiptError("invalid_receipt_digest", "Supply exactly 64 lowercase hexadecimal characters from the envelope's sha256 field.")
+	responses["404"] = receiptError("release_receipt_not_found", "No receipt for this digest was committed in this project at the instant of the read. An outstanding deployment can still commit.")
+	return obj{"get": read}
+}
+
 func recordPaths(paths, models obj, res engine.Resource, methods []string, managed map[string]bool) {
 	props, writeProps := obj{}, obj{}
 	required := []string{}
@@ -115,6 +136,9 @@ func recordPaths(paths, models obj, res engine.Resource, methods []string, manag
 func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 	return a.transaction(r, false, func(_ *sql.Tx, s state) (any, error) {
 		paths, models := obj{}, obj{}
+		if c.Role == "editor" || c.Role == "deploy" {
+			paths["/releases/{sha256}"] = releaseReceiptContract()
+		}
 		if !strings.HasPrefix(c.Role, "function:") && !strings.HasPrefix(c.Role, "operation:") {
 			v, e := visible(s, c.Role, "")
 			if e != nil {

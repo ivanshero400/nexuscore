@@ -364,3 +364,22 @@ Both frozen schemas and their original rows were intact. The surviving replica d
 The loopback preview was updated in place. The database container retained its identity, the canonical product schema and sample row matched their pre-update digest, and HTTP and MCP served the same shutdown guidance.
 
 [Recorded results](function-parent-loss.json) · [Reproduction commands](../tests/README.md#worker-lifetime-after-api-process-loss) · [Operator guide](../docs/worker.md#stopping-an-api-instance)
+
+## Signed module update interrupted before commit
+
+On revision `f4f4b5a` a signed no-op returned HTTP 200, retained version 1 and left schema history unchanged. A GET for that exact accepted manifest returned HTTP 404 because there was no receipt lookup route. Resubmitting the envelope returned its receipt. Resubmission can also apply a previously uncommitted change, so it could not serve as a passive check.
+
+A project editor or deployer can now send `GET /v1/projects/{id}/releases/{sha256}` with the digest from the signed envelope. A read-only PostgreSQL transaction looks up that manifest in the target project's receipts. Tests covered two distinct no-op manifests at the same version, a later installed revision, replacement of the signing key, malformed digests, scoped OpenAPI discovery and another project's credential.
+
+The release drill ran the three executables extracted from the rebuilt Docker image against two frozen projects on disposable PostgreSQL. The signed file changed the primary project's function and added a nullable column. A sibling API remained available throughout.
+
+| Interruption or control | Observed result |
+| --- | --- |
+| Issuer killed at validator input | The real worker had read all 103 bytes of its validation request and was awaiting EOF before compilation. Its caller lost the connection. The worker received `SIGKILL` and its exit was observed within 0.784 ms of signaling the issuer. |
+| Issuer killed after validation and provisional schema changes | PostgreSQL showed the same transaction holding the application's table DDL lock and waiting on the fixture's receipt-table lock. A peer read the receipt and received HTTP 404 while that writer was pending. After the issuer was killed, the proposed column remained unavailable. |
+| Surviving replica after each interruption | The receipt was absent, the original row and version history matched their snapshots, and input 7 still returned 8 at version 1. Neither the release nor schema application audit count advanced. The neighbouring project's version, data and function remained intact. |
+| Identical file retried on two replicas | A peer again received HTTP 404 while a writer was pending. This time the writer was allowed to commit. Both deploy requests returned HTTP 200, one installed version 2 and one returned its replay receipt. One schema revision and one release audit event were added. Both replicas then returned the version 2 receipt and calculated 14 for input 7. The new field accepted a write on the original row. |
+
+The existing release-replay, function-rollout and worker-lifetime drills also passed using the rebuilt image executables. The PostgreSQL-backed Go suite passed 250 tests and subtests, with race checks passing in the server, function supervisor, formula, workflow and worker executable packages. `go vet ./...` passed. After updating the loopback preview, the database container retained its identity and the store's projected schema and sample row matched their pre-update digest. HTTP and MCP served the updated release guide. The existing preview project's deploy credential also received the structured HTTP 404 response for an unknown digest and its definition stayed unchanged.
+
+[Recorded results](signed-validation-recovery.json) · [Reproduce](../tests/README.md#signed-module-update-interrupted-before-commit) · [Read a receipt](../docs/releases.md#check-a-deployment-after-a-lost-response)

@@ -402,3 +402,21 @@ python3 tests/run_function_parent_loss.py --core .nexus/function-core --worker .
 The runner starts a private database, creates two frozen projects and invokes an isolated function with a one-second deadline. It confirms that the child is active, signals only its own issuing API process and records the outcome for that exact child using a pidfd. The elapsed time to observed worker exit is an upper bound. Requests to the surviving replica use its loopback address directly.
 
 The graceful shutdown checks cover both a connected call reaching its normal deadline and a successful short calculation. For the latter the client waits for HTTP `100 Continue`, signals the API, and sends the body over the admitted connection after the listener has started refusing new connections. The fixture also compares the frozen schemas, seed rows and audit counts and verifies that the other project's key is denied.
+
+### Signed module update interrupted before commit
+
+Run on Linux with procfs, pidfds, Python 3.10 or later and a local Docker daemon containing `postgres:17-alpine`. Build the core, worker and signer from the same revision.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+go build -o .nexus/function-signer ./cmd/nexus-sign
+python3 tests/run_signed_validation_recovery.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --output .nexus/signed-validation-recovery.json
+```
+
+The runner provisions two frozen projects on a fresh loopback PostgreSQL instance. The signed file replaces a formula with a WebAssembly module and adds a nullable field. At the first interruption, the identified validation worker has consumed its original request and is waiting for EOF before compilation.
+
+At the second interruption, validation has finished. The fixture holds a table lock on the disposable receipt table and checks `pg_locks` and `pg_stat_activity` for the specific writer waiting on its receipt insert while holding an application table DDL lock. A surviving API reads the exact receipt while that writer is pending. After each interruption the runner checks the original function, row, revision, history and audit through HTTP.
+
+For the successful retry, two replicas receive identical copies of the original signed file. The fixture reads the receipt once while a writer is pending, then releases the table lock. It checks both responses, subsequent replay, the new column, the function result and the neighbour project. The reported retry duration includes the lock and observation time.

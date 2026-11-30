@@ -649,7 +649,7 @@
     "security": [
       "Configure public trust on the host before freezing. Keep private Ed25519 signing material offline.",
       "Bind each signed release to its target project, environment, base revision and expiry. Apply through an independently issued deployment credential.",
-      "After a lost response, resend the same signed envelope while its signer is trusted and the envelope is unexpired. HTTP 200 with replayed=true returns the original receipt version. Read GET /v1/projects/{id}/schema for the current installed version. On 409 version_conflict, review and plan against the current base before signing again.",
+      "After a lost POST response, query the envelope receipt with an editor or deploy credential. This read reports historical commit state only. Current trust, expiry and the target deployment credential are checked when submitting an envelope through POST /releases. A valid replay returns the original receipt version. Read GET /v1/projects/{id}/schema for the current version. On 409 version_conflict, review and plan against the current base before signing again.",
       "An accepted envelope targeting the already installed definition records a release receipt and keeps the schema version.",
       "A core configured with an externally retained root-signed trust checkpoint returns 409 trust_reconciliation_required when the installed signer policy is behind or conflicts at that generation. Keep the deployment private while an instance administrator reconciles the policy. See docs/releases.md."
     ],
@@ -674,6 +674,22 @@
         "response": {
           "version": "integer",
           "replayed": "boolean on replay"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/releases/{sha256}",
+        "credential": "editor or deploy",
+        "request": {
+          "path.sha256": "64 lowercase hexadecimal characters from the signed Envelope.sha256 field. SHA-256 of the exact decoded manifest payload bytes. The definition digest and whole-envelope file hash identify different artifacts."
+        },
+        "response": {
+          "sha256": "queried envelope digest",
+          "version": "integer >= 0, originally recorded for this release, including after later releases"
+        },
+        "errors": {
+          "invalid_receipt_digest": "HTTP 400. Copy the exact lowercase sha256 field from the signed envelope.",
+          "release_receipt_not_found": "HTTP 404. No committed receipt in this project at the instant of the read. An outstanding deployment can still commit. Recheck after it settles."
         }
       },
       {

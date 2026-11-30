@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -359,6 +360,37 @@ func (a *API) release(r *http.Request, c store.Credential) (any, error) {
 		return next, audit(r.Context(), t, "release.applied")
 	})
 }
+
+func (a *API) releaseReceipt(r *http.Request, c store.Credential) (any, error) {
+	if c.Role != "editor" && c.Role != "deploy" {
+		return nil, forbidden
+	}
+	digest := r.PathValue("sha256")
+	if len(digest) != 2*sha256.Size || strings.Trim(digest, "0123456789abcdef") != "" {
+		return nil, fail(400, "invalid_receipt_digest", "Supply the signed manifest's lowercase SHA-256 digest.")
+	}
+	ctx := r.Context()
+	// Existing projects grant receipt access to the migrator. Restrict its
+	// transaction before reading, without taking the project's schema lock.
+	tx, err := a.DB.Begin(ctx, r.PathValue("id"), true)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "SET TRANSACTION READ ONLY"); err != nil {
+		return nil, err
+	}
+	var version int
+	err = tx.QueryRowContext(ctx, "SELECT version FROM nexus.receipts WHERE digest=$1", digest).Scan(&version)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fail(404, "release_receipt_not_found", "No committed receipt was found for this manifest in this project.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return obj{"sha256": digest, "version": version}, tx.Commit()
+}
+
 func (a *API) history(r *http.Request, c store.Credential) (any, error) {
 	if c.Role != "editor" && c.Role != "deploy" {
 		return nil, forbidden

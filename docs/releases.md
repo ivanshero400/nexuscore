@@ -46,7 +46,25 @@ printf 'Authorization: Bearer %s\n' "$DEPLOY_KEY" | curl --fail-with-body -sS \
   --header @- --json @release.json "$origin/v1/projects/$PROJECT_ID/releases"
 ```
 
-Freeze once. For deployments across a network, use an HTTPS origin. Retain the signed file until its result is known. If the response is lost, submit the same envelope again with a deployment credential while the signer is trusted and the envelope is unexpired. A committed update returns HTTP 200 with `{"version":N,"replayed":true}`, where `N` is the version recorded for that envelope. A later update may already be installed. Read `GET /v1/projects/{id}/schema` for the current version and digest, and `GET /v1/projects/{id}/versions` for version history. If the envelope has expired or its signer was revoked, use these reads to reconcile before signing again.
+Freeze once. For deployments across a network, use an HTTPS origin. Retain the signed file until its result is known.
+
+### Check a deployment after a lost response
+
+With the destination project's editor or deploy credential, read `GET /v1/projects/{id}/releases/{sha256}`. Take the 64-character lowercase hex digest directly from the signed envelope's `sha256` property. It identifies the exact manifest bytes obtained by base64-decoding `payload`. Hashing the whole envelope file or taking the definition digest from `/schema` identifies a different artifact.
+
+```sh
+digest=$(python3 -c 'import json; print(json.load(open("release.json", encoding="utf-8"))["sha256"])')
+printf 'Authorization: Bearer %s\n' "$EDITOR_KEY" | curl --fail-with-body -sS \
+  --header @- "$origin/v1/projects/$PROJECT_ID/releases/$digest"
+```
+
+| Result | Meaning |
+| --- | --- |
+| 200, `{"sha256":"…","version":N}` | The receipt records the original installed version for that envelope, even after later releases. Read `GET /v1/projects/{id}/schema` for the current version. |
+| 404, `release_receipt_not_found` | This project's database had no committed receipt for the digest at the instant of the read. An outstanding deployment may still commit. Check again after it settles. |
+| 400, `invalid_receipt_digest` | Copy the exact lowercase `sha256` field from the signed envelope. |
+
+This read reports historical commit state, including after envelope expiry or signer revocation. Only `POST /v1/projects/{id}/releases` authenticates a submitted envelope and can apply it. A retry requires the proper project deployment credential, a still-trusted signer and an unexpired signed envelope. Replaying an already committed release returns HTTP 200 with `{"version":N,"replayed":true}`. Use `GET /v1/projects/{id}/versions` for the project's version history.
 
 An accepted envelope whose target definition matches the current digest records a deployment receipt and a `release.applied` audit event. It preserves the current schema version. For two different changes signed against the same base, the core serializes application. The first successful change advances the version. The competing change receives `409 version_conflict`. Review the currently installed definition and plan against its version and digest before signing a revised update.
 

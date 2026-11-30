@@ -1,0 +1,82 @@
+{
+  "manifest_sha256": "afae97c733783b02df79f4f2135d567f8debd05cc8cc296323497679158f1119",
+  "submitted_file_sha256": "eee96bc8bb2fab6495954b51aa87ac6c9ab5eb11699fefbff0973af694f7346d",
+  "starting_version": 1,
+  "initial_receipt_http": 404,
+  "worker_input_interruption": {
+    "boundary": "Complete original validation request consumed by real worker; EOF withheld before compilation",
+    "selector": "--validate-module-v1",
+    "validation_payload_bytes": 103,
+    "module_sha256": "78f8927fa9b304bc2c57e8d6eb10d5a6e310dc69e7953d0013ea5fbf90a87bb0",
+    "arity": 1,
+    "worker_deadline_ns": 1000000000,
+    "issuer_signal": "SIGKILL",
+    "worker_signal": "SIGKILL",
+    "worker_waitid_code": 2,
+    "worker_waitid_status": 9,
+    "worker_exited_before_eof": true,
+    "worker_cleanup_sigkill": false,
+    "worker_reaped": true,
+    "client_http_status": null,
+    "client_transport_exception": "RemoteDisconnected",
+    "gate_to_signal_ms": 2.735,
+    "signal_to_observed_worker_exit_ms": 0.784,
+    "survivor": {
+      "receipt_http": 404,
+      "version": 1,
+      "proposed_field_http": 400,
+      "new_history_rows": 0,
+      "old_function_result": "8"
+    }
+  },
+  "receipt_insert_interruption": {
+    "boundary": "Uncommitted release at receipt insert after real project table DDL",
+    "receipt_waiter_lock": "RowExclusiveLock",
+    "receipt_holder_lock": "ShareLock",
+    "app_table_ddl_lock": "AccessExclusiveLock",
+    "same_waiter_after_peer_read": true,
+    "peer_receipt_status": 404,
+    "issuer_signal": "SIGKILL",
+    "issuer_signal_via": "verified direct-child pidfd",
+    "client_http_status": null,
+    "client_transport_exception": "RemoteDisconnected",
+    "dispatch_to_observed_gate_ms": 114.506,
+    "observed_gate_to_signal_ms": 93.5,
+    "signal_to_observed_issuer_exit_ms": 1.106,
+    "survivor": {
+      "receipt_http": 404,
+      "version": 1,
+      "proposed_field_http": 400,
+      "new_history_rows": 0,
+      "old_function_result": "8"
+    }
+  },
+  "concurrent_retry": {
+    "http_responses": [
+      200,
+      200
+    ],
+    "including_gate_ms": 232.506,
+    "receipt_http_while_pending": 404,
+    "applied": 1,
+    "replayed": 1
+  },
+  "final_receipt": {
+    "version": 2,
+    "http_on_both_replicas": 200
+  },
+  "new_history_entries": 1,
+  "release_audit_increment": 1,
+  "schema_audit_increment": 1,
+  "result_for_7_after_update": "14",
+  "persisted_original_rows": 1,
+  "new_field_written": true,
+  "neighbour_unchanged": true,
+  "foreign_deploy_http": 403,
+  "started_utc": "2026-11-30T17:47:44.712016+00:00",
+  "binary_sha256": {
+    "core": "3a6f11dd5ec44aa3566c81ea3a2e796bcb703434df46bc57daeb308ed81e9d25",
+    "worker": "33bbdf1bf27bd194b0ce3af477835e6c9bac6e6507b7cdea4fe4d7c6e914c72e",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  }
+}
