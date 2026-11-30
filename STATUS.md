@@ -27,6 +27,7 @@
 - The private OIDC drill verified signing-key rotation, existing sessions during an issuer token outage and fresh sign-in after recovery across two frozen projects. The core now distinguishes provider unavailability from an invalid authorization grant. [OIDC recovery and compatibility](reports/release.md#oidc-signing-key-rotation-and-token-service-recovery)
 - A local PayPal merchant recorded one capture when its response was lost. Two frozen projects recovered independently, and an order receipt with a conflicting amount was rejected. [Payment recovery evidence](reports/release.md#paypal-recovery-after-a-lost-payment-response)
 - Email sign-in activates a link after confirmed delivery. A sender crash before SMTP acknowledgement left the link unusable on a surviving replica, and existing sessions remained available. [SMTP sender-loss and upgrade drill](reports/release.md#smtp-acknowledgement-and-sender-loss)
+- SMS login recovered for the same phone after three consecutive provider outages. Failed starts retained their hourly charge and released the per-number challenge slot. A second frozen project continued signing in. [SMS recovery and quota results](reports/release.md#sms-provider-recovery-and-send-limits)
 
 ## Deployment-specific validation
 

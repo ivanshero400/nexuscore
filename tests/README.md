@@ -245,3 +245,14 @@ python3 tests/run_smtp_recovery.py --core .nexus/smtp-core --output .nexus/smtp-
 ```
 
 To exercise a rolling upgrade, append `--provision-core /absolute/path/to/previous/nexus`. The previous binary creates the projects, opens them again to install its migration checkpoint and delivers one confirmed link. The current binary verifies that link, then the previous verifier checks a pending link issued by a current replica. The runner interrupts only its own sender after the relay receives DATA. It checks session continuity, pending delivery, concurrent verification and recovery after an SMTP 451 response. Reported relay counters cover the common six-message scenario. The optional pre-upgrade delivery is measured separately.
+
+### SMS provider outage and project budgets
+
+With Go, Python 3, local Docker and a cached `postgres:17-alpine` image, run the following from the checkout.
+
+```sh
+mkdir -p .nexus
+python3 tests/run_provider_recovery.py sms --output .nexus/sms-recovery.json
+```
+
+The runner creates a disposable PostgreSQL instance and exercises the core's phone sign-in routes against a loopback HTTPS verification service. Two frozen projects use the same synthetic number and independent services. The report records public error codes, provider call counts, isolation and recovery. The provider credentials, phone number and verification codes stay out of the report.

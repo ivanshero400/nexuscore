@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var validPhone = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
@@ -47,16 +48,21 @@ func (c smsSettings) call(ctx context.Context, client *http.Client, path string,
 		return out, unavailable
 	}
 	defer res.Body.Close()
-	if res.StatusCode == 429 {
+	if res.StatusCode == http.StatusTooManyRequests {
 		return out, congested
 	}
-	if res.StatusCode >= 500 {
+	if res.StatusCode >= 500 || res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusRequestTimeout {
 		return out, unavailable
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return out, denied
 	}
-	if json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&out) != nil || out.Service != c.service || out.To != form.Get("To") {
+	const maxReceipt = 1 << 16
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxReceipt+1))
+	if err != nil || len(body) > maxReceipt || json.Unmarshal(body, &out) != nil {
+		return out, unavailable
+	}
+	if out.Service != c.service || out.To != form.Get("To") {
 		return out, denied
 	}
 	return out, nil
@@ -131,13 +137,28 @@ func (s *Service) phone(r *http.Request, project, action string) (any, error) {
 			return nil, unavailable
 		}
 		resp, err := c.call(ctx, s.client, "Verifications", url.Values{"To": {in.Phone}, "Channel": {"sms"}})
+		if err == nil && resp.Status == "pending" {
+			return map[string]string{"challenge": challenge}, nil
+		}
+		// The caller never received this handle. Free its pending slot, while
+		// keeping the hourly charge because the provider may already have sent an SMS.
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		cleanup, cleanupErr := s.begin(cleanupCtx, project)
+		if cleanupErr != nil {
+			return nil, unavailable
+		}
+		defer cleanup.Rollback()
+		if _, cleanupErr = cleanup.ExecContext(cleanupCtx, "DELETE FROM nexus.auth_phone WHERE digest=$1", hashToken(challenge)); cleanupErr != nil {
+			return nil, unavailable
+		}
+		if cleanup.Commit() != nil {
+			return nil, unavailable
+		}
 		if err != nil {
 			return nil, err
 		}
-		if resp.Status != "pending" {
-			return nil, denied
-		}
-		return map[string]string{"challenge": challenge}, nil
+		return nil, denied
 	}
 	if !isToken(in.Challenge, "np_") || !validOTP.MatchString(in.Code) {
 		return nil, denied

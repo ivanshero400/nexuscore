@@ -21,6 +21,11 @@ func guide(method string) (any, error) {
 		g["identity"] = "Provider subjects are scoped to issuer, app and project. Matching email addresses across methods remain separate accounts."
 	case "phone":
 		g["steps"] = []string{"POST phone_start with phone in E.164 format; retain returned challenge.", "After SMS receipt POST phone_finish with challenge and code. A successful confirmation returns a project session."}
+		g["recovery"] = map[string]string{
+			"identity_unavailable": "HTTP 503. The verification service or its project credentials need attention. After recovery, start again if no challenge was returned. Existing sessions remain usable.",
+			"auth_rate_limited":    "HTTP 429. Wait before requesting another code. Every outbound start counts toward the project hourly budget, even if delivery is uncertain.",
+			"invalid_credentials":  "HTTP 401. A rejected code or expired challenge cannot create a session.",
+		}
 		g["example"] = map[string]string{"phone": "+12025550101"}
 		g["operator"] = []string{"Configure NEXUS_AUTH_<PROJECT_ID_UPPER>_TWILIO_ACCOUNT_SID, AUTH_TOKEN and VERIFY_SERVICE under the same TWILIO_ prefix. MAX_PER_HOUR defaults to 30 SMS verification starts across the project. Twilio sends a billable SMS when the route is used."}
 	case "passkeys":
