@@ -465,7 +465,8 @@
     "title": "Run a compiled business operation",
     "security": [
       "Grant the named operation to a trusted caller. Workflow definitions can access private fields. Bind repeat attempts to the same key.",
-      "Business steps run in a PostgreSQL transaction. External provider requests have separate completion and reconciliation semantics."
+      "Business steps run in a PostgreSQL transaction. External provider requests have separate completion and reconciliation semantics.",
+      "During schema planning, 400 workflow_conflict reports a provable contradiction between adjacent updates to the same row. The project owner defines business rules and tests expected and rejected transitions."
     ],
     "requests": [
       {
@@ -492,11 +493,36 @@
       "payments"
     ]
   },
-  "functions": {
-    "title": "Register and invoke an isolated scalar WebAssembly function",
+  "telegram": {
+    "title": "Connect one private Telegram command to a project function",
+    "setup": [
+      "Plan and apply the function in development. Use the functions guide for a guarded price example. Freeze and sign changes for production.",
+      "On the bot host, set NEXUS_URL, NEXUS_PROJECT_ID, NEXUS_FUNCTION_NAME and the dedicated NEXUS_FUNCTION_KEY. Set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USER_IDS there.",
+      "Run python3 integrations/telegram/adapter.py with a single long-poll consumer. For a quote function, /command 3 sends three units. See integrations/telegram/README.md for delivery and retry behavior."
+    ],
     "security": [
-      "A module is part of the versioned definition and signed production release. Configure NEXUS_WORKER_BINARY on the host.",
-      "The worker accepts the supported scalar ABI, has a time budget and a memory cap, and has no filesystem or network imports."
+      "The adapter accepts integer arguments from explicitly allowed users in private chats. Keep the provider token with the adapter.",
+      "A restart can repeat an update. Use a pure function for this adapter."
+    ],
+    "requests": [
+      {"method":"POST","path":"/v1/projects/{id}/keys","credential":"editor","request":{"role":"function:quote"},"response":{"key":"secret for the operator-managed adapter"}},
+      {"method":"POST","path":"/v1/projects/{id}/functions/quote","credential":"function:quote","request":{"args":["3"]},"response":{"result":"375"}}
+    ],
+    "related": ["functions"]
+  },
+  "functions": {
+    "title": "Declare and invoke an isolated project function",
+    "setup": [
+      "For the standard Linux Compose image, configure NEXUS_WORKER_BINARY=/usr/local/bin/nexus-worker in the private operator .env and run docker compose up -d --no-build core.",
+      "Read the complete development definition using the editor credential. Merge functions.quote, then plan it against the current revision.",
+      "After a successful review, POST the same full definition and base_version to /schema.",
+      "For MCP, call guide with {\"topic\":\"functions\"}, then use plan_schema/apply_schema as an editor. Call run_function with {\"name\":\"quote\",\"args\":[\"3\"]} using the scoped invocation credential.",
+      "Optional Telegram backend adapter: integrations/telegram/README.md. Configure any Telegram provider credential in the separate adapter process and grant it only function:quote in this project."
+    ],
+    "security": [
+      "The server-owned price is 125 minor units. The function enforces quantity > 0 through require; the bot sends only quantity. Define project-specific caps, rounding and discounts separately. Use a transactional workflow for database mutations.",
+      "Put function:quote in the bot backend secret store. Only that named function in its own project is in scope. Keep signing and management keys in their respective operator processes.",
+      "Set NEXUS_WORKER_BINARY on the core Linux host. A function is versioned with the project. A production change requires an authorized signed release matching the project, target environment and installed base revision and digest."
     ],
     "requests": [
       {
@@ -504,13 +530,85 @@
         "path": "/v1/projects/{id}/schema/plan",
         "credential": "editor",
         "request": {
-          "base_version": "integer",
-          "spec.functions.NAME.module": "base64 module bytes",
-          "spec.functions.NAME.sha256": "lowercase sha256",
-          "spec.functions.NAME.arity": "0–8"
+          "base_version": "current revision",
+          "spec": "complete project definition",
+          "spec.functions.NAME.arity": "integer 0..8",
+          "spec.functions.NAME.expression": "bounded integer expression; alternative to module and sha256",
+          "spec.functions.NAME.module": "base64 module bytes in WebAssembly form",
+          "spec.functions.NAME.sha256": "lowercase SHA-256 in WebAssembly form"
         },
         "response": {
-          "changes": "string[]"
+          "base_version": "integer",
+          "changes": "string[]",
+          "digest": "sha256"
+        },
+        "example": {
+          "base_version": 0,
+          "spec": {
+            "resources": [],
+            "functions": {
+              "quote": {
+                "arity": 1,
+                "expression": "require(arg0 > 0, arg0 * 125)"
+              }
+            }
+          }
+        },
+        "errors": {
+          "invalid_function": "invalid declaration",
+          "function_conflict": "expression and WebAssembly supplied together",
+          "function_invalid_expression": "malformed expression or out-of-range literal",
+          "function_capability_denied": "unavailable operator, capability, name, or argument outside declared arity",
+          "function_limit": "expression resource bounds"
+        },
+        "expression_language": {
+          "arguments": "arg0 through arg7 within declared arity",
+          "literals": "decimal signed i64 integers",
+          "arithmetic": [
+            "+",
+            "-",
+            "*",
+            "/",
+            "%",
+            "unary -"
+          ],
+          "comparison": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">="
+          ],
+          "builtins": [
+            "min(a,b)",
+            "max(a,b)",
+            "choose(test,yes,no)",
+            "require(test,value)"
+          ],
+          "semantics": "Comparisons return 1 or 0. Integer division truncates toward zero. choose evaluates the selected branch. Arithmetic overflow, division by zero and remainder by zero fail. require(test,value) raises function_precondition when test is zero.",
+          "limits": {
+            "max_source_bytes": 1024,
+            "max_depth": 16,
+            "max_nodes": 128,
+            "max_arity": 8
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/keys",
+        "credential": "editor",
+        "request": {
+          "role": "function:NAME"
+        },
+        "response": {
+          "id": "key ID",
+          "key": "secret returned once",
+          "role": "scope"
+        },
+        "example": {
+          "role": "function:quote"
         }
       },
       {
@@ -518,20 +616,32 @@
         "path": "/v1/projects/{id}/functions/{name}",
         "credential": "editor or function:NAME",
         "request": {
-          "args": "signed decimal i64 strings"
+          "args": "ordered signed decimal i64 strings"
         },
         "response": {
-          "result": "decimal string"
+          "result": "signed decimal i64 string"
         },
         "example": {
           "args": [
-            "21"
+            "3"
           ]
+        },
+        "example_response": {
+          "result": "375"
+        },
+        "errors": {
+          "invalid_arguments": "wrong count or wire type",
+          "forbidden": "wrong grant or project",
+          "function_arithmetic": "arithmetic domain or range error",
+          "worker_busy": "retry with bounded backoff",
+          "worker_disabled": "worker executable requires operator configuration",
+          "function_precondition": "HTTP 422: a declared business predicate failed, e.g. nonpositive quantity"
         }
       }
     ],
     "related": [
       "schemas",
+      "workflows",
       "releases",
       "permissions"
     ]

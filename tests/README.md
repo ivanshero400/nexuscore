@@ -305,3 +305,18 @@ python3 tests/run_import_recovery.py --core .nexus/import-core --output .nexus/i
 ```
 
 The runner exports a frozen source and uses two development destinations. It starts a passkey ceremony through HTTP and checks the destination's response to an import. A query in the disposable database verifies that the pending ceremony was preserved. Updating only its expiration timestamp lets the runner exercise the expired case without waiting five minutes. At the other destination, a loopback relay drops the response after the import commits. The runner stops that API process and verifies the records, attachment and import audit event through the surviving process.
+
+### Function policies and bot pricing
+
+On Linux, build both executables and run the PostgreSQL-backed workloads with a local Docker daemon and a cached `postgres:17-alpine` image.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+python3 tests/run_function_policy.py --core .nexus/function-core --worker .nexus/function-worker --bursts 128 --output .nexus/function-policy.json
+python3 tests/run_bot_quote.py --core .nexus/function-core --worker .nexus/function-worker
+python3 -m unittest discover -s integrations/telegram -p 'test_*.py'
+```
+
+The first runner checks two frozen projects with different formulas under the same name. It compares every accepted result against the project's expected calculation and categorizes temporary worker admission refusals separately. The second runner provisions the documented price function and sends a synthetic chat update through the adapter, real HTTP server and Linux worker. It confirms the same result through MCP. Only Telegram polling and reply delivery are replaced locally.

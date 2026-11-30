@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"nexuscore/internal/formula"
 	"nexuscore/internal/store"
 	"nexuscore/internal/wasmfunc"
 )
@@ -22,9 +23,10 @@ import (
 // release authenticates the actual module bytes as well as their digest.
 type Functions map[string]Function
 type Function struct {
-	Module []byte `json:"module"`
-	SHA256 string `json:"sha256"`
-	Arity  int    `json:"arity"`
+	Module     []byte `json:"module,omitempty"`
+	SHA256     string `json:"sha256,omitempty"`
+	Arity      int    `json:"arity"`
+	Expression string `json:"expression,omitempty"`
 }
 
 var functionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,47}$`)
@@ -35,10 +37,28 @@ func validateFunctions(fns Functions) error {
 	}
 	size := 0
 	for k, f := range fns {
+		if !functionName.MatchString(k) || f.Arity < 0 || f.Arity > wasmfunc.MaxArgs {
+			return fail(400, "invalid_function", "Invalid function name or argument count.")
+		}
+		if f.Expression != "" {
+			if f.Module != nil || f.SHA256 != "" {
+				return fail(400, "function_conflict", "Conflicting function implementations.")
+			}
+			if _, err := formula.Compile(f.Expression, f.Arity); err != nil {
+				return fail(400, formula.Code(err), "Expression rejected by the function policy.")
+			}
+			continue
+		}
 		size += len(f.Module)
 		digest := sha256.Sum256(f.Module)
-		if !functionName.MatchString(k) || f.Arity < 0 || f.Arity > wasmfunc.MaxArgs || len(f.Module) > 128<<10 || size > 256<<10 || f.SHA256 != hex.EncodeToString(digest[:]) || wasmfunc.CheckSections(f.Module) != nil {
-			return fail(400, "invalid_function", "Check the function name, ABI, module size, section profile and SHA-256.")
+		if len(f.Module) > 128<<10 || size > 256<<10 || f.SHA256 != hex.EncodeToString(digest[:]) {
+			return fail(400, "invalid_function", "Invalid module size or digest.")
+		}
+		if err := wasmfunc.CheckSections(f.Module); err != nil {
+			if errors.Is(err, wasmfunc.ErrCapabilityDenied) {
+				return fail(400, "function_capability_denied", "Module rejected by the function policy.")
+			}
+			return fail(400, "invalid_function", "Invalid module format.")
 		}
 	}
 	return nil
@@ -49,7 +69,7 @@ func functionChanges(old, next Functions) bool {
 	}
 	for k, f := range old {
 		v, ok := next[k]
-		if !ok || f.Arity != v.Arity || f.SHA256 != v.SHA256 {
+		if !ok || f.Arity != v.Arity || f.SHA256 != v.SHA256 || f.Expression != v.Expression {
 			return true
 		}
 	}
@@ -117,7 +137,13 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 		return nil, e
 	}
 	fn := value.(Function)
-	result, e := wasmfunc.Invoke(r.Context(), exe, wasmfunc.Job{Module: fn.Module, Args: args, Timeout: time.Second})
+	result, e := wasmfunc.Invoke(r.Context(), exe, wasmfunc.Job{Module: fn.Module, Expression: fn.Expression, Args: args, Timeout: time.Second})
+	if errors.Is(e, wasmfunc.ErrPrecondition) {
+		return nil, fail(422, "function_precondition", "Function input did not satisfy a declared condition.")
+	}
+	if errors.Is(e, wasmfunc.ErrArithmetic) {
+		return nil, fail(422, "function_arithmetic", "Arithmetic outside the permitted domain.")
+	}
 	if errors.Is(e, context.DeadlineExceeded) {
 		return nil, fail(422, "function_timeout", "The function exceeded its execution deadline.")
 	}

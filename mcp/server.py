@@ -55,7 +55,7 @@ TOOLS = [
     tool("upload_file", "Upload base64-encoded attachment content, limited to 256 KiB through MCP.", {"name": S, "base64": S}, ["name", "base64"]),
     tool("read_file", "Read an attachment up to 256 KiB as base64.", {"id": S}, ["id"], True),
     tool("delete_file", "Delete a project attachment by its identifier.", {"id": S}, ["id"]),
-    tool("run_function", "Invoke one declared isolated WebAssembly function.", {"name": S, "args": {"type":"array","items":{"type":"string"}}}, ["name","args"]),
+    tool("run_function", "Invoke a declared isolated integer expression or WebAssembly function with decimal-string arguments.", {"name": S, "args": {"type":"array","items":{"type":"string"}}}, ["name","args"]),
     tool("enqueue_job", "Schedule a project job with a stable idempotency key.", {"channel":S,"payload":O,"idempotency_key":S,"delay_seconds":VERSION}, ["channel","payload","idempotency_key"]),
     tool("job_status", "Get job status and attempts.", {"id": S}, ["id"], True),
     tool("wait_change", "Wait for one resource invalidation during a bounded SSE connection.", {"resource":S,"after":VERSION}, ["resource"], True),

@@ -66,7 +66,7 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 | Configure passwordless login and social providers | [Identity](docs/auth.md) |
 | Deploy signed changes and rotate trusted signers | [Releases](docs/releases.md) |
 | Back up the dedicated cluster or move one project | [Backup and restoration](docs/backup.md) · [Transfer](docs/transfer.md) |
-| Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [WASM](docs/worker.md) · [Jobs and webhooks](docs/jobs.md) |
+| Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [Guarded formulas and WebAssembly](docs/worker.md) · [Telegram command adapter](integrations/telegram/README.md) · [Jobs and webhooks](docs/jobs.md) |
 | Store attachments, cache values and integration credentials | [Files](docs/files.md) · [Project cache](docs/cache.md) · [Vault](docs/vault.md) |
 | Notify a signed-in user or send transactional email | [Notifications and SMTP](docs/notifications.md) |
 | Verify payment status and refunds | [Payment integrations](docs/integrations.md) |

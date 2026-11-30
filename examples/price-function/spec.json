@@ -1,0 +1,9 @@
+{
+  "resources": [],
+  "functions": {
+    "quote": {
+      "arity": 1,
+      "expression": "require(arg0 > 0, arg0 * 125)"
+    }
+  }
+}

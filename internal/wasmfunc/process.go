@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"nexuscore/internal/formula"
 )
 
 const (
@@ -20,13 +22,38 @@ const (
 	MaxArgs   = 8
 	MaxTime   = 2 * time.Second
 	Child     = "__isolated_worker"
+	// ArithmeticExit is reserved for a checked arithmetic fault in an expression job.
+	ArithmeticExit = 65
+	// PreconditionExit represents a failed require guard in an expression job.
+	PreconditionExit = 66
 )
 
+var ErrArithmetic = errors.New("function arithmetic failed")
+var ErrPrecondition = errors.New("function precondition failed")
+var ErrCapabilityDenied = errors.New("module profile forbids this section")
+
 type Job struct {
-	Module  []byte        `json:"module"`
-	Args    []int64       `json:"args"`
-	Timeout time.Duration `json:"timeout"`
+	Module     []byte        `json:"module,omitempty"`
+	Expression string        `json:"expression,omitempty"`
+	Args       []int64       `json:"args"`
+	Timeout    time.Duration `json:"timeout"`
 }
+
+// CheckPayload bounds both ends of the subprocess protocol before execution.
+func (j Job) CheckPayload() error {
+	if len(j.Args) > MaxArgs {
+		return errors.New("too many worker arguments")
+	}
+	if j.Expression != "" {
+		if j.Module != nil || len(j.Expression) > formula.MaxSourceBytes {
+			return errors.New("expected a single bounded expression")
+		}
+	} else if len(j.Module) == 0 || len(j.Module) > MaxModule {
+		return errors.New("expected a bounded wasm module")
+	}
+	return nil
+}
+
 type request struct {
 	Args []string `json:"args"`
 }
@@ -63,8 +90,11 @@ func CheckSections(module []byte) error {
 		}
 		switch id {
 		case 0, 1, 3, 5, 6, 7, 10, 11:
+		case 2, 4, 8, 9:
+			// Imports, tables, start functions and element segments are outside the scalar ABI.
+			return ErrCapabilityDenied
 		default:
-			return errors.New("module profile forbids this section")
+			return errors.New("unsupported wasm section")
 		}
 		rest = rest[1+used+int(n):]
 	}
@@ -84,8 +114,11 @@ func (b *output) Write(p []byte) (int, error) {
 }
 func Invoke(ctx context.Context, exe string, j Job) (Result, error) {
 	var result Result
-	if !filepath.IsAbs(exe) || j.Timeout <= 0 || j.Timeout > MaxTime || len(j.Args) > MaxArgs || len(j.Module) > MaxModule {
+	if !filepath.IsAbs(exe) || j.Timeout <= 0 || j.Timeout > MaxTime {
 		return result, errors.New("invalid worker configuration")
+	}
+	if err := j.CheckPayload(); err != nil {
+		return result, err
 	}
 	payload, err := json.Marshal(j)
 	if err != nil {
@@ -101,6 +134,15 @@ func Invoke(ctx context.Context, exe string, j Job) (Result, error) {
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
+		}
+		var failure *exec.ExitError
+		if j.Expression != "" && errors.As(err, &failure) {
+			switch failure.ExitCode() {
+			case ArithmeticExit:
+				return result, ErrArithmetic
+			case PreconditionExit:
+				return result, ErrPrecondition
+			}
 		}
 		return result, errors.New("worker rejected the module, arguments or resource usage")
 	}

@@ -1,0 +1,105 @@
+{
+  "started_utc": "2026-11-30T14:16:08.632166+00:00",
+  "core_sha256": "dd7a63ee54732b01069af7108d5d2cf8b6a824573d49e64fc6bcf732f497b51d",
+  "worker_sha256": "1010466043cf2071633bbbc1434fc29dba0435ed1487e340cebdce878ccde9ca",
+  "projects": 2,
+  "project_mode": "production",
+  "draft_formula_revision": {
+    "before": 1,
+    "after": 2,
+    "plan_identified_function_change": true
+  },
+  "rejected_plans": {
+    "capability": {
+      "http": 400,
+      "code": "function_capability_denied"
+    },
+    "source_length": {
+      "http": 400,
+      "code": "function_limit"
+    },
+    "expression_and_module": {
+      "http": 400,
+      "code": "function_conflict"
+    },
+    "workflow": {
+      "http": 400,
+      "code": "workflow_conflict"
+    }
+  },
+  "signed_release_required_on_frozen_edit_http": 409,
+  "authorization_denials_http": {
+    "read_role": 403,
+    "wrong_function": 403,
+    "credential_a_in_b": 403,
+    "credential_b_in_a": 403
+  },
+  "overflow": {
+    "http": 422,
+    "code": "function_arithmetic"
+  },
+  "precondition": {
+    "http": 422,
+    "code": "function_precondition"
+  },
+  "bounded_concurrent_http": {
+    "synchronized_bursts": 128,
+    "requests_per_burst": 8,
+    "total_requests": 1024,
+    "elapsed_seconds": 1.154,
+    "completed_http_per_second": 887.01,
+    "tenants": {
+      "a": {
+        "attempted": 512,
+        "status_counts": {
+          "200": 129,
+          "429": 383
+        },
+        "http_latency_ms": {
+          "p50": 2.28,
+          "p95": 9.051,
+          "p99": 14.985
+        },
+        "successful_http_latency_ms": {
+          "p50": 7.006,
+          "p95": 11.514,
+          "p99": 22.838
+        },
+        "worker_busy_http_latency_ms": {
+          "p50": 2.02,
+          "p95": 3.584,
+          "p99": 14.985
+        }
+      },
+      "b": {
+        "attempted": 512,
+        "status_counts": {
+          "200": 129,
+          "429": 383
+        },
+        "http_latency_ms": {
+          "p50": 2.385,
+          "p95": 8.908,
+          "p99": 12.378
+        },
+        "successful_http_latency_ms": {
+          "p50": 7.043,
+          "p95": 11.614,
+          "p99": 21.134
+        },
+        "worker_busy_http_latency_ms": {
+          "p50": 2.059,
+          "p95": 3.537,
+          "p99": 5.874
+        }
+      }
+    },
+    "status_counts": {
+      "200": 258,
+      "429": 766
+    }
+  },
+  "successful_post_load_calls": 2,
+  "unchanged_rows": 2,
+  "final_readiness": "ok"
+}

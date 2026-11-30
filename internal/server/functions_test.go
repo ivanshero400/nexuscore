@@ -138,4 +138,21 @@ func TestFunctionHTTP(t *testing.T) {
 	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "63" {
 		t.Fatal("signed function replacement did not take effect")
 	}
+
+	// Replace a legacy module with a guarded expression under the existing key.
+	spec["functions"] = obj{"double": obj{"arity": 1, "expression": "require(arg0 > 0, arg0 * 4)"}}
+	current := call("GET", base+"/schema", key, nil, 200)
+	raw, err = json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err = release.Sign(release.Manifest{Project: project["id"].(string), Environment: "production", BaseVersion: 2, BaseDigest: current["digest"].(string), Spec: raw, ExpiresAt: time.Now().Add(time.Hour)}, signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call("POST", base+"/releases", deploy, envelope, 200)
+	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "84" {
+		t.Fatal("signed expression replacement did not take effect")
+	}
+	call("POST", base+"/functions/double", scoped, obj{"args": []string{"0"}}, 422)
 }

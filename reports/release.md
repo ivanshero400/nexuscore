@@ -262,3 +262,21 @@ The identity-family regressions use synthetic rows in a disposable database to c
 All 141 PostgreSQL-backed Go tests and subtests passed. The HTTP server, store, files and identity packages passed with the race detector, and `go vet ./...` passed. The existing HTTP transfer round trip also passed. The rebuilt preview was healthy on loopback with the original database container. Its existing product schema and sample row matched the pre-update digest, and HTTP and read-only MCP returned identical transfer instructions.
 
 [Measured results](import-recovery.json) · [Reproduce](../tests/README.md#import-recovery-with-pending-sign-in-and-lost-confirmation) · [Transfer instructions](../docs/transfer.md)
+
+## Isolated pricing functions and Telegram command adapter
+
+The schema compiler accepts bounded integer expressions. The kernel validates the complete expression, including untaken branches, before applying a definition. A fresh Linux worker process interprets each admitted call. The price example owns the unit price of 125 minor currency units and the positive-quantity rule on the server. A dedicated function key can send a quantity and obtain a quote.
+
+| Local check | Observed result |
+| --- | --- |
+| Request an undeclared capability, exceed the expression source budget, or supply two competing implementations | Each schema plan returned HTTP 400 with its own policy code. The installed revision and data stayed intact. |
+| Plan adjacent unconditional updates to the same row with contradictory fixed field values | HTTP 400 with `workflow_conflict`. This check covers provable adjacent contradictions in supported scalar fields. Project-specific business rules still need explicit declarations. |
+| Submit zero to a guarded pricing expression or trigger integer overflow | HTTP 422 with `function_precondition` or `function_arithmetic`. A subsequent valid invocation succeeded. |
+| Cross project or function boundaries | All four unauthorized requests returned HTTP 403. A direct change to a frozen definition returned 409. A signed release replaced a frozen WebAssembly implementation with an expression and the same scoped key received the new result. |
+| Pass synthetic chat messages to the optional Telegram adapter | One authorized quote for three units returned 375. An unlisted sender and zero quantity produced no outgoing reply. The adapter called real HTTP and the isolated worker. MCP obtained the same 375 result. Polling and reply delivery used local test doubles. Live bot delivery remains deployment-specific. |
+
+Two frozen projects on one loopback API process shared the worker capacity limit. Across 128 synchronized bursts of 8 requests, 258 calculations completed with verified values and 766 calls received `429 worker_busy`. Each tenant completed 129 calculations. P95 latency for successful invocations was 11.514 ms and 11.614 ms respectively. The burst phase lasted 1.154 seconds. Both tenants succeeded after the burst and both existing records were preserved. Each API process admits one active invocation per project and two total. These short measurements describe overload handling on this host.
+
+The PostgreSQL-backed Go suite passed 224 tests and subtests. The HTTP server, formula compiler, worker boundary, workflow and worker executable packages passed with the Go race detector. `go vet ./...` passed. All 11 isolated Telegram adapter tests passed with network access blocked in the test suite.
+
+[Raw measurements](function-policy.json) · [Reproduce](../tests/README.md#function-policies-and-bot-pricing) · [Authoring guide](../docs/worker.md) · [Bot setup](../integrations/telegram/README.md)

@@ -1,24 +1,24 @@
-// Command nexus-worker is a one-shot, offline executor for pure Wasm functions.
+// Command nexus-worker is a one-shot, offline executor for scalar functions.
 package main
 
 import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"nexuscore/internal/wasmfunc"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"nexuscore/internal/formula"
+	"nexuscore/internal/wasmfunc"
 )
 
 const maxPages = 256
@@ -33,11 +33,31 @@ func limited(r io.Reader, n int64) ([]byte, error) {
 	return b, nil
 }
 func evaluate(ctx context.Context, j job) (int64, error) {
-	if err := wasmfunc.CheckSections(j.Module); err != nil {
+	if err := j.CheckPayload(); err != nil {
 		return 0, err
 	}
-	if len(j.Args) > wasmfunc.MaxArgs {
-		return 0, errors.New("too many arguments")
+	if j.Expression != "" {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		program, err := formula.Compile(j.Expression, len(j.Args))
+		if err != nil {
+			return 0, errors.New("invalid worker expression")
+		}
+		n, err := program.Eval(j.Args)
+		if err != nil {
+			switch formula.Code(err) {
+			case "function_arithmetic":
+				return 0, wasmfunc.ErrArithmetic
+			case "function_precondition":
+				return 0, wasmfunc.ErrPrecondition
+			}
+			return 0, errors.New("invalid expression arguments")
+		}
+		return n, nil
+	}
+	if err := wasmfunc.CheckSections(j.Module); err != nil {
+		return 0, err
 	}
 	config := wazero.NewRuntimeConfigInterpreter().WithCoreFeatures(api.CoreFeaturesV1).WithMemoryLimitPages(maxPages).WithCloseOnContextDone(true)
 	r := wazero.NewRuntimeWithConfig(ctx, config)
@@ -136,6 +156,12 @@ func main() {
 	var err error
 	if len(os.Args) == 2 && os.Args[1] == wasmfunc.Child {
 		err = runChild()
+		switch {
+		case errors.Is(err, wasmfunc.ErrArithmetic):
+			os.Exit(wasmfunc.ArithmeticExit)
+		case errors.Is(err, wasmfunc.ErrPrecondition):
+			os.Exit(wasmfunc.PreconditionExit)
+		}
 	} else {
 		path := flag.String("module", "", "path to approved wasm module")
 		digest := flag.String("sha256", "", "approved module digest from a trusted source")

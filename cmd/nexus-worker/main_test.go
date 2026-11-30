@@ -5,7 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"nexuscore/internal/wasmfunc"
+	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"nexuscore/internal/wasmfunc"
 )
 
 // These single-function fixtures are WebAssembly v1 binaries. They are small
@@ -97,4 +100,37 @@ func TestSupervisor(t *testing.T) {
 	if _, err = invoke(infinite, "100ms", `{"args":[]}`, true); err == nil || time.Since(start) > 2*time.Second {
 		t.Fatal("deadline not enforced", err)
 	}
+	t.Run("expression subprocess", func(t *testing.T) {
+		eval := func(source string, args ...int64) (wasmfunc.Result, error) {
+			return wasmfunc.Invoke(context.Background(), exe, job{Expression: source, Args: args, Timeout: time.Second})
+		}
+		value, err := eval("choose(arg1 == 0, arg0, arg0 / arg1)", math.MinInt64, 0)
+		if err != nil || value.Value != "-9223372036854775808" {
+			t.Fatalf("unexpected checked expression result: %v, %v", value, err)
+		}
+		for _, source := range []string{"arg0 + 1", "1 / arg1"} {
+			if _, err := eval(source, math.MaxInt64, 0); !errors.Is(err, wasmfunc.ErrArithmetic) {
+				t.Fatalf("expected isolated arithmetic error, got %v", err)
+			}
+		}
+		const guarded = "require(arg0, 12 / arg1)"
+		if _, err := eval(guarded, 0, 0); !errors.Is(err, wasmfunc.ErrPrecondition) {
+			t.Fatalf("expected isolated precondition failure before division, got %v", err)
+		}
+		if _, err := eval(guarded, 1, 0); !errors.Is(err, wasmfunc.ErrArithmetic) {
+			t.Fatalf("expected isolated arithmetic failure after guard, got %v", err)
+		}
+		if got, err := eval(guarded, 1, 3); err != nil || got.Value != "4" {
+			t.Fatalf("unexpected result after successful guard: %v, %v", got, err)
+		}
+		if _, err := eval("private_test_token()"); err == nil || errors.Is(err, wasmfunc.ErrArithmetic) ||
+			strings.Contains(err.Error(), "private_test_token") {
+			t.Fatal("invalid source must give an opaque non-arithmetic error")
+		}
+		cmd := exec.Command(exe, wasmfunc.Child)
+		cmd.Stdin = strings.NewReader(`{"module":"AGFzbQEAAAA=","expression":"1","args":[],"timeout":1000000000}`)
+		if _, err := cmd.Output(); err == nil {
+			t.Fatal("child accepted a job containing both executable representations")
+		}
+	})
 }

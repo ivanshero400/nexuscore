@@ -167,12 +167,59 @@ func Validate(spec Spec, schema engine.Spec) error {
 	}
 	rs := index(schema)
 	for _, name := range keys(spec) {
-		if err := validateOperation(name, spec[name], rs); err != nil {
+		op := spec[name]
+		if err := validateOperation(name, op, rs); err != nil {
 			return err
+		}
+		for i := 1; i < len(op.Steps); i++ {
+			if conflicts(op.Steps[i-1], op.Steps[i], rs) {
+				return &Error{"workflow_conflict", 400, "An update contradicts the preceding update on the same row."}
+			}
 		}
 	}
 	return nil
 }
+
+// Only adjacent steps with statically identical targets prove a conflict.
+// This is a compiler diagnostic; Run still executes previously stored definitions.
+func conflicts(first, next Step, rs resources) bool {
+	if first.Op != "update" || next.Op != "update" || first.Resource != next.Resource || len(first.If) != 0 || len(next.If) != 0 {
+		return false
+	}
+	a, _ := first.ID.(string)
+	b, _ := next.ID.(string)
+	sameInput := strings.HasPrefix(a, "$in.") && a == b
+	sameLiteral := uuid.MatchString(a) && strings.EqualFold(a, b)
+	if !sameInput && !sameLiteral {
+		return false
+	}
+	for name, required := range next.When {
+		assigned, ok := first.Set[name]
+		if !ok {
+			continue
+		}
+		kind := fieldType(rs[first.Resource][name].Type)
+		switch kind {
+		case "boolean", "integer", "positive_integer", "text":
+		default:
+			continue
+		}
+		left, leftLiteral := comparableLiteral(kind, assigned)
+		right, rightLiteral := comparableLiteral(kind, required)
+		if leftLiteral && rightLiteral && left != right {
+			return true
+		}
+	}
+	return false
+}
+
+func comparableLiteral(kind string, value any) (any, bool) {
+	if text, ok := value.(string); ok && strings.HasPrefix(text, "$") {
+		return nil, false
+	}
+	return normalize(kind, value)
+}
+
 func validateOperation(name string, op Operation, rs resources) error {
 	if !identifier.MatchString(name) || len(op.Inputs) > 32 || len(op.Steps) == 0 || len(op.Steps) > 32 {
 		return invalid("invalid workflow name, input count, or step count")
