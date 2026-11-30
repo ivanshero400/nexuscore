@@ -19,6 +19,7 @@
 - After primary database loss, a synchronously replicated PostgreSQL standby promoted on its own volume. A newly connected core recovered the last acknowledged write, both frozen projects and the attachment. [Physical standby promotion](reports/recovery.md#physical-postgresql-standby-promotion)
 - An authenticated HTTPS client kept one address through a primary API crash. HAProxy selected the backup, withdrew it when PostgreSQL stopped and restored routing when database readiness recovered. [TLS ingress and automatic failover](reports/release.md#automatic-api-failover-through-tls-ingress)
 - A real MinIO server retained a 1 MiB attachment through a restart. The core recovered its exact bytes, isolated identical file IDs by project, and rejected changed remote content or filename metadata without inserting a file. [S3 mirror recovery](reports/release.md#s3-mirror-outage-and-attachment-integrity)
+- Named PostgreSQL point-in-time recovery restored two frozen projects to the instant before a stock deletion, a stock edit and a file deletion. An unavailable target failed before promotion. The rebuilt core exposes recovery verification guidance at `GET /v1/guides/backup-recovery`. [Historical restore results](reports/recovery.md#named-postgresql-point-in-time-recovery)
 
 ## Deployment-specific validation
 

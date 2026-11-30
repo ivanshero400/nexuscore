@@ -98,6 +98,10 @@ A native NexusCore build used a private MinIO `RELEASE.2025-09-07T16-13-09Z` ser
 
 A second run with fresh services repeated the checks and completed the restart-to-readback interval in 327.993 ms. The operator-side test client used a private regular file for replacement so rclone preserved the filename metadata. An earlier streaming fixture write omitted the metadata and was corrected before measuring. The test used generated local credentials and the explicit loopback HTTP test setting. Production bucket policies, HTTPS certificates and object-version retention remain specific to the deployed service. [Raw result](s3-recovery.json) · [Reproduce the drill](../tests/README.md#s3-attachment-recovery-with-minio)
 
+### Named database recovery before an application change
+
+A verified physical backup and three archived WAL segments restored two frozen projects to the recorded named point after the source stopped. Authenticated HTTP reads confirmed the earlier stock and file contents. PostgreSQL refused to promote a separate restore aimed at an unavailable name. The successful restore reached its first authenticated read in 5.317 seconds on this host. The local Compose preview was updated and served the recovery guide through HTTP and a read-only MCP stdio session. Its store schema projection and first product matched their pre-update digest. [Procedure, results and limits](recovery.md#named-postgresql-point-in-time-recovery)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

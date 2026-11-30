@@ -140,3 +140,15 @@ python3 tests/run_s3_recovery.py --core "$bin_dir/nexus" --minio "$(command -v m
 ```
 
 The test creates a private loopback MinIO instance, a temporary bucket, scoped core projects and a separate PostgreSQL volume. It uses the core's file API to mirror a 1 MiB attachment, then reads its bytes and filename metadata through an independent S3 client. It stops and restarts MinIO on the same data directory to exercise unavailable storage and recovery. The test also replaces the remote object inside the temporary bucket to check how mirror and restore handle changed content and a changed filename. The runner generates its own credentials, checks private access and removes the fixture on exit.
+
+### Named PostgreSQL point-in-time recovery
+
+On Linux with Docker, a cached `postgres:17-alpine` image, Go and Python 3.10+, run from the repository root:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_point_in_time_recovery.py --core "$bin_dir/nexus" --output /tmp/nexus-pitr.json
+```
+
+The runner creates a disposable PostgreSQL instance, verifies a physical base backup and marks a WAL position after committing data in two frozen projects. It commits a row deletion, an edit, another insert and a file deletion beyond the marker. It seals the WAL archive and stops the source database before either recovery attempt. One restore requests an absent marker. A second restores the named point, starts a fresh core and verifies the historical state using the original project credentials. The JSON includes the base-backup and WAL evidence, both target checks and the elapsed time to an authenticated read. [Operator procedure](../docs/backup.md#recover-to-a-named-point-before-a-change)

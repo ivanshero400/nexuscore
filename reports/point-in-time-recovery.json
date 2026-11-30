@@ -1,0 +1,59 @@
+{
+  "utc": "2026-11-30T05:49:24.966198+00:00",
+  "database_base_backup": {
+    "system_identifier": "7713837485565526057",
+    "source_timeline": 1,
+    "postgres_version_num": 170012,
+    "pg_verifybackup": true,
+    "manifest_sha256": "25d7743b709ac2a2e0b50d49eff155db9b4460756d0ab507387ff5313d28e183",
+    "base_backup_ms": 4726.672,
+    "backup_separate_volume": true,
+    "wal_receiver": "pg_receivewal"
+  },
+  "restore_point": {
+    "name": "nx_target_d35255aad1b0c26c",
+    "lsn": "0/34C2958"
+  },
+  "wal_archive": {
+    "last_segment": "000000010000000000000003",
+    "post_marker_flush_lsn": "0/34C2FA0",
+    "segment_count": 3,
+    "segment_bytes": 16777216,
+    "archived_bytes": 50331648,
+    "archive_manifest_sha256": "6740e2009fd0b16409b1f7529cd7c7970c25126eba11dd3effce1fef0e398a1e",
+    "archive_complete": true
+  },
+  "absent_target_trial": {
+    "target_name": "nx_absent_d35255aad1b0c26c",
+    "exit_code": 1,
+    "failure_evidence": "recovery ended before configured recovery target was reached",
+    "promoted": false,
+    "separate_scratch_volume": true
+  },
+  "named_recovery": {
+    "system_identifier": "7713837485565526057",
+    "source_timeline": 1,
+    "restored_timeline": 2,
+    "target_name": "nx_target_d35255aad1b0c26c",
+    "target_stop_confirmed": true,
+    "replay_lsn": "0/34C2958",
+    "restore_ms": 5137.426,
+    "writable": true,
+    "fresh_volume": true,
+    "source_stopped": true
+  },
+  "source_core_readiness_after_fence": 503,
+  "restore_start_to_first_authenticated_read_ms": 5316.675,
+  "recovery_guide_discovered_over_http": true,
+  "frozen_projects_recovered": 2,
+  "project_created_after_base_backup": true,
+  "pre_target_rows_and_idempotency_receipts_matched": 3,
+  "post_target_row_delete_undone": true,
+  "post_target_row_edit_undone": true,
+  "post_target_row_and_receipt_excluded": true,
+  "replacement_write_replayed_once": true,
+  "restored_file_after_post_target_deletion_bytes": 262144,
+  "file_sha256": "2312394bd99545d9de131c24efb781e765ac1aec243f2ed9347597a793a415e9",
+  "pre_target_revoked_key_http": 403,
+  "cross_project_read_http": 403
+}

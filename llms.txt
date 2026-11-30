@@ -9,6 +9,7 @@
 - [HTTP and MCP](mcp/README.md)
 - [Client SDKs](sdk/README.md)
 - [Transactional operations](docs/workflows.md)
+- [Instance backup and named recovery](docs/backup.md) (GET /v1/guides/backup-recovery)
 - [Signing and promotion](docs/releases.md)
 - [Provider instructions](docs/integrations.md)
 - [Jobs and webhook delivery](docs/jobs.md)

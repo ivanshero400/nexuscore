@@ -768,7 +768,8 @@
     ],
     "related": [
       "releases",
-      "files"
+      "files",
+      "backup-recovery"
     ]
   },
   "payments": {
@@ -1039,6 +1040,53 @@
           "read_at": "timestamp"
         }
       }
+    ]
+  },
+  "backup-recovery": {
+    "title": "Verify a recovered NexusCore instance",
+    "setup": [
+      "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster.",
+      "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
+      "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup."
+    ],
+    "security": [
+      "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",
+      "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/healthz",
+        "credential": "public",
+        "response": {
+          "status": "ok"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema?resource={resource}",
+        "credential": "project editor",
+        "response": {
+          "mode": "string",
+          "version": "integer",
+          "digest": "string",
+          "spec": "projected definition"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/data/{resource}/{record_id}",
+        "credential": "project reader with record access",
+        "response": {
+          "id": "expected record ID",
+          "<field>": "expected pre-target value"
+        }
+      }
+    ],
+    "related": [
+      "transfer",
+      "releases",
+      "permissions"
     ]
   }
 }
