@@ -573,6 +573,7 @@ Use the same private Docker prerequisites as the SMS recovery drill. Extract the
 python3 tests/run_sms_peer_timezones.py --baseline --core /path/to/22db194/nexus --output .nexus/sms-peer-before.json
 python3 tests/run_sms_peer_timezones.py --core .nexus/recovery-core --output .nexus/sms-peer-after.json
 python3 tests/run_sms_peer_timezones.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-peer-mixed.json
+python3 tests/run_sms_peer_timezones.py --source-core .nexus/recovery-core --core /path/to/22db194/nexus --output .nexus/sms-older-peer-joins.json
 python3 tests/run_sms_peer_timezones.py --legacy-ahead --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-peer-legacy-cleanup.json
 ```
 
@@ -593,3 +594,12 @@ For a full HTTP comparison on an actual UTC boundary, launch the following runne
 python3 tests/run_sms_delayed_rollover.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --ops-dir /path/to/cfc859a/ops --expect-install-hour-hold --output .nexus/sms-late-http-before.json
 python3 tests/run_sms_delayed_rollover.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-late-http-after.json
 ```
+
+### A phone verification transaction already waiting at the UTC boundary
+
+```sh
+python3 tests/run_sms_crossing_transaction.py --previous-core /path/to/22db194/nexus --core .nexus/recovery-core --same-hour-control --output .nexus/sms-lock-control.json
+python3 tests/run_sms_crossing_transaction.py --previous-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-lock-rollover.json
+```
+
+The first command runs a short same-hour control with two slots. For the second command, launch near HH:58 UTC so peer setup finishes 15–180 seconds before the boundary. The migrated store has one slot per UTC hour. The fixture holds the second number’s ordinary PostgreSQL advisory lock. It observes the older API actually waiting in a transaction before the hour changes, then releases the lock just after the boundary. The same transaction must create a challenge in the new hour. A retry on the updated peer must return HTTP 429, and the first buyer must still see the original private receipt. The report includes database timestamps and counts from the isolated TLS verification gateway.
