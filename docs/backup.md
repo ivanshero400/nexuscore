@@ -23,17 +23,29 @@ Use the trusted SQL file produced by the backup script. PostgreSQL cluster dumps
 ./ops/restore.sh "$HOME/nexus-backups/cluster-YYYYMMDDTHHMMSSZ.sql"
 ```
 
+The default control database name is `nexus`. If the source deployment uses another name, set `NEXUS_RESTORE_CONTROL_DB` to its exact name when you run the command. The restore uses the project registry in that database to locate the tenant databases.
+
 Each run allocates a new Compose project and named data volume. Its dedicated internal network has no published host port. The script prints the project and volume names, replays the dump with error-stop enabled and disables login for the temporary bootstrap role. The original instance stays online during this rehearsal. On failure the new database stops and its partial volume is identified in the output.
 
 Validate the recovered cluster locally before switching traffic. Copy the printed recovery project name into `recovery_project`. Set `db_admin` and `control_db` to the superuser and control database used by the original deployment.
 
 ```sh
 recovery_container=$(docker ps -q --filter "label=com.docker.compose.project=$recovery_project")
-docker exec --user postgres "$recovery_container" psql -X -v ON_ERROR_STOP=1 \
-  -U "$db_admin" -d "$control_db" -c 'SELECT id,status FROM nexus_control.projects ORDER BY id'
+docker exec --user postgres -e "PGDATABASE=$control_db" "$recovery_container" psql -X -v ON_ERROR_STOP=1 \
+  -h /var/run/postgresql -U "$db_admin" -c 'SELECT id,status FROM nexus_control.projects ORDER BY id'
 ```
 
 Read a representative tenant table and exercise a project API key against an isolated API instance. Inspect version history and the active schema. Test the recovered instance with external side effects disabled. For cutover, stop writers and the recovery database, point a dedicated deployment's database volume declaration at the recovered named volume using Compose `external: true` and `name`, restore its configuration and start it. Only one PostgreSQL process may mount a data volume at a time. Preserve the previous volume for recovery. Restore rewinds database state to the recorded snapshot. Reconcile any external payments, messages or other side effects separately before resuming integrations.
+
+### End-user access after logical restore
+
+Before `ops/restore.sh` reports success it invalidates restored end-user sessions and pending authentication flows in the recovery cluster. Users sign in again. A user who had started email verification, account recovery, SMS verification, OAuth or a passkey ceremony starts that flow again. Accounts, password hashes, enrolled passkeys, linked identities, project API keys and application records retain their snapshot values.
+
+Keep the restored API private until you reconcile durable credentials against current records held outside the backup. If a password changed after the snapshot, complete a new password reset for that account. Reapply later passkey removals and project-key revocations or rotations before enabling access. If a credential's current authorization cannot be established, keep its project isolated until its operator resolves it.
+
+Use a dedicated test account to check a restored project. On the private API, submit its pre-backup session to `GET /v1/projects/{id}/auth/me` and to a known owner-only record. Both should return HTTP 401 with `invalid_credentials`. After signing in again with a reconciled credential, the new session should return the same user ID and read that record.
+
+Physical point-in-time recovery and standby promotion use the authentication state at the chosen WAL position. Their procedures require a separate review of session revocations and outstanding sign-in flows before admitting traffic.
 
 ## Verified recovery drill
 

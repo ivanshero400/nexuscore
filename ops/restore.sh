@@ -49,11 +49,47 @@ until compose exec -T --user postgres db pg_isready -q -h 127.0.0.1 -U "$NEXUS_R
     sleep 1
 done
 psql_restore() {
-    compose exec -T --user postgres db psql -X --no-password --set ON_ERROR_STOP=1 -U "$NEXUS_RESTORE_USER" -d postgres "$@"
+    database=$1
+    shift
+    # PGDATABASE supplies a literal libpq default. A database name passed via
+    # psql -d can instead be interpreted as a URI or connection string.
+    compose exec -T --user postgres -e "PGDATABASE=$database" db psql -X --no-password \
+        --set ON_ERROR_STOP=1 -h /var/run/postgresql -U "$NEXUS_RESTORE_USER" "$@"
 }
 # ON_ERROR_STOP rejects a partial restore. SQL is read inside the isolated
 # container as the OS postgres user and cannot connect to the source cluster.
-psql_restore < "$backup" > /dev/null
-psql_restore -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
+psql_restore postgres < "$backup" > /dev/null
+
+# The dump can predate a logout or consumption of a one-time login. Enumerate
+# completed tenants from the restored control plane while the cluster is isolated.
+project_ids=$(psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -qAt <<'SQL'
+SET search_path TO pg_catalog;
+DO $check$
+BEGIN
+    IF NOT EXISTS (SELECT FROM nexus_control.instance WHERE singleton) THEN
+        RAISE EXCEPTION 'The restored control database has no instance';
+    END IF;
+    IF EXISTS (SELECT FROM nexus_control.projects
+               WHERE id IS NULL OR id COLLATE "C" !~ '^[0-9a-f]{24}$'
+                  OR status IS NULL OR status NOT IN ('active', 'archived', 'provisioning')) THEN
+        RAISE EXCEPTION 'The restored project registry contains an invalid entry';
+    END IF;
+END;
+$check$;
+-- Interrupted provisioning is unroutable and the kernel cleans it at startup.
+SELECT id FROM nexus_control.projects WHERE status IN ('active', 'archived') ORDER BY id;
+SQL
+)
+project_count=0
+# The query emits only validated 24-digit hexadecimal IDs.
+for id in $project_ids; do
+    psql_restore "nx_$id" -q <<'SQL'
+TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
+         nexus.auth_phone, nexus.auth_passkey_flow RESTRICT;
+SQL
+    project_count=$((project_count + 1))
+done
+psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
+printf 'Invalidated restored sessions and pending sign-ins in %s projects.\n' "$project_count"
 printf 'Restored into %s. The database has no published host port.\n' "$volume"

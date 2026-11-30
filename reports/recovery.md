@@ -87,3 +87,24 @@ The recovery process mounted the independently retained generation-2 policy and 
 A separate Compose test starts a new database using the optional override. A missing file, missing root or policy signed by another root stopped the process. With valid external files, the core served HTTP, returned 409 on freeze before a policy was installed, and froze the project after the administrator installed the checkpoint.
 
 Two complete restore runs passed using fresh keys and databases. A preliminary restore failed during an overlapping Docker build when free disk space reached 85 MiB. The restore harness did not identify a more specific cause. Old, reproducible NexusCore compiler layers were reclaimed before the succeeding runs. The Docker build now keeps compiled Go packages in a reusable BuildKit cache mount. The drill used one host. Independent custody and freshness of the externally retained files on each production replica remain operator responsibilities. [Recorded checks](signer-trust-recovery.json) · [Run the drill](../tests/README.md#recover-release-trust-after-a-signer-was-retired)
+
+## End-user sessions after logical restore
+
+Two frozen projects had verified accounts, private notes, live sessions and emailed magic links when the source API stopped for a logical backup. Project B was archived in that snapshot. The source then reopened B, signed out A and consumed A's link. The drill used the shipped backup and restore scripts on two private Docker networks. Both APIs listened on container loopback and all four containers had zero published ports.
+
+| Request on the recovered API | Previous restore script (7fcfed1) | Updated restore script |
+| --- | --- | --- |
+| A's pre-backup session, after its logout on the source | Both profile and owner-only note returned 200 | Both returned 401 |
+| A's link consumed after backup, and B's link still pending on the source | Each returned 200 and issued a usable session | Each returned 401 |
+| B's pre-backup session after the archived project was reactivated | Profile and note returned 200 | Both returned 401 |
+| Fresh password login in each project | Same account and owner-only note returned 200 | Same account and owner-only note returned 200 |
+
+Both recovered definitions matched their frozen snapshots. Each new session was rejected by the other project and by the original installation. The source continued to reject A's cancelled session and spent link and still accepted B's live session and pending link. The historical restore took 5.154 seconds and the updated restore took 5.460 seconds for their respective small two-project dumps. These are individual restore-script timings.
+
+A separate inventory drill seeded the five transient identity tables and four durable credential or accounting records using the repository migrations. The updated script cleared every transient row in both a registered active and an archived database. It preserved the account and password hash, enrolled passkey, federated identity and SMS counter. A same-prefix database outside the registry retained its rows, and a still-provisioning project could lack a database. A missing archived database and a missing required authentication table each produced a nonzero exit and a stopped recovery container.
+
+Running the updated operator scripts against the exact previous core executable also rejected both historical sessions and links while preserving fresh logins and private records. Operators performing a restore should use the new scripts even when retaining the previous API binary. [Previous binary with current scripts](restored-sessions-previous-core.json)
+
+The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. The end-user change applies to `ops/restore.sh`. Physical recovery and credentials saved at the snapshot, including passwords, passkeys and project service keys, require their own cutover reconciliation.
+
+[Historical result](restored-sessions-baseline.json) · [Updated result](restored-sessions.json) · [Inventory and failure cases](restored-sessions-inventory.json) · [Reproduction](../tests/README.md#logical-restore-of-sessions-and-pending-sign-ins)

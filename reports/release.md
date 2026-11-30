@@ -404,3 +404,11 @@ The independent ebook marketplace also completed its existing six-account scenar
 All 253 PostgreSQL-backed Go tests and subtests passed. Six packages passed Go race detection, including the HTTP server and identity service, and `go vet ./...` passed. After replacing the loopback API, the database container retained its ID. The store's projected product schema and sample row matched their pre-update digest. HTTP and read-only MCP returned the same updated auth guide.
 
 [Previous measurement](session-budget-baseline.json) · [Updated image measurement](session-budget.json) · [Repeat the session drill](../tests/README.md#session-lookups-and-logout-from-a-shared-source) · [Authentication guide](../docs/auth.md)
+
+## Logical restore and end-user access
+
+Restoring an older backup with the previous script reactivated both a logged-out session and a spent email link. The updated `ops/restore.sh` clears all five transient identity tables in every active or archived project before declaring recovery complete. On the isolated restored API, those credentials received HTTP 401 and new password logins read the original private notes. A separate inventory test verified that inconsistent tenant storage stops the recovery database. Use the updated operator scripts from the source archive when restoring a logical backup.
+
+The complete PostgreSQL-backed Go suite passed 253 tests and subtests. Race detection passed in six packages and `go vet ./...` passed. The six-account ebook marketplace completed its 79 gateway and 28 direct checks on the rebuilt image. After updating the local preview, its database container, projected product schema and sample row were preserved, and HTTP and read-only MCP served the same recovery guide.
+
+[Measured comparison and limits](recovery.md#end-user-sessions-after-logical-restore) · [Operator procedure](../docs/backup.md#end-user-access-after-logical-restore)

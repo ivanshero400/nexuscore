@@ -1,0 +1,83 @@
+{
+  "result": "passed",
+  "mode": "acceptance",
+  "started_utc": "2026-11-30T19:07:39.670714+00:00",
+  "core_sha256": "83e63340348228790d6ab2d1377003ecdae5804d861f39a00a5dad6c76d62faa",
+  "restore_script_sha256": "5e1ea58a02f8d72d9611840db98d78ac1b93f8cd866af1e971f1e4cde9a85f28",
+  "cluster_dump_bytes": 82770,
+  "restore_elapsed_seconds": 5.46,
+  "published_ports": 0,
+  "frozen_projects": 2,
+  "archived_project_restored_and_reactivated": true,
+  "source_after_backup_and_logout": {
+    "a_logged_out": {
+      "profile_http": 401,
+      "owner_record_http": 401
+    },
+    "a_new_session": {
+      "profile_http": 200,
+      "owner_record_http": 200
+    },
+    "b_active": {
+      "profile_http": 200,
+      "owner_record_http": 200
+    }
+  },
+  "restored": {
+    "a": {
+      "snapshot_session": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      },
+      "snapshot_magic_link_http": 401,
+      "fresh_password_session": {
+        "profile_http": 200,
+        "owner_record_http": 200
+      },
+      "other_project": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      },
+      "restored_session_at_original": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      }
+    },
+    "b": {
+      "snapshot_session": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      },
+      "snapshot_magic_link_http": 401,
+      "fresh_password_session": {
+        "profile_http": 200,
+        "owner_record_http": 200
+      },
+      "other_project": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      },
+      "restored_session_at_original": {
+        "profile_http": 401,
+        "owner_record_http": 401
+      }
+    }
+  },
+  "source_final": {
+    "a_logged_out": {
+      "profile_http": 401,
+      "owner_record_http": 401
+    },
+    "a_new_session": {
+      "profile_http": 200,
+      "owner_record_http": 200
+    },
+    "b_active": {
+      "profile_http": 200,
+      "owner_record_http": 200
+    }
+  },
+  "source_a_spent_magic_link_replay_http": 401,
+  "source_b_pending_magic_link_final_http": 200,
+  "definitions_preserved": true
+}

@@ -438,3 +438,18 @@ To record legacy behavior for comparison, point `--core` at an earlier local bin
 ```sh
 python3 tests/run_session_budget.py --core /absolute/path/to/previous/nexus --baseline --output .nexus/session-budget-baseline.json
 ```
+
+### Logical restore of sessions and pending sign-ins
+
+From the repository root, use a local Docker daemon with cached `postgres:17-alpine` and `alpine:3.23` images, Python 3.10+ and the Go toolchain specified in `go.mod`. Build the core or pass an existing Linux binary of the host's architecture. The test compiles a small HTTP client and runs it inside each private API container.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/restore-session-core ./cmd/nexus
+python3 tests/run_restored_sessions.py --core .nexus/restore-session-core --output .nexus/restore-sessions.json
+python3 tests/run_restore_inventory.py --output .nexus/restore-inventory.json
+```
+
+The first drill freezes two projects, verifies a password account in each and takes an instance backup with the source API stopped. It performs logout and consumes a magic link on the original installation after that backup, then restores privately through the shipped `ops/restore.sh`. It checks both the profile and a private note, including after reactivating the archived project. A new login must recover the original user and note. To reproduce historical behavior, supply `--baseline` and `--ops-dir` pointing to a trusted previous checkout's `ops` directory, and select a separate result file.
+
+The inventory drill uses the repository's real SQL schemas with synthetic authentication rows. It checks that each transient table was cleared, confirms the saved account, enrolled credentials and SMS accounting, and verifies that an incomplete recovery stays stopped. Both runners allocate their own internal Docker networks and remove only their fixture resources.
