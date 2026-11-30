@@ -554,13 +554,26 @@ python3 tests/run_restored_sms.py --core .nexus/recovery-core --output .nexus/re
 python3 tests/run_restored_sms.py --baseline --core /path/to/33a363c/nexus --ops-dir /path/to/33a363c/ops --output .nexus/restored-sms-baseline.json
 python3 tests/run_restored_sms.py --core /path/to/33a363c/nexus --output .nexus/restored-sms-previous-api.json
 python3 tests/run_sms_quota_boundaries.py --output .nexus/sms-sql-boundaries.json
-python3 tests/run_sms_quota_upgrade.py --previous-core /path/to/33a363c/nexus --core .nexus/recovery-core --output .nexus/sms-live-upgrade.json
-python3 tests/run_restored_sms_rollover.py --core .nexus/recovery-core --output .nexus/sms-real-rollover.json
+python3 tests/run_sms_quota_upgrade.py --previous-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-live-upgrade.json
+python3 tests/run_restored_sms_rollover.py --core .nexus/recovery-core --wait-seconds 3600 --output .nexus/sms-real-rollover.json
 python3 tests/run_restore_inventory.py --output .nexus/sms-inventory.json
 ```
 
 The main HTTP test spends a two-send allowance on the source, then uses both the recovered public sign-in route and the independent provider counters to check for further sends. The backup contains a partially spent account and an archived project with no usage row. The runner also races three requests for the same project's next budget and checks the winning phone session against a private receipt. Its accelerated next-window check changes only the disposable recovered fixture’s cutoff and hour rows. Use `--source-core` to make the backup with an earlier binary while testing a newer API after recovery.
 
-The live-upgrade control starts both API versions against one ordinary database and the same test gateway, then competes for the last available slot. It also redeems pending verification challenges across versions.
+The live-upgrade control spends two of three slots on the previous API before starting the updated peer. Both peers must hold further starts on that tenant and keep its private receipt accessible. Two additional tenants had no usage at migration. The two API versions compete for an available slot and redeem each other's challenges.
 
-The real-rollover runner uses the actual PostgreSQL clock and tenant runtime logins. It uses a fixed offset to bring the next database hour into the short test window. The SQL boundary runner exercises exact cutoff equality, fractional-offset zones and New York’s autumn clock change. The inventory runner checks the same cutoff across tenants, repeat restoration, retained usage counts and refusal to serve incomplete storage. [Operator procedure](../docs/backup.md)
+The real-rollover runner uses PostgreSQL's actual UTC hour and a tenant runtime configured for UTC+05:45. Allow at least 65 seconds before the UTC boundary for setup. The default 180-second wait returns exit 77 when the next boundary falls outside the 65–180 second window. Use a full-hour timeout to start earlier in the hour. Use `--legacy-hours` with a historical binary and matching scripts to reproduce the earlier session-local window. The SQL boundary runner applies the installed triggers through four session time zones and also exercises historical cutoff equality and New York’s autumn clock change. The inventory runner checks the common recovery cutoff, repeat restoration, retained counts and incomplete storage. [Operator procedure](../docs/backup.md)
+
+## SMS quotas on replicas with different time zones
+
+Use the same private Docker prerequisites as the SMS recovery drill. Extract the previous executable from its local release image or build the previous revision in a separate checkout. Each command provisions its own frozen projects, two HTTP processes, a PostgreSQL instance and a TLS verification gateway. The observer records the session time zone and login on an accepted challenge without storing the destination or code.
+
+```sh
+python3 tests/run_sms_peer_timezones.py --baseline --core /path/to/22db194/nexus --output .nexus/sms-peer-before.json
+python3 tests/run_sms_peer_timezones.py --core .nexus/recovery-core --output .nexus/sms-peer-after.json
+python3 tests/run_sms_peer_timezones.py --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-peer-mixed.json
+python3 tests/run_sms_peer_timezones.py --legacy-ahead --source-core /path/to/22db194/nexus --core .nexus/recovery-core --output .nexus/sms-peer-legacy-cleanup.json
+```
+
+The first two stores send in opposite peer order. Each has one project slot. The fixed-version runs also race the first reservation of a third store and compare the HTTP results with pending challenges, the saved UTC row and the provider's independent count. The `--legacy-ahead` variant places the first peer’s local hour one minute after the UTC bucket to exercise a previous API cleaning up what it considers an old row.

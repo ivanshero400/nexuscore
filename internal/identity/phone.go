@@ -115,11 +115,14 @@ func (s *Service) phone(r *http.Request, project, action string) (any, error) {
 			}
 			limit = n
 		}
-		if _, err = tx.ExecContext(ctx, "DELETE FROM nexus.auth_phone_usage WHERE hour<date_trunc('hour', now())"); err != nil {
+		if _, err = tx.ExecContext(ctx, "DELETE FROM nexus.auth_phone_usage WHERE hour<date_trunc('hour', statement_timestamp(), 'UTC')"); err != nil {
 			return nil, unavailable
 		}
 		var used int
-		err = tx.QueryRowContext(ctx, `INSERT INTO nexus.auth_phone_usage(hour,messages) VALUES(date_trunc('hour',now()),1) ON CONFLICT(hour) DO UPDATE SET messages=nexus.auth_phone_usage.messages+1 WHERE nexus.auth_phone_usage.messages<$1 RETURNING messages`, limit).Scan(&used)
+		err = tx.QueryRowContext(ctx, `INSERT INTO nexus.auth_phone_usage(hour,messages)
+			VALUES(date_trunc('hour',statement_timestamp(),'UTC'),1)
+			ON CONFLICT(hour) DO UPDATE SET messages=nexus.auth_phone_usage.messages+1
+			WHERE nexus.auth_phone_usage.messages<$1 RETURNING messages`, limit).Scan(&used)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, congested
 		}

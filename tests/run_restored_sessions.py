@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlencode
 
 from recovery import CLIENT, Client, ROOT, approved_source_keys, cmd, restore_environment
 from recovery_trust import require
@@ -142,7 +143,7 @@ def restore_failure(log, returncode):
 
 
 def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_origin=None,
-                        sms_gateway=False, live_upgrade=False):
+                        sms_gateway=False, live_upgrade=False, peer_timezones=None):
     """Run private HTTP clients on an isolated installation for logical recovery or an in-place upgrade."""
     local_docker()
     template = ops / "restore.compose.yaml"
@@ -184,8 +185,11 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
             require(cmd(["docker", "network", "inspect", "--format", "{{.Internal}}", network]).stdout.strip() == b"true",
                     "Expected an internal disposable network")
             name = "nexus-session-api-" + (instance or label) + "-" + suffix
+            connection = {"sslmode": "disable"}
+            if peer_timezones:
+                connection.update(timezone=peer_timezones[label], application_name="sms_" + label)
             settings = {**env, "NEXUS_ADMIN_TOKEN": admin,
-                        "NEXUS_DATABASE_URL": f"postgres://postgres:{password}@db:5432/{CONTROL_DB}?sslmode=disable"}
+                        "NEXUS_DATABASE_URL": f"postgres://postgres:{password}@db:5432/{CONTROL_DB}?{urlencode(connection)}"}
             sms_args = []
             if gateway is not None:
                 sms_args, sms_env = gateway.core_settings(network, cleanup)
@@ -275,9 +279,10 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
 
         builds = {"started_utc": started, "core_sha256": hashlib.sha256((folder / "recovered").read_bytes()).hexdigest(),
                   "source_core_sha256": hashlib.sha256((folder / "source").read_bytes()).hexdigest()}
-        if live_upgrade:
-            require(source_core and builds["core_sha256"] != builds["source_core_sha256"],
-                    "A mixed-version control requires two distinct core builds")
+        if live_upgrade or peer_timezones:
+            if live_upgrade:
+                require(source_core and builds["core_sha256"] != builds["source_core_sha256"],
+                        "A mixed-version control requires two distinct core builds")
 
             def start_candidate():
                 candidate = start_core(source, "recovered", "candidate")
@@ -290,6 +295,9 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
         elapsed = None
         details = scenario(src, admin, backup, restore)
         require(elapsed is not None, "Expected the scenario to recover the backup")
+        quota_migration = ops / "smsquota" / "migration.sql"
+        if quota_migration.is_file():
+            builds["sms_quota_migration_sha256"] = hashlib.sha256(quota_migration.read_bytes()).hexdigest()
         return {**builds, "restore_script_sha256": hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest(),
                 "cluster_dump_bytes": dump.stat().st_size, "restore_elapsed_seconds": elapsed,
                 "published_ports": 0, **details}

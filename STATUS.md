@@ -50,6 +50,7 @@
 - The updated core served 2,282.39 successful mixed requests/s in a 20-second stage at 3,000 offered/s. A separate role-revocation workload at 2,000 offered reads/s compared 16, 32 and 64 connections across two replicas. [Measured rates, latency and skipped requests](reports/release.md#mixed-reads-and-inserts-on-the-updated-release)
 
 - Scripted logical restore protects a verification SMS budget already spent on the source. In two frozen stores the previous restore allowed one and two extra sends. Updated databases refused both before contacting the provider, including with the previous API executable. [SMS recovery rehearsal](reports/recovery.md#sms-usage-after-a-logical-restore)
+- A migrated project's verification SMS budget uses one UTC hour across replicas. With a one-send limit, the previous release sent twice per store when UTC and Kathmandu connections shared the same database. Updated peers and a previous/updated pair each sent once per store. [Replica test and upgrade guidance](reports/release.md#one-sms-budget-across-replica-time-zones)
 
 ## Deployment-specific validation
 
@@ -66,4 +67,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, test the SMS budget on two live API replicas configured with different PostgreSQL session time zones. Use a single disposable database and one private recording gateway, a one-send budget, and two distinct test numbers. Record the actual database bucket keys and provider counts before considering a transition to a single canonical budget window. Existing deployments should use the same database time zone on every source and recovery replica.
+Next, run the documented real UTC rollover against the packaged core on a separate database, with UTC+05:45 runtime sessions. Allow up to one hour for the actual boundary. Verify the recovery hold before it, the two fresh sends after it and the shopper’s original receipt. Record the observed times and provider counts. [Reproduction](tests/README.md#verification-sms-budget-after-a-logical-restore)

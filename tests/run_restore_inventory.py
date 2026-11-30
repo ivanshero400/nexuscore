@@ -4,6 +4,7 @@
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 import os
@@ -109,10 +110,13 @@ def snapshot(fault=None, *, large_keys=False):
             continue
         database = "nx_" + project
         runtime, migrator = "nr_" + project, "nm_" + project
-        lines.extend([f"CREATE ROLE {runtime}; CREATE ROLE {migrator};",
+        # The fixture replays a historical ledger from before UTC normalization.
+        # The separate SMS quota migration is installed by the restore script.
+        lines.extend([f"CREATE ROLE {runtime} LOGIN; CREATE ROLE {migrator};",
                       f"CREATE DATABASE {database} OWNER inventory_observer;", rf"\connect {database}",
                       "SET ROLE inventory_observer;", project_schema, identity, SEED,
-                      f"GRANT USAGE ON SCHEMA nexus TO {runtime}, {migrator};"])
+                      f"GRANT USAGE ON SCHEMA nexus TO {runtime}, {migrator};",
+                      f"GRANT SELECT, INSERT, UPDATE, DELETE ON nexus.auth_phone_usage TO {runtime};"])
         for credential_id, user, counter in ENROLLMENTS:
             lines.append("INSERT INTO nexus.auth_passkeys(id,user_id,credential) VALUES "
                          f"(decode('{credential_id}','hex'),'{user}',jsonb_build_object('fixture_count',{counter}));")
@@ -169,6 +173,20 @@ def snapshot(fault=None, *, large_keys=False):
             lines.extend(["ALTER TABLE nexus.auth_phone_usage DROP CONSTRAINT auth_phone_usage_pkey, "
                           "ALTER COLUMN hour SET NOT NULL;",
                           "CREATE UNIQUE INDEX inventory_sms_hour ON nexus.auth_phone_usage(hour) WHERE messages > 0;"])
+        if project == ARCHIVED and fault == "malformed_canonical_trigger":
+            lines.append("""
+                CREATE FUNCTION nexus.inventory_wrong_trigger() RETURNS trigger LANGUAGE plpgsql AS
+                    $$ BEGIN RETURN NEW; END; $$;
+                CREATE TRIGGER canonical_sms_hour BEFORE INSERT ON nexus.auth_phone_usage
+                    FOR EACH ROW EXECUTE FUNCTION nexus.inventory_wrong_trigger();
+            """)
+        if project == ARCHIVED and fault == "malformed_canonical_hold":
+            lines.append("""
+                CREATE FUNCTION nexus.canonical_sms_hour() RETURNS trigger LANGUAGE plpgsql AS
+                    $$ BEGIN RETURN NEW; END; $$;
+                CREATE TRIGGER canonical_sms_hour BEFORE INSERT OR DELETE ON nexus.auth_phone_usage
+                    FOR EACH ROW EXECUTE FUNCTION nexus.canonical_sms_hour('1');
+            """)
         if project == ACTIVE and fault == "tagged_missing_membership_table":
             lines.append("DROP TABLE nexus.auth_user_roles;")
         lines.append("RESET ROLE;")
@@ -292,51 +310,80 @@ def email_state(query, project_id):
             "snapshot_passwords": 2 if outside else 0, "verified_review_privileges": privileges}
 
 
-def tenant_query(output, recovery, project_id, sql):
+def tenant_query(output, recovery, project_id, sql, *, runtime=False):
+    user = "nr_" + project_id if runtime else "inventory_observer"
     return json.loads(output("exec", "--user", "postgres", recovery + "-db-1", "psql", "-XqAtw",
-                             "-U", "inventory_observer", "-d", "nx_" + project_id, "-c", sql))
+                             "-v", "ON_ERROR_STOP=1", "-U", user, "-d", "nx_" + project_id, "-c", sql))
 
 
 def sms_state(query, project_id):
     state = query("""
+        WITH triggers AS (
+          SELECT t.*, p.proowner=c.relowner AND NOT p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']
+                 AND NOT has_function_privilege('inventory_unprivileged',p.oid,'EXECUTE')
+                 AND NOT has_function_privilege('nr_'||substr(current_database(),4),p.oid,'EXECUTE')
+                 AND NOT has_function_privilege('nm_'||substr(current_database(),4),p.oid,'EXECUTE') AS restricted
+            FROM pg_trigger t JOIN pg_proc p ON t.tgfoid=p.oid JOIN pg_class c ON t.tgrelid=c.oid
+           WHERE t.tgrelid='nexus.auth_phone_usage'::regclass AND NOT t.tgisinternal
+        )
         SELECT json_build_object(
             'changed_rows', (SELECT count(*) FROM public.inventory_snapshot_sms s
                              FULL JOIN nexus.auth_phone_usage u USING(hour)
                              WHERE s.messages IS DISTINCT FROM u.messages),
             'messages', ARRAY(SELECT messages FROM nexus.auth_phone_usage ORDER BY messages),
+            'nonaligned', (SELECT count(*) FROM nexus.auth_phone_usage WHERE hour<>date_trunc('hour',hour,'UTC')),
+            'canonical', (SELECT restricted AND tgenabled='O' AND tgtype=15
+                                    AND tgfoid=to_regprocedure('nexus.canonical_sms_hour()')
+                            FROM triggers WHERE tgname='canonical_sms_hour'),
+            'upgrade_hold', (SELECT CASE tgnargs WHEN 0 THEN NULL ELSE
+                                convert_from(substring(tgargs FROM 1 FOR octet_length(tgargs)-1),'UTF8')::bigint END
+                                FROM triggers WHERE tgname='canonical_sms_hour'),
             'guard', (SELECT json_build_object(
-                'cutoff', convert_from(substring(t.tgargs from 1 for octet_length(t.tgargs)-1),'UTF8'),
-                'installed', t.tgenabled='O' AND t.tgtype=7 AND t.tgnargs=1
-                       AND t.tgfoid=to_regprocedure('nexus.guard_recovery_sms_hour()')
-                       AND p.proowner=c.relowner AND NOT p.prosecdef
-                       AND p.proconfig=ARRAY['search_path=pg_catalog']
-                       AND NOT has_function_privilege('inventory_unprivileged',p.oid,'EXECUTE'))
-                FROM pg_trigger t JOIN pg_proc p ON t.tgfoid=p.oid JOIN pg_class c ON t.tgrelid=c.oid
-                WHERE t.tgrelid='nexus.auth_phone_usage'::regclass AND t.tgname='guard_recovery_sms_hour'))
+                'cutoff', convert_from(substring(tgargs from 1 for octet_length(tgargs)-1),'UTF8'),
+                'installed', restricted AND tgenabled='O' AND tgtype=7 AND tgnargs=1
+                       AND tgfoid=to_regprocedure('nexus.guard_recovery_sms_hour()'))
+                FROM triggers WHERE tgname='guard_recovery_sms_hour'))
     """)
     expected = {ACTIVE: [7, 12001], ARCHIVED: [7, 9], LEGACY: [], UNREGISTERED: [7, 9], PROVISIONING: [7]}
     require(state["changed_rows"] == 0 and state["messages"] == expected[project_id],
             "Restore changed SMS accounting for a tenant")
+    require(state["nonaligned"] == int(project_id in (ACTIVE, ARCHIVED, UNREGISTERED)),
+            "Legacy fractional-offset SMS history differs from the snapshot")
     guard = state["guard"]
     if project_id in OUTSIDE:
-        require(guard is None, "Restore installed an SMS guard outside its tenant inventory")
-        return {"snapshot_counts": state["messages"]}
+        require(guard is None and state["canonical"] is None, "Restore installed quota rules outside its tenant inventory")
+        return {"snapshot_counts": state["messages"], "nonaligned_snapshot_rows": state["nonaligned"]}
+    require(state["canonical"] is True, "Invalid canonical quota trigger, owner or permissions")
+    hold = state["upgrade_hold"]
+    if project_id == LEGACY:
+        require(hold is None, "Empty legacy ledger acquired an upgrade hold")
+    else:
+        require(isinstance(hold, int) and hold > 0 and hold % 3600 == 0, "Legacy usage lacks a UTC-aligned hold")
     require(guard and guard["installed"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", guard["cutoff"]),
             "Invalid SMS recovery trigger, permissions or UTC cutoff")
-    # A transaction using the old reserve statement should get no RETURNING row,
-    # even for an empty ledger and a partial-hour time zone.
-    result = query(f"""BEGIN;
-        WITH buckets(hour) AS (
-            SELECT DISTINCT date_trunc('hour','{guard["cutoff"]}'::timestamptz,zone)
-            FROM unnest(ARRAY['UTC','Asia/Kathmandu','America/St_Johns']) zones(zone)
-        ), admitted AS (
-            INSERT INTO nexus.auth_phone_usage AS u(hour,messages) SELECT hour,1 FROM buckets
-            ON CONFLICT(hour) DO UPDATE SET messages=u.messages+1 WHERE u.messages<10000 RETURNING hour
-        )
-        SELECT json_build_array((SELECT count(*) FROM buckets),(SELECT count(*) FROM admitted));
-        ROLLBACK;""")
-    require(result == [3, 0], "Restore reopened a potentially spent SMS hour")
-    return {"snapshot_counts": state["messages"], "cutoff": guard["cutoff"], "blocked_buckets": result[0]}
+    # Run both statements of the previous API under the real tenant runtime
+    # role. Roll back each transaction to keep the restored evidence intact.
+    probes = {}
+    for zone in ("UTC", "Asia/Kathmandu", "America/St_Johns"):
+        observed = query(f"""BEGIN;
+            SET LOCAL TIME ZONE '{zone}';
+            DELETE FROM nexus.auth_phone_usage WHERE hour<date_trunc('hour',now());
+            WITH admitted AS (
+                INSERT INTO nexus.auth_phone_usage AS u(hour,messages) VALUES(date_trunc('hour',now()),1)
+                ON CONFLICT(hour) DO UPDATE SET messages=u.messages+1 WHERE u.messages<10000 RETURNING hour
+            )
+            SELECT json_build_object('zone', current_setting('TimeZone'), 'role', current_user,
+                'held', date_trunc('hour',clock_timestamp(),'UTC')<='{guard["cutoff"]}'::timestamptz,
+                'admissions', (SELECT count(*) FROM admitted),
+                'noncanonical', (SELECT count(*) FROM admitted WHERE hour<>date_trunc('hour',hour,'UTC')));
+            ROLLBACK;""", runtime=True)
+        require(observed["zone"] == zone and observed["role"] == "nr_" + project_id, "Incorrect probe role or timezone")
+        require(observed["noncanonical"] == 0 and (not observed["held"] or observed["admissions"] == 0),
+                "Legacy runtime quota reservation bypassed the recovered UTC budget")
+        probes[zone] = {"in_held_hour": observed["held"], "admissions": observed["admissions"]}
+    return {"snapshot_counts": state["messages"], "nonaligned_snapshot_rows": state["nonaligned"],
+            "cutoff": guard["cutoff"], "canonical_trigger_verified": True, "upgrade_hold_hour_unix": hold,
+            "legacy_runtime_probes": probes}
 
 
 def large_email_state(output, recovery):
@@ -394,7 +441,7 @@ def verify_key_inputs(docker, env, output, ops):
         cases["approved_keys"] = {**key_state(output, first, approved), "snapshot_keys": LARGE_KEY_COUNT,
                                   "inventory_entries": len(approved), "inventory_bytes": len(policy.encode("utf-8")),
                                   "restore_elapsed_seconds": elapsed, "email_inventory": large_email_state(output, first)}
-        first_sms = sms_state(lambda sql: tenant_query(output, first, ACTIVE, sql), ACTIVE)
+        first_sms = sms_state(partial(tenant_query, output, first, ACTIVE), ACTIVE)
         # Capture the actual recovered control marker and retained key rows for another logical restore.
         dump_command = ("exec", "--user", "postgres", first + "-db-1", "pg_dumpall", "-w", "-U", "inventory_dump")
         recovered_dump = output(*dump_command)
@@ -407,8 +454,10 @@ def verify_key_inputs(docker, env, output, ops):
         grantor_dump = output(*dump_command)
     with isolated_restore(docker, env, ops, recovered_dump) as (second, status, _):
         require(second and second != first and status == 0, "Repeat logical restore failed")
-        second_sms = sms_state(lambda sql: tenant_query(output, second, ACTIVE, sql), ACTIVE)
+        second_sms = sms_state(partial(tenant_query, output, second, ACTIVE), ACTIVE)
         require(second_sms["cutoff"] > first_sms["cutoff"], "Repeat restore retained an old SMS cutoff")
+        require(second_sms["upgrade_hold_hour_unix"] == first_sms["upgrade_hold_hour_unix"],
+                "Repeat restore changed the original quota migration hold")
         cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True,
                                    "email_inventory": large_email_state(output, second),
                                    "sms_cutoff_advanced": True, "sms_inventory": second_sms}
@@ -447,6 +496,8 @@ def verify_key_inputs(docker, env, output, ops):
 
 def run(ops):
     restore_digest = hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest()
+    migration_path = ops / "smsquota/migration.sql"
+    migration_digest = hashlib.sha256(migration_path.read_bytes()).hexdigest()
     docker = local_docker()
     env = {**os.environ, "DOCKER_HOST": docker[-1], "COMPOSE_DISABLE_ENV_FILE": "1",
            "NEXUS_RESTORE_CONTROL_DB": CONTROL,
@@ -461,6 +512,7 @@ def run(ops):
     cases = {}
     for fault in (None, "missing_database", "missing_flow_table", "missing_passkey_table",
                   "missing_sms_usage", "malformed_sms_usage", "partial_sms_index",
+                  "malformed_canonical_trigger", "malformed_canonical_hold",
                   "tagged_missing_membership_table", "invalid_registry_status",
                   "email_review_account_conflict", "email_review_address_conflict"):
         with isolated_restore(docker, env, ops, snapshot(fault)) as (project, status, restore_log):
@@ -482,6 +534,8 @@ def run(ops):
                     "missing_sms_usage": 'relation "nexus.auth_phone_usage" does not exist',
                     "malformed_sms_usage": "The restored project has an invalid SMS usage table",
                     "partial_sms_index": "The restored project has an invalid SMS usage table",
+                    "malformed_canonical_trigger": "Invalid canonical SMS quota trigger on the project ledger",
+                    "malformed_canonical_hold": "Invalid canonical SMS quota hold on the project ledger",
                     "tagged_missing_membership_table": "missing its account role table",
                     "invalid_registry_status": "restored project registry contains an invalid entry",
                     "email_review_account_conflict": "The restored accounts have conflicting email bindings",
@@ -504,8 +558,7 @@ def run(ops):
                                                 (LEGACY, "legacy_pre_membership", 0),
                                                 (UNREGISTERED, "outside_registry", 1),
                                                 (PROVISIONING, "allocated_provisioning", 1)):
-                def query(sql):
-                    return tenant_query(output, project, project_id, sql)
+                query = partial(tenant_query, output, project, project_id)
 
                 values = query(f"SELECT json_build_array({counts}, {DURABLE})")
                 require(values[:len(TRANSIENT)] == [expected] * len(TRANSIENT), f"{label} transient state differs")
@@ -529,8 +582,10 @@ def run(ops):
     cases.update(verify_key_inputs(docker, env, output, ops))
     require(hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest() == restore_digest,
             "Restore script changed during the inventory run")
+    require(hashlib.sha256(migration_path.read_bytes()).hexdigest() == migration_digest,
+            "Quota migration changed during the inventory run")
     return {"status": "passed", "completed_utc": datetime.now(timezone.utc).isoformat(),
-            "restore_script_sha256": restore_digest,
+            "restore_script_sha256": restore_digest, "sms_quota_migration_sha256": migration_digest,
             "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
             "control_database": CONTROL, "cases": cases}
 

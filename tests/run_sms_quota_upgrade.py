@@ -18,7 +18,7 @@ from run_restored_sms import (HourChanged, LIMIT, NUMBER, check_hour, clock, cou
                               send_and_sign_in, sign_in, start, used, utc)
 
 
-def exercise(old, candidate_start, projects, hour):
+def exercise(old, current, projects, hour):
     shop, neighbor = projects.values()
     zero = {"sends": 0, "checks": 0}
     require(all(used(old, tenant) is None and cutoff(old, tenant) is None for tenant in projects.values()),
@@ -30,7 +30,6 @@ def exercise(old, candidate_start, projects, hour):
             "Old replica did not spend exactly one primary slot")
     status, pending = start(old, neighbor)
     require(status == 200, "Old replica did not create the neighbor challenge")
-    current = candidate_start()
     require(current.database_container == old.database_container, "The peers must use the same ordinary database")
     require(all(cutoff(current, tenant) is None and used(current, tenant) == 1 for tenant in projects.values()),
             "Upgrade changed existing quota usage or installed a recovery cutoff")
@@ -94,16 +93,41 @@ def exercise(old, candidate_start, projects, hour):
             "provider_topology": "One private TLS recorder shared by both cores on the same isolated network."}
 
 
+def check_legacy_cutover(old, candidate_start, legacy):
+    # Two actual starts leave a third legacy slot apparently available. A legacy peer
+    # could have discarded evidence of other starts, so the upgrade holds this hour.
+    buyer = send_and_sign_in(old, legacy)
+    receipt = old.call("POST", legacy.path + "/data/receipts", buyer["access_token"], {"title": "Before upgrade"})
+    status, pending = start(old, legacy)
+    require(status == 200 and used(old, legacy) == 2, "Legacy store did not reserve its first two slots")
+    current = candidate_start()
+    require(current.call("GET", legacy.path + "/schema", legacy.editor) == legacy.schema,
+            "Upgrading quota accounting changed the frozen definition")
+    require(cutoff(current, legacy) is None, "Ordinary upgrade installed a logical recovery cutoff")
+    statuses = [start(api, legacy, "+12025550126")[0] for api in (old, current)]
+    require(statuses == [429, 429] and used(current, legacy) == 2,
+            "Both versions must retain the spent legacy ledger and hold this uncertain hour")
+    require(sign_in(current, legacy, pending)["user"] == buyer["user"], "A pending legacy challenge expired on upgrade")
+    read_receipt(current, legacy, buyer, receipt)
+    totals = old.sms_counts(legacy.id)
+    require(totals == current.sms_counts(legacy.id) == {"sends": 2, "checks": 2},
+            "A held request reached the gateway or an outstanding challenge could not be redeemed")
+    return current, {"configured_limit": 3, "gateway_final": totals, "retained_messages": 2,
+                     "old_then_current_start_http": statuses, "old_challenge_and_original_receipt_preserved": True}
+
+
 def scenario(old, admin, candidate_start):
     projects = {name: Bookstore.create(old, admin, "live-SMS-" + name) for name in ("shop", "neighbor")}
-    old.enable_sms({tenant.id: LIMIT for tenant in projects.values()})
+    legacy = Bookstore.create(old, admin, "live-SMS-before-upgrade")
+    old.enable_sms({**{tenant.id: LIMIT for tenant in projects.values()}, legacy.id: 3})
     shop = projects["shop"]
     hour, now = clock(old, shop)
     while hour + 3600 - now < 60:
         time.sleep(min(20, hour + 3600 - now + 0.2))
         hour, now = clock(old, shop)
     try:
-        return exercise(old, candidate_start, projects, hour)
+        current, transition = check_legacy_cutover(old, candidate_start, legacy)
+        return {**exercise(old, current, projects, hour), "previously_active_project": transition}
     except AssertionError:
         check_hour(old, shop, hour)
         raise

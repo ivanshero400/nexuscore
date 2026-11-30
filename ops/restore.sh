@@ -12,6 +12,10 @@ if ! tail -n 12 "$backup" | grep -Fq -- '-- PostgreSQL database cluster dump com
     exit 1
 fi
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -s "$here/smsquota/migration.sql" ]; then
+    echo "The restore package is missing the SMS quota migration." >&2
+    exit 1
+fi
 suffix=$(openssl rand -hex 12)
 project="nexus-restore-$suffix"
 volume="${project}_pgdata"
@@ -27,11 +31,13 @@ compose() {
 completed=false
 allocating=false
 key_script=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-keys.XXXXXXXX")
+tenant_script=
 stop_partial() {
     if [ "$allocating" = true ] && [ "$completed" != true ]; then
         compose stop db >&2 || true
     fi
     rm -f -- "$key_script" || true
+    if [ -n "$tenant_script" ]; then rm -f -- "$tenant_script" || true; fi
 }
 trap stop_partial EXIT
 trap 'exit 1' HUP INT TERM
@@ -130,10 +136,9 @@ $check$;
 SELECT id FROM nexus_control.projects WHERE status IN ('active', 'archived') ORDER BY id;
 SQL
 )
-project_count=0
-# The query emits only validated 24-digit hexadecimal IDs.
-for id in $project_ids; do
-    psql_restore "nx_$id" -q --set "sms_cutoff=$sms_cutoff" <<'SQL'
+# Stage one complete transaction before applying it to any registered tenant.
+tenant_script=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-tenant.XXXXXXXX")
+cat > "$tenant_script" <<'SQL'
 BEGIN;
 SET LOCAL search_path TO pg_catalog;
 TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
@@ -175,6 +180,11 @@ END;
 $sms$;
 CREATE OR REPLACE TRIGGER guard_recovery_sms_hour BEFORE INSERT ON nexus.auth_phone_usage
     FOR EACH ROW EXECUTE FUNCTION nexus.guard_recovery_sms_hour(:'sms_cutoff');
+SQL
+# The same migration is embedded in the runtime. It also normalizes older
+# peers' inserts and protects the active UTC row from their local-hour cleanup.
+cat "$here/smsquota/migration.sql" >> "$tenant_script"
+cat >> "$tenant_script" <<'SQL'
 DO $emails$
 DECLARE
     source_owner name;
@@ -267,6 +277,10 @@ END;
 $roles$;
 COMMIT;
 SQL
+project_count=0
+# The query emits only validated 24-digit hexadecimal IDs.
+for id in $project_ids; do
+    psql_restore "nx_$id" -q --set "sms_cutoff=$sms_cutoff" < "$tenant_script"
     project_count=$((project_count + 1))
 done
 psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -q --set "generation=$suffix" < "$key_script"

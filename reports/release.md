@@ -485,3 +485,24 @@ One frozen project served 70% point reads, 20% ten-row lists and 10% inserts ove
 | 3,000 | 2,282.39 | 45,830 | 14,170 | 76.413 / 137.141 / 176.246 | 8 |
 
 All 85,747 dispatched requests returned HTTP 200. The highest stage offered 60,000 operations and the generator skipped 14,170 of them. A subsequent HTTP scan across 86 pages found 8,560 unique rows, matching the count of 8,559 acknowledged inserts plus the verified seed row. After 40 seconds idle the process still served the seed, and the project had zero sampled database connections. Project creation took 176.715 ms and schema planning, application and verification took 31.861 ms. File, payment and WebAuthn operations were outside this workload. [Process, connection and latency measurements](restored-passkeys-mixed-load.json) · [Reproduction](../tests/README.md#restore-a-bookstore-after-a-passkey-has-been-revoked)
+
+## One SMS budget across replica time zones
+
+Two API processes served the same frozen bookstores using one private PostgreSQL instance and one TLS verification gateway. Each store allowed one SMS start per hour. The clients used two distinct phone numbers per store, sent first through opposite peers and redeemed each successful challenge through the other peer. A database observer recorded the actual project runtime login and time zone when each challenge was created.
+
+| Database and API versions | First and second start per store | Sends recorded per store |
+|---|---|---:|
+| Previous release `22db194`, UTC and Asia/Kathmandu | 200, 200 | 2 |
+| Updated release, UTC and Asia/Kathmandu | 200, 429 | 1 |
+| Updated database, previous UTC API and updated Kathmandu API | 200, 429 | 1 |
+| Updated database, previous API with a later local hour and updated UTC API | 200, 429 | 1 |
+
+At 23:03 UTC, the previous release stored the start of Kathmandu's quota hour as 22:15 UTC and the other peer's hour as 23:00 UTC. In the store that started in Kathmandu, the second peer's cleanup removed the first row. The provider had received both requests. The additional comparison put the older API's hour at 23:01 UTC on a store already charged at 23:00 UTC. The migrated database kept the 23:00 UTC row and refused the second send.
+
+Each of the three updated configurations also raced two numbers for the first slot of a third store. There was one HTTP 200, one 429, one pending challenge and one send. Eight further concurrent starts returned 429 without producing another challenge or message. The shopper could use the winning session on either replica. A session presented to the other store was refused.
+
+A separate rolling upgrade started with two sends already recorded against a limit of three. Both API versions paused further starts on that store through the measured part of the migration hour. The saved balance stayed at two. An existing challenge still verified and the original session opened the shopper's private receipt. Stores with empty ledgers used their shared slots immediately.
+
+For the first upgrade, route project creation to the updated deployment and pause old SMS writers until project migration completes. Use the same configured send limit on every replica. The database now accounts in UTC even when a replica uses another session time zone. The provider counters in these tests count requests to a local verifier. [Operator guidance](../docs/auth.md#phone) · [Reproduction](../tests/README.md#sms-quotas-on-replicas-with-different-time-zones) · [Machine-readable observations](sms-replica-quotas.json)
+
+All 282 Go tests and subtests ran on disposable PostgreSQL and passed. The race detector passed on eight packages. The independent ebook marketplace completed its six-account scenario on the shipped Linux executable. Logical recovery from the previous release preserved the two-store SMS limit with both versions of the API. The recovery inventory also stopped on malformed quota trigger metadata and retained legitimate fractional-offset legacy balances. The updated preview kept its original database, store schema and product. Its HTTP and MCP recovery instructions agreed.

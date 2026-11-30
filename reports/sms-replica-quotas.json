@@ -1,0 +1,1546 @@
+{
+  "scope": "Local HTTPS provider recording tests, PostgreSQL 17, self-hosted Linux/amd64. All phone requests use a private test service.",
+  "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+  "previous_core_revision": "22db194",
+  "previous_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+  "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+  "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+  "cases": {
+    "baseline": {
+      "started_utc": "2026-11-30T23:03:06.427273+00:00",
+      "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "baseline",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "UTC",
+        "recovered": "Asia/Kathmandu"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_recovered": {
+            "zone": "Asia/Kathmandu",
+            "admissions": 1
+          },
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "Asia/Kathmandu",
+            "admissions": 1
+          },
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:00:00+00:00",
+        "recovered": "2026-11-30T22:15:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 200
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 200
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T22:15:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T22:15:00+00:00": 1,
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "Two frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:03:17.050251+00:00"
+    },
+    "baseline-ahead": {
+      "started_utc": "2026-11-30T23:06:14.036872+00:00",
+      "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "baseline",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "NXT0:01",
+        "recovered": "UTC"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_recovered": {
+            "zone": "UTC",
+            "admissions": 1
+          },
+          "sms_source": {
+            "zone": "NXT0:01",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "UTC",
+            "admissions": 1
+          },
+          "sms_source": {
+            "zone": "NXT0:01",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:01:00+00:00",
+        "recovered": "2026-11-30T23:00:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 200
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 200
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:01:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1,
+          "2026-11-30T23:01:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:01:00+00:00": 1
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "2 frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:06:25.465265+00:00"
+    },
+    "peers": {
+      "started_utc": "2026-11-30T23:08:12.032929+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "UTC",
+        "recovered": "Asia/Kathmandu"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "Asia/Kathmandu",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:00:00+00:00",
+        "recovered": "2026-11-30T22:15:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 429
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 429
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "first_slot_contention": {
+        "race_http": {
+          "source": 200,
+          "recovered": 429
+        },
+        "pending_after_race": 1,
+        "usage_after_race": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "gateway_after_race": {
+          "sends": 1,
+          "checks": 0
+        },
+        "exhausted_burst_http": [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ],
+        "gateway_after_burst": {
+          "sends": 1,
+          "checks": 0
+        },
+        "redeemed_on": "recovered",
+        "observed_accepted_runtime_sessions": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 1
+        },
+        "race": {
+          "sends": 1,
+          "checks": 1
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "3 frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:08:24.638282+00:00"
+    },
+    "mixed": {
+      "started_utc": "2026-11-30T23:08:26.058197+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "UTC",
+        "recovered": "Asia/Kathmandu"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "Asia/Kathmandu",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:00:00+00:00",
+        "recovered": "2026-11-30T22:15:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 429
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 429
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "first_slot_contention": {
+        "race_http": {
+          "source": 200,
+          "recovered": 429
+        },
+        "pending_after_race": 1,
+        "usage_after_race": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "gateway_after_race": {
+          "sends": 1,
+          "checks": 0
+        },
+        "exhausted_burst_http": [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ],
+        "gateway_after_burst": {
+          "sends": 1,
+          "checks": 0
+        },
+        "redeemed_on": "recovered",
+        "observed_accepted_runtime_sessions": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 1
+        },
+        "race": {
+          "sends": 1,
+          "checks": 1
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "3 frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:08:37.165297+00:00"
+    },
+    "cleanup": {
+      "started_utc": "2026-11-30T23:08:38.432243+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "NXT0:01",
+        "recovered": "UTC"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_source": {
+            "zone": "NXT0:01",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:01:00+00:00",
+        "recovered": "2026-11-30T23:00:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 429
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 429
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "first_slot_contention": {
+        "race_http": {
+          "source": 200,
+          "recovered": 429
+        },
+        "pending_after_race": 1,
+        "usage_after_race": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "gateway_after_race": {
+          "sends": 1,
+          "checks": 0
+        },
+        "exhausted_burst_http": [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ],
+        "gateway_after_burst": {
+          "sends": 1,
+          "checks": 0
+        },
+        "redeemed_on": "recovered",
+        "observed_accepted_runtime_sessions": {
+          "sms_source": {
+            "zone": "NXT0:01",
+            "admissions": 1
+          }
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 1
+        },
+        "race": {
+          "sends": 1,
+          "checks": 1
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "3 frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:08:49.365589+00:00"
+    },
+    "upgrade": {
+      "started_utc": "2026-11-30T23:08:50.480328+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "ordinary_mixed_version_upgrade",
+      "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "completed_utc": "2026-11-30T23:09:02.329814+00:00",
+      "hourly_cap_per_project": 2,
+      "race_http_by_core": {
+        "previous": 200,
+        "current": 429
+      },
+      "race_distinct_phone_numbers": 2,
+      "gateway_before_race": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 0
+        }
+      },
+      "gateway_after_race": {
+        "shop": {
+          "sends": 2,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 0
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "additional_primary_requests_http": [
+        429,
+        429
+      ],
+      "recovery_cutoff_installed": false,
+      "original_session_and_private_receipt_preserved": true,
+      "neighbor_session_in_primary_http": 401,
+      "old_issued_challenge_redeemed_by_current": true,
+      "current_issued_challenge_redeemed_by_old": true,
+      "provider_topology": "One private TLS recorder shared by both cores on the same isolated network.",
+      "previously_active_project": {
+        "configured_limit": 3,
+        "gateway_final": {
+          "sends": 2,
+          "checks": 2
+        },
+        "retained_messages": 2,
+        "old_then_current_start_http": [
+          429,
+          429
+        ],
+        "old_challenge_and_original_receipt_preserved": true
+      }
+    },
+    "restored": {
+      "started_utc": "2026-11-30T23:11:12.791092+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "cluster_dump_bytes": 92689,
+      "restore_elapsed_seconds": 7.111,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap": 2,
+      "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
+      "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:11:19.688333+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:11:21.395442+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:11:29.309354+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:11:30.910682+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:11:34.177598+00:00",
+      "source_gateway_at_snapshot": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "source_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "neighbor_archived_with_empty_quota_history": true,
+      "source_third_sms_http": 429,
+      "concurrent_same_hour_denials": 12,
+      "concurrent_gateway_sends": 0,
+      "recovered_same_hour_http": {
+        "shop": [
+          429
+        ],
+        "neighbor": [
+          429
+        ]
+      },
+      "recovered_gateway_same_hour": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "restore_cutoff_utc": {
+        "shop": "2026-11-30T23:11:27.871653+00:00",
+        "neighbor": "2026-11-30T23:11:27.871653+00:00"
+      },
+      "physical_usage_at_restore": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "physical_usage_after_same_hour_requests": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "provider_topology": "Independent private HTTPS recorders share each project's fixture service credentials.",
+      "combined_gateway_sends_same_hour": {
+        "shop": 2,
+        "neighbor": 2
+      },
+      "combined_gateway_sends_final": {
+        "shop": 4,
+        "neighbor": 4
+      },
+      "next_window_method": "Moved each restored current usage row, recovery cutoff and legacy upgrade hold, when present, back one hour. The database clock and source stayed unchanged.",
+      "recovered_next_window": {
+        "shop": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": 1
+        },
+        "neighbor": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": null
+        }
+      },
+      "recovered_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 1
+        }
+      },
+      "source_budget_and_sessions_preserved": true,
+      "recovered_original_buyer_and_receipt": true,
+      "foreign_project_session_http": 401,
+      "foreign_cluster_session_http": 401
+    },
+    "restored-old": {
+      "started_utc": "2026-11-30T23:11:36.409781+00:00",
+      "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "cluster_dump_bytes": 92691,
+      "restore_elapsed_seconds": 6.612,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap": 2,
+      "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
+      "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:11:43.794026+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:11:46.016496+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:11:53.487872+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:11:55.073972+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:11:57.670216+00:00",
+      "source_gateway_at_snapshot": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "source_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "neighbor_archived_with_empty_quota_history": true,
+      "source_third_sms_http": 429,
+      "concurrent_same_hour_denials": 12,
+      "concurrent_gateway_sends": 0,
+      "recovered_same_hour_http": {
+        "shop": [
+          429
+        ],
+        "neighbor": [
+          429
+        ]
+      },
+      "recovered_gateway_same_hour": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "restore_cutoff_utc": {
+        "shop": "2026-11-30T23:11:51.992773+00:00",
+        "neighbor": "2026-11-30T23:11:51.992773+00:00"
+      },
+      "physical_usage_at_restore": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "physical_usage_after_same_hour_requests": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "provider_topology": "Independent private HTTPS recorders share each project's fixture service credentials.",
+      "combined_gateway_sends_same_hour": {
+        "shop": 2,
+        "neighbor": 2
+      },
+      "combined_gateway_sends_final": {
+        "shop": 4,
+        "neighbor": 4
+      },
+      "next_window_method": "Moved each restored current usage row, recovery cutoff and legacy upgrade hold, when present, back one hour. The database clock and source stayed unchanged.",
+      "recovered_next_window": {
+        "shop": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": 1
+        },
+        "neighbor": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": null
+        }
+      },
+      "recovered_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 1
+        }
+      },
+      "source_budget_and_sessions_preserved": true,
+      "recovered_original_buyer_and_receipt": true,
+      "foreign_project_session_http": 401,
+      "foreign_cluster_session_http": 401
+    },
+    "restored-current": {
+      "started_utc": "2026-11-30T23:11:59.841028+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "cluster_dump_bytes": 95217,
+      "restore_elapsed_seconds": 6.216,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap": 2,
+      "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
+      "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:12:07.715699+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:12:09.775106+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:12:16.895411+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:12:18.522654+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:12:21.392352+00:00",
+      "source_gateway_at_snapshot": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "source_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "neighbor_archived_with_empty_quota_history": true,
+      "source_third_sms_http": 429,
+      "concurrent_same_hour_denials": 12,
+      "concurrent_gateway_sends": 0,
+      "recovered_same_hour_http": {
+        "shop": [
+          429
+        ],
+        "neighbor": [
+          429
+        ]
+      },
+      "recovered_gateway_same_hour": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "restore_cutoff_utc": {
+        "shop": "2026-11-30T23:12:15.286306+00:00",
+        "neighbor": "2026-11-30T23:12:15.286306+00:00"
+      },
+      "physical_usage_at_restore": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "physical_usage_after_same_hour_requests": {
+        "shop": 1,
+        "neighbor": null
+      },
+      "provider_topology": "Independent private HTTPS recorders share each project's fixture service credentials.",
+      "combined_gateway_sends_same_hour": {
+        "shop": 2,
+        "neighbor": 2
+      },
+      "combined_gateway_sends_final": {
+        "shop": 4,
+        "neighbor": 4
+      },
+      "next_window_method": "Moved each restored current usage row, recovery cutoff and legacy upgrade hold, when present, back one hour. The database clock and source stayed unchanged.",
+      "recovered_next_window": {
+        "shop": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": 1
+        },
+        "neighbor": {
+          "race_http": [
+            200,
+            200,
+            429
+          ],
+          "extra_http": 429,
+          "gateway_sends": 2,
+          "gateway_verifications": 1,
+          "aged_bucket_messages": null
+        }
+      },
+      "recovered_gateway_final": {
+        "shop": {
+          "sends": 2,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 1
+        }
+      },
+      "source_budget_and_sessions_preserved": true,
+      "recovered_original_buyer_and_receipt": true,
+      "foreign_project_session_http": 401,
+      "foreign_cluster_session_http": 401
+    },
+    "inventory": {
+      "status": "passed",
+      "completed_utc": "2026-11-30T23:11:04.797012+00:00",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
+      "control_database": "inventory=control",
+      "cases": {
+        "mixed_inventory": {
+          "transient_rows": {
+            "active": {
+              "auth_sessions": 0,
+              "auth_challenges": 0,
+              "auth_oauth_state": 0,
+              "auth_phone": 0,
+              "auth_passkey_flow": 0
+            },
+            "archived": {
+              "auth_sessions": 0,
+              "auth_challenges": 0,
+              "auth_oauth_state": 0,
+              "auth_phone": 0,
+              "auth_passkey_flow": 0
+            },
+            "legacy_pre_membership": {
+              "auth_sessions": 0,
+              "auth_challenges": 0,
+              "auth_oauth_state": 0,
+              "auth_phone": 0,
+              "auth_passkey_flow": 0
+            },
+            "outside_registry": {
+              "auth_sessions": 1,
+              "auth_challenges": 1,
+              "auth_oauth_state": 1,
+              "auth_phone": 1,
+              "auth_passkey_flow": 1
+            },
+            "allocated_provisioning": {
+              "auth_sessions": 1,
+              "auth_challenges": 1,
+              "auth_oauth_state": 1,
+              "auth_phone": 1,
+              "auth_passkey_flow": 1
+            }
+          },
+          "durable_markers_preserved_per_database": 2,
+          "role_inventory": {
+            "active": {
+              "assigned_rows": 0,
+              "pending_rows": 1,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [
+                  "DELETE",
+                  "SELECT"
+                ],
+                "unprivileged": []
+              }
+            },
+            "archived": {
+              "assigned_rows": 0,
+              "pending_rows": 2,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [
+                  "DELETE",
+                  "SELECT"
+                ],
+                "unprivileged": []
+              }
+            },
+            "legacy_pre_membership": {
+              "pre_membership_schema": true
+            },
+            "outside_registry": {
+              "assigned_rows": 1,
+              "pending_rows": 2,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [
+                  "DELETE",
+                  "SELECT"
+                ],
+                "unprivileged": []
+              }
+            },
+            "allocated_provisioning": {
+              "assigned_rows": 1,
+              "pending_rows": 2,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [
+                  "DELETE",
+                  "SELECT"
+                ],
+                "unprivileged": []
+              }
+            }
+          },
+          "email_inventory": {
+            "active": {
+              "accounts": 3,
+              "held_addresses": 2,
+              "snapshot_passwords": 0,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [],
+                "unprivileged": []
+              }
+            },
+            "archived": {
+              "accounts": 4,
+              "held_addresses": 3,
+              "snapshot_passwords": 0,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [],
+                "unprivileged": []
+              }
+            },
+            "legacy_pre_membership": {
+              "accounts": 3,
+              "held_addresses": 2,
+              "snapshot_passwords": 0,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [],
+                "unprivileged": []
+              }
+            },
+            "outside_registry": {
+              "accounts": 4,
+              "held_addresses": 1,
+              "snapshot_passwords": 2,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [],
+                "unprivileged": []
+              }
+            },
+            "allocated_provisioning": {
+              "accounts": 4,
+              "held_addresses": 1,
+              "snapshot_passwords": 2,
+              "verified_review_privileges": {
+                "runtime": [
+                  "SELECT"
+                ],
+                "migrator": [],
+                "unprivileged": []
+              }
+            }
+          },
+          "enrolled_passkeys": {
+            "active": 0,
+            "archived": 0,
+            "legacy_pre_membership": 0,
+            "outside_registry": 4,
+            "allocated_provisioning": 4
+          },
+          "sms_inventory": {
+            "active": {
+              "snapshot_counts": [
+                7,
+                12001
+              ],
+              "nonaligned_snapshot_rows": 1,
+              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "canonical_trigger_verified": true,
+              "upgrade_hold_hour_unix": 1796079600,
+              "legacy_runtime_probes": {
+                "UTC": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "Asia/Kathmandu": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "America/St_Johns": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                }
+              }
+            },
+            "archived": {
+              "snapshot_counts": [
+                7,
+                9
+              ],
+              "nonaligned_snapshot_rows": 1,
+              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "canonical_trigger_verified": true,
+              "upgrade_hold_hour_unix": 1796079600,
+              "legacy_runtime_probes": {
+                "UTC": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "Asia/Kathmandu": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "America/St_Johns": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                }
+              }
+            },
+            "legacy_pre_membership": {
+              "snapshot_counts": [],
+              "nonaligned_snapshot_rows": 0,
+              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "canonical_trigger_verified": true,
+              "upgrade_hold_hour_unix": null,
+              "legacy_runtime_probes": {
+                "UTC": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "Asia/Kathmandu": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                },
+                "America/St_Johns": {
+                  "in_held_hour": true,
+                  "admissions": 0
+                }
+              }
+            },
+            "outside_registry": {
+              "snapshot_counts": [
+                7,
+                9
+              ],
+              "nonaligned_snapshot_rows": 1
+            },
+            "allocated_provisioning": {
+              "snapshot_counts": [
+                7
+              ],
+              "nonaligned_snapshot_rows": 0
+            }
+          },
+          "default_service_keys": {
+            "retained_keys": 0,
+            "generation_matches_cluster": true
+          },
+          "unallocated_provisioning_accepted": true,
+          "published_ports": 0
+        },
+        "missing_database": {
+          "restore_exit": 2,
+          "database_state": "exited"
+        },
+        "missing_flow_table": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "missing_passkey_table": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "missing_sms_usage": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "malformed_sms_usage": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "partial_sms_index": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "malformed_canonical_trigger": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "malformed_canonical_hold": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "tagged_missing_membership_table": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "invalid_registry_status": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "email_review_account_conflict": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "email_review_address_conflict": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        },
+        "approved_keys": {
+          "retained_keys": 4096,
+          "generation_matches_cluster": true,
+          "snapshot_keys": 8192,
+          "inventory_entries": 4096,
+          "inventory_bytes": 368667,
+          "restore_elapsed_seconds": 6.523,
+          "email_inventory": {
+            "accounts": 4099,
+            "held_addresses": 4098,
+            "live_passwords": 0
+          }
+        },
+        "repeat_restore": {
+          "retained_keys": 0,
+          "generation_matches_cluster": true,
+          "generation_replaced": true,
+          "email_inventory": {
+            "accounts": 4099,
+            "held_addresses": 4098,
+            "live_passwords": 0
+          },
+          "sms_cutoff_advanced": true,
+          "sms_inventory": {
+            "snapshot_counts": [
+              7,
+              12001
+            ],
+            "nonaligned_snapshot_rows": 1,
+            "cutoff": "2026-11-30T23:10:45.280881Z",
+            "canonical_trigger_verified": true,
+            "upgrade_hold_hour_unix": 1796079600,
+            "legacy_runtime_probes": {
+              "UTC": {
+                "in_held_hour": true,
+                "admissions": 0
+              },
+              "Asia/Kathmandu": {
+                "in_held_hour": true,
+                "admissions": 0
+              },
+              "America/St_Johns": {
+                "in_held_hour": true,
+                "admissions": 0
+              }
+            }
+          }
+        },
+        "custom_bootstrap_global_membership": {
+          "restore_exit": 3,
+          "database_state": "exited",
+          "role": "pg_read_all_data",
+          "replayed": false
+        },
+        "malformed_inventory": {
+          "restore_exit": 1,
+          "allocated_recovery_project": false
+        },
+        "duplicate_inventory_id": {
+          "restore_exit": 1,
+          "allocated_recovery_project": false
+        },
+        "inventory_role_mismatch": {
+          "restore_exit": 3,
+          "database_state": "exited",
+          "temporary_file_unlink_failed": true
+        },
+        "inventory_project_mismatch": {
+          "restore_exit": 3,
+          "database_state": "exited"
+        }
+      }
+    },
+    "boundaries": {
+      "status": "passed",
+      "completed_utc": "2026-11-30T23:11:12.658163+00:00",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "maximum_starts_per_hour": 2,
+      "synthetic_cutoff_utc": "2025-11-02T06:00:00Z",
+      "legacy_session_hour_cases": [
+        {
+          "zone": "UTC",
+          "instant": "2025-11-02T05:59:59Z",
+          "bucket": "2025-11-02T05:00:00Z",
+          "legacy_input": "2025-11-02T05:00:00Z",
+          "prior": 1,
+          "charged": null,
+          "stored": 1
+        },
+        {
+          "zone": "UTC",
+          "instant": "2025-11-02T06:00:00Z",
+          "bucket": "2025-11-02T06:00:00Z",
+          "legacy_input": "2025-11-02T06:00:00Z",
+          "prior": 1,
+          "charged": null,
+          "stored": 1
+        },
+        {
+          "zone": "UTC",
+          "instant": "2025-11-02T07:00:00Z",
+          "bucket": "2025-11-02T07:00:00Z",
+          "legacy_input": "2025-11-02T07:00:00Z",
+          "prior": null,
+          "charged": 1,
+          "stored": 1
+        },
+        {
+          "zone": "Asia/Kathmandu",
+          "instant": "2025-11-02T06:14:59Z",
+          "bucket": "2025-11-02T05:15:00Z",
+          "legacy_input": "2025-11-02T05:15:00Z",
+          "prior": null,
+          "charged": null,
+          "stored": null
+        },
+        {
+          "zone": "Asia/Kathmandu",
+          "instant": "2025-11-02T06:15:00Z",
+          "bucket": "2025-11-02T06:15:00Z",
+          "legacy_input": "2025-11-02T06:15:00Z",
+          "prior": 1,
+          "charged": 2,
+          "stored": 2
+        },
+        {
+          "zone": "Australia/Darwin",
+          "instant": "2025-11-02T06:29:59Z",
+          "bucket": "2025-11-02T05:30:00Z",
+          "legacy_input": "2025-11-02T05:30:00Z",
+          "prior": 1,
+          "charged": null,
+          "stored": 1
+        },
+        {
+          "zone": "Australia/Darwin",
+          "instant": "2025-11-02T06:30:00Z",
+          "bucket": "2025-11-02T06:30:00Z",
+          "legacy_input": "2025-11-02T06:30:00Z",
+          "prior": null,
+          "charged": 1,
+          "stored": 1
+        },
+        {
+          "zone": "America/New_York",
+          "instant": "2025-11-02T05:30:00Z",
+          "bucket": "2025-11-02T05:00:00Z",
+          "legacy_input": "2025-11-02T05:00:00Z",
+          "prior": 1,
+          "charged": null,
+          "stored": 1
+        },
+        {
+          "zone": "America/New_York",
+          "instant": "2025-11-02T06:30:00Z",
+          "bucket": "2025-11-02T06:00:00Z",
+          "legacy_input": "2025-11-02T06:00:00Z",
+          "prior": 1,
+          "charged": null,
+          "stored": 1
+        },
+        {
+          "zone": "America/New_York",
+          "instant": "2025-11-02T07:00:00Z",
+          "bucket": "2025-11-02T07:00:00Z",
+          "legacy_input": "2025-11-02T07:00:00Z",
+          "prior": null,
+          "charged": 1,
+          "stored": 1
+        }
+      ],
+      "canonical_real_clock": {
+        "restore_cutoff": "2026-11-30T23:11:08.947589Z",
+        "original_guard_requests": {
+          "UTC": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T23:00:00Z",
+            "prior": null,
+            "charged": null,
+            "stored": null
+          },
+          "Asia/Kathmandu": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T22:15:00Z",
+            "prior": null,
+            "charged": null,
+            "stored": null
+          },
+          "Australia/Darwin": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T22:30:00Z",
+            "prior": null,
+            "charged": null,
+            "stored": null
+          },
+          "America/New_York": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T23:00:00Z",
+            "prior": null,
+            "charged": null,
+            "stored": null
+          }
+        },
+        "past_cutoff_requests": {
+          "UTC": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T23:00:00Z",
+            "prior": null,
+            "charged": 1,
+            "stored": 1
+          },
+          "Asia/Kathmandu": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T22:15:00Z",
+            "prior": 1,
+            "charged": 2,
+            "stored": 2
+          },
+          "Australia/Darwin": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T22:30:00Z",
+            "prior": 2,
+            "charged": null,
+            "stored": 2
+          },
+          "America/New_York": {
+            "bucket": "2026-11-30T23:00:00Z",
+            "legacy_input": "2026-11-30T23:00:00Z",
+            "prior": 2,
+            "charged": null,
+            "stored": 2
+          }
+        }
+      }
+    }
+  },
+  "go_tests": {
+    "run": 282,
+    "passed": 282,
+    "skipped": 0,
+    "race_packages": [
+      "nexuscore/internal/server",
+      "nexuscore/internal/engine",
+      "nexuscore/internal/store",
+      "nexuscore/internal/identity",
+      "nexuscore/internal/formula",
+      "nexuscore/internal/wasmfunc",
+      "nexuscore/internal/workflow",
+      "nexuscore/cmd/nexus-worker"
+    ]
+  },
+  "independent_ebook_project": {
+    "status": "passed",
+    "project_mode": "production",
+    "registered_sessions": 6,
+    "definition_sha256": "ff8f6cee3753ece9d3521da31aa443f0790de27fdfb83660acf2d551dde9abd1",
+    "completed_utc": "2026-11-30T23:12:29.251675+00:00"
+  },
+  "recovery_regressions": {
+    "passwords": {
+      "result": "passed",
+      "started_utc": "2026-11-30T23:13:30.653315+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "published_ports": 0,
+      "restore_elapsed_seconds": 7.325
+    },
+    "passkeys": {
+      "result": "passed",
+      "started_utc": "2026-11-30T23:14:07.293492+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "published_ports": 0,
+      "restore_elapsed_seconds": 5.454
+    },
+    "whole_instance": {
+      "result": "pass",
+      "utc": "2026-11-30T23:15:00.306003+00:00",
+      "file_bytes": 1048576,
+      "file_sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83"
+    }
+  }
+}

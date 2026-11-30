@@ -5,3 +5,9 @@
 !cmd/**
 !internal/
 !internal/**
+!ops/
+ops/**
+!ops/smsquota/
+ops/smsquota/**
+!ops/smsquota/migration.sql
+!ops/smsquota/sql.go

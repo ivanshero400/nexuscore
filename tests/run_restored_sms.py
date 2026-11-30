@@ -100,8 +100,8 @@ def race_next_window(api, tenant, baseline):
     before = api.sms_counts(tenant.id)
     actual = used(api, tenant)
     # In this disposable recovery database only, shift the unchanged accounting
-    # into the prior hour. Also shift the installed trigger's cutoff by exactly
-    # one hour, keeping its normal function, timing, event and scope intact.
+    # into the prior hour. Shift the recovery cutoff and any legacy upgrade hold
+    # equally, keeping the installed functions and their normal behavior intact.
     if not baseline:
         previous = cutoff(api, tenant)
         require(previous is not None, "Expected a restore-hour trigger before simulating time")
@@ -109,6 +109,13 @@ def race_next_window(api, tenant, baseline):
         sql(api, tenant, f"""CREATE OR REPLACE TRIGGER guard_recovery_sms_hour BEFORE INSERT
             ON nexus.auth_phone_usage FOR EACH ROW EXECUTE FUNCTION nexus.guard_recovery_sms_hour('{new_arg}');""")
         require(cutoff(api, tenant) == previous - 3600, "Fixture failed to shift the restore cutoff by one hour")
+        legacy_hold = sql(api, tenant, """SELECT convert_from(substring(tgargs FROM 1 FOR octet_length(tgargs)-1),'UTF8')
+            FROM pg_trigger WHERE tgrelid='nexus.auth_phone_usage'::regclass
+            AND tgname='canonical_sms_hour' AND tgnargs=1 AND NOT tgisinternal;""")
+        if legacy_hold:
+            earlier_hour = int(legacy_hold) - 3600
+            sql(api, tenant, f"""CREATE OR REPLACE TRIGGER canonical_sms_hour BEFORE INSERT OR DELETE
+                ON nexus.auth_phone_usage FOR EACH ROW EXECUTE FUNCTION nexus.canonical_sms_hour('{earlier_hour}');""")
     aged = sql(api, tenant, """UPDATE nexus.auth_phone_usage SET hour=hour-interval '1 hour'
                               WHERE hour=date_trunc('hour',now()) RETURNING messages;""")
     require((int(aged) if aged else None) == actual and used(api, tenant) is None,
@@ -258,7 +265,7 @@ def exercise(source, projects, admin, backup, restore, baseline, hour):
             "physical_usage_at_restore": initial_usage, "physical_usage_after_same_hour_requests": post_admission_usage,
             "provider_topology": "Independent private HTTPS recorders share each project's fixture service credentials.",
             "combined_gateway_sends_same_hour": combined_same_hour, "combined_gateway_sends_final": combined_final,
-            "next_window_method": "Moved each restored current usage row, if any, and its installed cutoff, if present, one hour back. The database clock and source stayed unchanged.",
+            "next_window_method": "Moved each restored current usage row, recovery cutoff and legacy upgrade hold, when present, back one hour. The database clock and source stayed unchanged.",
             "recovered_next_window": races, "recovered_gateway_final": recovery_final,
             "source_budget_and_sessions_preserved": True, "recovered_original_buyer_and_receipt": True,
             "foreign_project_session_http": 401, "foreign_cluster_session_http": 401}
