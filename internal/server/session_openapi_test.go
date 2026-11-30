@@ -95,3 +95,18 @@ func TestAccountRoleOpenAPIContract(t *testing.T) {
 		t.Fatal("unassigned account response must support a null role")
 	}
 }
+
+func TestRecoveryRoleContract(t *testing.T) {
+	get := accountRoleContract(nil)["get"].(obj)
+	output := get["responses"].(obj)["200"].(obj)["content"].(obj)["application/json"].(obj)["schema"].(obj)
+	if output["properties"].(obj)["pending_restore_role"] == nil || slices.Contains(output["required"].([]string), "pending_restore_role") {
+		t.Fatal("historical role must be advertised as optional")
+	}
+	list := roleReviewsContract()["get"].(obj)
+	parameters := list["parameters"].([]obj)
+	limit := parameters[0]["schema"].(obj)
+	if parameters[0]["name"] != "limit" || limit["minimum"] != 1 || limit["maximum"] != 100 || limit["default"] != 25 ||
+		parameters[1]["name"] != "after" || parameters[1]["schema"].(obj)["format"] != "uuid" {
+		t.Fatal("review page contract differs from the bounded cursor API")
+	}
+}

@@ -50,6 +50,8 @@ TOOLS = [
     tool("identity_instructions", "Read a single project sign-in recipe, with setup and session instructions.", {"method":{"type":"string","enum":["email","oauth","phone","passkeys"]}}, ["method"], True),
     tool("get_account_role", "Read one verified account's assigned policy with this project's editor credential.",
          {"user_id": {"type": "string", "format": "uuid"}}, ["user_id"], True),
+    tool("list_role_reviews", "List project account roles awaiting review after restore. Requires a project editor. Pass next_cursor as after for the next page.",
+         {"limit": {"type": "integer", "minimum": 1, "maximum": 100}, "after": {"type": "string", "format": "uuid"}}, [], True),
     tool("set_account_role", "Assign or replace a verified account's declared role. Requires a project editor.",
          {"user_id": {"type": "string", "format": "uuid"}, "role": S}, ["user_id", "role"]),
     tool("revoke_account_role", "Remove the account's role in this project. Requires a project editor.",
@@ -106,7 +108,9 @@ def validate_arguments(description, args):
         t = field["type"]
         if t == "array" and (not isinstance(v, list) or any(not isinstance(item, str) for item in v)):
             raise RPCError(-32602, "Expected a string array for " + k)
-        if (t == "object" and not isinstance(v, dict)) or (t == "string" and (not isinstance(v, str) or not v)) or (t == "integer" and (type(v) is not int or v < 0)):
+        if t == "integer" and (type(v) is not int or v < field.get("minimum", 0) or ("maximum" in field and v > field["maximum"])):
+            raise RPCError(-32602, "Invalid value for " + k)
+        if (t == "object" and not isinstance(v, dict)) or (t == "string" and (not isinstance(v, str) or not v)):
             raise RPCError(-32602, "Invalid value for " + k)
 
 
@@ -148,7 +152,7 @@ def call_tool(c, name, a):
         return nexus_archives.restore(c,a["archive_id"])
     if name == "create_project":
         return c.create_project(a["name"])
-    if name in ("get_account_role", "set_account_role", "revoke_account_role"):
+    if name in ("get_account_role", "list_role_reviews", "set_account_role", "revoke_account_role"):
         return getattr(c, name)(**a)
     if name == "check_resource":
         resource = a["resource"]

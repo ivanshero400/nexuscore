@@ -29,6 +29,12 @@ def segment(value):
     return value
 
 
+def _user_uuid(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", value):
+        raise ValueError("Expected a project user UUID")
+    return value
+
+
 def _origin(value):
     parsed = urlsplit(value)
     if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
@@ -131,9 +137,17 @@ class NexusClient:
         return self._request("DELETE", self._project_path + "/keys/" + segment(key_id))
 
     def _account_role_path(self, user_id):
-        if not re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", segment(user_id)):
-            raise ValueError("Expected a project user UUID")
-        return f"{self._project_path}/users/{user_id}/role"
+        return f"{self._project_path}/users/{_user_uuid(user_id)}/role"
+
+    def list_role_reviews(self, limit=None, after=None):
+        query = {}
+        if limit is not None:
+            if type(limit) is not int or not 1 <= limit <= 100:
+                raise ValueError("Expected a page limit from 1 to 100")
+            query["limit"] = limit
+        if after is not None:
+            query["after"] = _user_uuid(after)
+        return self._request("GET", self._project_path + "/role-reviews", query=query)
 
     def get_account_role(self, user_id):
         return self._request("GET", self._account_role_path(user_id))

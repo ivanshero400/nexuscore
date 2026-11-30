@@ -346,12 +346,14 @@
     "setup": [
       "Upgrade all API replicas for this project first. The versioned definition makes older replicas fail closed on definition-backed requests after the mode is enabled. Set spec.session_access to assigned_role in the complete desired definition. Review the plan and apply in development. Frozen projects require a signed release to change the definition.",
       "With assigned_role enabled, an unassigned session has no project record grants. Profile and personal inbox access continue. Omitting session_access keeps legacy owner-only data access.",
-      "After verifying seller eligibility, a trusted backend uses the user UUID returned by this project’s auth/me and assigns one declared alias with its project editor key. PUT replaces the current assignment. Work with the current alias through GET and DELETE."
+      "After verifying seller eligibility, a trusted backend uses the user UUID returned by this project’s auth/me and assigns one declared alias with its project editor key. PUT replaces the current assignment. Work with the current alias through GET and DELETE.",
+      "Review restored assignments on a private core running the current API on every replica. Keep archived projects private until reviewed. Older restore scripts or raw SQL replay can restore active grants."
     ],
     "security": [
       "Keep editor and service keys on the trusted server. A client uses its ordinary verified session. Select the alias from operator-approved policies. Ignore roles and user IDs supplied as proof of entitlement by the applicant.",
       "On an owned resource, a session must satisfy both the role policy and ownership. The core sets the owner on insert. A resource without an owner field can expose all rows that satisfy the policy. Check each participating resource in a relationship query.",
-      "Assignment changes apply to the next request with an existing session and work after freeze. Removing an alias clears its assignments. Disabling assigned-role mode clears all assignments. Re-enabling needs fresh assignments. Full SQL restore brings back the assignments at backup time. Reconcile subsequent revocations before reopening access. Portable exports omit account assignments."
+      "Assignment changes apply to the next request with an existing session and work after freeze. Removing an alias clears its assignments. Disabling assigned-role mode clears all assignments. Re-enabling needs fresh assignments. Portable exports omit account assignments.",
+      "The current ops/restore.sh places snapshot assignments on hold in active and archived projects. A lookup shows role:null and the optional pending_restore_role. Treat historical aliases as review evidence. Check each user against independent current authorization before choosing a role or dismissing the entry. Leave uncertain grants pending."
     ],
     "requests": [
       {
@@ -441,6 +443,22 @@
           "unknown_role": "HTTP 400. Check the alias in the installed definition.",
           "session_role_mode_required": "HTTP 409. Enable assigned_role before assigning accounts.",
           "not_found": "HTTP 404. Select an existing user in this project."
+        },
+        "purpose": "Assign the currently approved alias. During recovery, verify the entitlement in current records outside the backup. A successful PUT also clears any pending review."
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/role-reviews?limit=25",
+        "credential": "project editor",
+        "purpose": "List pending assignments from a logical restore. Use 1–100 items per page, default 25. Pass each non-null next_cursor as after on the next request.",
+        "response": {
+          "items": [
+            {
+              "user_id": "project user UUID",
+              "role": "historical alias"
+            }
+          ],
+          "next_cursor": "UUID or null"
         }
       },
       {
@@ -449,7 +467,8 @@
         "credential": "project editor",
         "response": {
           "user_id": "project user UUID",
-          "role": "assigned policy alias or null"
+          "role": "assigned policy alias or null",
+          "pending_restore_role": "optional historical alias awaiting review"
         }
       },
       {
@@ -459,7 +478,8 @@
         "response": {
           "user_id": "project user UUID",
           "role": null
-        }
+        },
+        "purpose": "Withdraw the active assignment and dismiss any pending historical assignment."
       },
       {
         "method": "POST",
@@ -1337,15 +1357,16 @@
   "backup-recovery": {
     "title": "Verify a recovered NexusCore instance",
     "setup": [
-      "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster. Set NEXUS_RESTORE_CONTROL_DB when the source control database name differs from nexus. Before success the script invalidates restored end-user sessions and pending email, SMS, OAuth and passkey flows. Users sign in again or restart verification.",
+      "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster. Set NEXUS_RESTORE_CONTROL_DB when the source control database name differs from nexus. Before success the script invalidates restored end-user sessions and pending email, SMS, OAuth and passkey flows. Users sign in again or restart verification. Snapshot account role assignments in active and archived projects are placed on hold.",
       "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
       "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup.",
       "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md.",
-      "When restoring managed release trust, start each replica with its independently retained root public key and current signed NEXUS_RELEASE_TRUST_CHECKPOINT_FILE. A 409 trust_reconciliation_required on deployment calls for operator reconciliation through POST /v1/release-trust."
+      "When restoring managed release trust, start each replica with its independently retained root public key and current signed NEXUS_RELEASE_TRUST_CHECKPOINT_FILE. A 409 trust_reconciliation_required on deployment calls for operator reconciliation through POST /v1/release-trust.",
+      "Review every project on a private deployment with all API replicas upgraded. Use a project editor to page through role-reviews. Confirm each current entitlement with independent records, then PUT its approved alias or DELETE the membership. Leave unconfirmed grants pending. Review archived projects privately before reactivation. Check separately for current grants made after the snapshot."
     ],
     "security": [
-      "A logical restore retains accounts, password hashes, enrolled passkeys, linked identities and project keys as of the snapshot. Before opening access, reconcile later password changes, passkey removals and project-key revocations with current records kept outside the backup.",
-      "Physical point-in-time recovery and standby promotion retain sessions and pending sign-ins as of the recovered WAL position. Reconcile them separately before admitting clients.",
+      "A logical restore retains accounts, password hashes, enrolled passkeys, linked identities and project keys as of the snapshot. Before opening access, reconcile later password changes, passkey removals and project-key revocations with current records kept outside the backup. Include linked identity changes. Keep the affected project private while credential authorization is unresolved. An older restore script or direct SQL replay can leave historical assignments active.",
+      "Physical point-in-time recovery and standby promotion retain memberships, sessions and pending sign-ins as of the recovered WAL position. Reconcile these separately before admitting clients.",
       "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",
       "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified.",
       "Compare each restored credential revision with the deployment inventory. Verify its use with a private integration check, and reconcile provider-side rotations since the backup before re-enabling callbacks."
@@ -1363,7 +1384,7 @@
         "method": "GET",
         "path": "/v1/projects/{id}/auth/me",
         "credential": "dedicated test account's end-user session",
-        "purpose": "After ops/restore.sh on the private API, present a pre-backup session and expect 401 invalid_credentials. Repeat with a new session and check the original user ID. Perform the same checks on a known owner-only record.",
+        "purpose": "Present a pre-backup session and expect 401 invalid_credentials. Sign in again on the private API and check the original user ID. In assigned_role mode, confirm the new session lacks the held grant before assigning a current role and checking its data projection.",
         "response": {
           "id": "expected user ID after signing in again"
         },
@@ -1402,12 +1423,69 @@
             "updated_at": "timestamp"
           }
         ]
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/role-reviews?limit=25",
+        "credential": "project editor",
+        "purpose": "List pending assignments from a logical restore. Use 1–100 items per page, default 25. Pass each non-null next_cursor as after on the next request.",
+        "response": {
+          "items": [
+            {
+              "user_id": "project user UUID",
+              "role": "historical alias"
+            }
+          ],
+          "next_cursor": "UUID or null"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "response": {
+          "user_id": "project user UUID",
+          "role": "assigned policy alias or null",
+          "pending_restore_role": "optional historical alias awaiting review"
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "request": {
+          "role": "installed policy alias"
+        },
+        "example": {
+          "role": "seller"
+        },
+        "response": {
+          "user_id": "project user UUID",
+          "role": "assigned policy alias or null"
+        },
+        "errors": {
+          "unknown_role": "HTTP 400. Check the alias in the installed definition.",
+          "session_role_mode_required": "HTTP 409. Enable assigned_role before assigning accounts.",
+          "not_found": "HTTP 404. Select an existing user in this project."
+        },
+        "purpose": "Assign the currently approved alias. During recovery, verify the entitlement in current records outside the backup. A successful PUT also clears any pending review."
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/projects/{id}/users/{user}/role",
+        "credential": "project editor",
+        "response": {
+          "user_id": "project user UUID",
+          "role": null
+        },
+        "purpose": "Withdraw the active assignment and dismiss any pending historical assignment."
       }
     ],
     "related": [
       "transfer",
       "releases",
-      "permissions"
+      "permissions",
+      "account-roles"
     ]
   }
 }

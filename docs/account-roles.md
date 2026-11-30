@@ -41,7 +41,7 @@ Projects with `session_access: "assigned_role"` require an assignment for sessio
 
 ## Approve, inspect and revoke an assignment
 
-Python and TypeScript clients expose typed or project-scoped methods for these operations. A project MCP session exposes `get_account_role`, `set_account_role` and `revoke_account_role`. In read-only mode the lookup remains available with an editor credential. [SDK calls](../sdk/README.md#account-roles) · [MCP calls](../mcp/README.md#assign-a-role-to-an-account)
+Python and TypeScript clients expose typed or project-scoped methods for these operations. A project MCP session exposes `get_account_role`, `list_role_reviews`, `set_account_role` and `revoke_account_role`. With an editor credential, the lookup and pending review list are available in read-only mode. [SDK calls](../sdk/README.md#account-roles) · [MCP calls](../mcp/README.md#assign-a-role-to-an-account)
 
 The application backend verifies the signed-in applicant with `GET /v1/projects/{id}/auth/me` and reads the returned `id`. After an authorized operator approves the seller, use that project-local user UUID in the editor request. The operator chooses the alias from the installed policy. Keep the editor key on the trusted server. A browser sends its ordinary bearer session.
 
@@ -63,4 +63,12 @@ Membership changes take effect on the next request made with an existing session
 
 An account retrying a POST or PATCH with the original `Idempotency-Key` gets the saved projection only while the row still belongs to the account where ownership is declared and still satisfies the role’s row predicate. After a role change, discard outstanding query cursors and request a new page with the current session.
 
-A portable project export carries the role definitions but omits identity accounts and assignments. A full SQL restore retains assignments at the snapshot date and invalidates saved sessions. Reconcile later role removals and credential changes before reopening the recovered API. [Project transfer](transfer.md) · [Recovery](backup.md)
+A portable project export carries the role definitions but omits identity accounts and assignments. [Project transfer](transfer.md)
+
+## Review roles after a logical restore
+
+The current `ops/restore.sh` moves snapshot assignments from active and archived projects into review and invalidates saved sessions. An editor inspecting one such account sees `{"user_id":"<uuid>","role":null,"pending_restore_role":"seller"}`. The core checks the active `role` against the installed policy and applicable ownership rules. A pending role grants no data access.
+
+Use the editor key on `GET /v1/projects/{id}/role-reviews?limit=25`. The response contains `items` with `user_id` and historical `role`, plus `next_cursor`. Pass each non-null cursor as `after` in the next request. The default page size is 25 and the maximum is 100.
+
+For each account, confirm its current entitlement through an independent record such as the marketplace owner’s up-to-date seller approvals. Send a membership PUT with the approved alias, or DELETE to clear both the grant and review entry. Leave unresolved entries pending. A buyer who formerly sold books can receive `buyer` even when the pending entry says `seller`. Bulk approval from the queue would reinstate revoked grants. Include archived projects in the private recovery inventory and use the current API on every replica before performing reviews. [Private recovery procedure](backup.md#end-user-access-after-logical-restore)

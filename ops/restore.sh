@@ -84,12 +84,56 @@ project_count=0
 # The query emits only validated 24-digit hexadecimal IDs.
 for id in $project_ids; do
     psql_restore "nx_$id" -q <<'SQL'
+BEGIN;
+SET LOCAL search_path TO pg_catalog;
 TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
          nexus.auth_phone, nexus.auth_passkey_flow RESTRICT;
+DO $roles$
+DECLARE
+    source_owner name;
+    runtime_role name := 'nr_' || substr(current_database(), 4);
+    migrator_role name := 'nm_' || substr(current_database(), 4);
+BEGIN
+    IF to_regclass('nexus.auth_user_roles') IS NULL THEN
+        -- Only a legacy definition can predate the membership table.
+        IF to_regclass('nexus.auth_role_reviews') IS NOT NULL OR NOT EXISTS (
+            SELECT FROM nexus.state WHERE singleton AND jsonb_typeof(spec) = 'object'
+               AND NOT (spec ? 'session_access')
+        ) THEN
+            RAISE EXCEPTION 'The restored project is missing its account role table';
+        END IF;
+        RETURN;
+    END IF;
+    IF to_regclass('nexus.auth_role_reviews') IS NULL THEN
+        -- Older assigned-role dumps have no review table. Create it before
+        -- cutover, with the same definition as internal/identity/migration.sql.
+        CREATE TABLE nexus.auth_role_reviews (
+            user_id uuid PRIMARY KEY REFERENCES nexus.auth_users(id) ON DELETE CASCADE,
+            role text NOT NULL CHECK (role COLLATE "C" ~ '^[a-z][a-z0-9_]{0,47}$')
+        );
+        SELECT pg_get_userbyid(relowner) INTO STRICT source_owner
+          FROM pg_class WHERE oid = 'nexus.auth_user_roles'::regclass;
+        EXECUTE format('ALTER TABLE nexus.auth_role_reviews OWNER TO %I', source_owner);
+        IF EXISTS (SELECT FROM pg_roles WHERE rolname = runtime_role) THEN
+            EXECUTE format('GRANT SELECT ON nexus.auth_role_reviews TO %I', runtime_role);
+        END IF;
+        IF EXISTS (SELECT FROM pg_roles WHERE rolname = migrator_role) THEN
+            EXECUTE format('GRANT SELECT,DELETE ON nexus.auth_role_reviews TO %I', migrator_role);
+        END IF;
+    END IF;
+    -- A live assignment in this dump supersedes an earlier pending decision.
+    -- Already-pending decisions for other accounts survive repeated restores.
+    WITH held AS (DELETE FROM nexus.auth_user_roles RETURNING user_id, role)
+    INSERT INTO nexus.auth_role_reviews (user_id, role) SELECT user_id, role FROM held
+    ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
+END;
+$roles$;
+COMMIT;
 SQL
     project_count=$((project_count + 1))
 done
 psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
 printf 'Invalidated restored sessions and pending sign-ins in %s projects.\n' "$project_count"
+printf 'Restored account role assignments require editor review before use.\n'
 printf 'Restored into %s. The database has no published host port.\n' "$volume"

@@ -26,7 +26,9 @@ Available tools include scoped record reads and writes, workflow execution, comp
 
 ## Assign a role to an account
 
-Fetch `guide` with `{"topic":"account-roles"}` for the definition and approval process. On a trusted project-scoped MCP connection with the project editor credential, call `get_account_role` with `{"user_id":"<verified UUID>"}`, `set_account_role` with `{"user_id":"<verified UUID>","role":"seller"}`, or `revoke_account_role` with the same user ID. The returned `role` is the policy alias or null. A read-only MCP connection exposes only the lookup. The core checks the configured credential on each request. [Policy and session behavior](../docs/account-roles.md)
+Fetch `guide` with `{"topic":"account-roles"}` for the definition and approval process. On a trusted project-scoped MCP connection with the project editor credential, call `get_account_role` with `{"user_id":"<verified UUID>"}`, `set_account_role` with `{"user_id":"<verified UUID>","role":"seller"}`, or `revoke_account_role` with the same user ID. The returned `role` is the active policy alias or null. An optional `pending_restore_role` records the role awaiting review after recovery. [Policy and session behavior](../docs/account-roles.md)
+
+Call `list_role_reviews` with `{"limit":25}` to read pending accounts in this project. Each item contains the account’s `user_id` and historical `role`. Pass a non-null `next_cursor` as `after` on the next call. Read-only editor connections can inspect individual accounts and review pages. Confirm current authorization before using a write-enabled editor connection to assign a role or dismiss a review.
 
 ## Separate provisioning process
 

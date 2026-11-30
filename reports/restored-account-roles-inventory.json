@@ -1,0 +1,102 @@
+{
+  "status": "passed",
+  "completed_utc": "2026-11-30T20:28:36.801143+00:00",
+  "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
+  "control_database": "inventory=control",
+  "cases": {
+    "mixed_inventory": {
+      "transient_rows": {
+        "active": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "archived": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "legacy_pre_membership": {
+          "auth_sessions": 0,
+          "auth_challenges": 0,
+          "auth_oauth_state": 0,
+          "auth_phone": 0,
+          "auth_passkey_flow": 0
+        },
+        "outside_registry": {
+          "auth_sessions": 1,
+          "auth_challenges": 1,
+          "auth_oauth_state": 1,
+          "auth_phone": 1,
+          "auth_passkey_flow": 1
+        }
+      },
+      "durable_markers_preserved_per_database": 4,
+      "role_inventory": {
+        "active": {
+          "assigned_rows": 0,
+          "pending_rows": 1,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        },
+        "archived": {
+          "assigned_rows": 0,
+          "pending_rows": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        },
+        "legacy_pre_membership": {
+          "pre_membership_schema": true
+        },
+        "outside_registry": {
+          "assigned_rows": 1,
+          "pending_rows": 2,
+          "verified_review_privileges": {
+            "runtime": [
+              "SELECT"
+            ],
+            "migrator": [
+              "DELETE",
+              "SELECT"
+            ],
+            "unprivileged": []
+          }
+        }
+      },
+      "unallocated_provisioning_accepted": true,
+      "published_ports": 0
+    },
+    "missing_database": {
+      "restore_exit": 2,
+      "database_state": "exited"
+    },
+    "missing_flow_table": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    },
+    "tagged_missing_membership_table": {
+      "restore_exit": 3,
+      "database_state": "exited"
+    }
+  }
+}

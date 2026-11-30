@@ -31,8 +31,11 @@ Use a trusted project editor client to inspect, assign or revoke a role for a ve
 | Operation | Python | TypeScript |
 | --- | --- | --- |
 | Inspect | `core.get_account_role(user_id)` | `await core.getAccountRole(userId)` |
+| List roles awaiting restore review | `core.list_role_reviews(limit=25)` | `await core.listRoleReviews({limit: 25})` |
 | Assign | `core.set_account_role(user_id, "seller")` | `await core.setAccountRole(userId, "seller")` |
 | Revoke | `core.revoke_account_role(user_id)` | `await core.revokeAccountRole(userId)` |
+
+After database recovery, each review page contains `items` with `user_id` and the historical `role`. Pass the page’s `next_cursor` as `after` until it is null. The page limit is 1–100 and defaults to 25. An individual account lookup reports its active `role` and, when present, its `pending_restore_role`. Confirm the user’s current authorization independently before assigning a role. Revoke to dismiss the review and clear the assignment.
 
 Run `python3 tests/run_account_role_clients.py --core /absolute/path/to/nexus --output role-clients.json` from the source root to verify both SDKs and MCP. Use Node 24, Python 3.10+ and a local Docker daemon with `postgres:17-alpine` cached. The test creates and removes its own private project database.
 

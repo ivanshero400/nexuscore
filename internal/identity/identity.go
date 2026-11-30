@@ -35,9 +35,10 @@ func Grants(runtime, migrator string) string {
 		"GRANT UPDATE(digest) ON nexus.auth_challenges TO " + runtime,
 		"GRANT SELECT,INSERT,UPDATE,DELETE ON nexus.auth_phone,nexus.auth_phone_usage,nexus.auth_passkeys,nexus.auth_passkey_flow TO " + runtime,
 		"GRANT SELECT,INSERT ON nexus.auth_federated TO " + runtime,
-		"GRANT SELECT ON nexus.auth_user_roles TO " + runtime,
+		"GRANT SELECT ON nexus.auth_user_roles,nexus.auth_role_reviews TO " + runtime,
 		"GRANT SELECT(id) ON nexus.auth_users TO " + migrator,
 		"GRANT SELECT,INSERT,UPDATE(role),DELETE ON nexus.auth_user_roles TO " + migrator,
+		"GRANT SELECT,DELETE ON nexus.auth_role_reviews TO " + migrator,
 	}, "; ")
 }
 

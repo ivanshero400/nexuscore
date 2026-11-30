@@ -246,7 +246,7 @@ func (a *API) Handler() http.Handler {
 		return map[string]string{"status": "ok"}, nil
 	})
 	add("GET /v1/capabilities", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return map[string]any{"name": "NexusCore", "api_version": "v1", "schema": "/v1/projects/{id}/schema", "instructions": "/v1/integrations/{provider}/instructions", "guides": "/v1/guides/index", "project_features": []string{"plan", "approved_removals", "ttl_cache", "triggers", "schedules", "apply", "freeze", "signed_release", "project_transfer", "relationship_query", "records", "policies", "metrics", "events", "functions", "integer_expressions", "operations", "audit", "keys", "versions", "openapi", "batch", "files", "s3_attachment_mirror", "task_queue", "scheduled_jobs", "personal_notifications", "smtp_notifications", "signed_outgoing_webhooks", "payment_event_reconciliation", "owner_scoped_sessions", "account_roles", "text_search"}, "integrations": integrations.List()}, nil
+		return map[string]any{"name": "NexusCore", "api_version": "v1", "schema": "/v1/projects/{id}/schema", "instructions": "/v1/integrations/{provider}/instructions", "guides": "/v1/guides/index", "project_features": []string{"plan", "approved_removals", "ttl_cache", "triggers", "schedules", "apply", "freeze", "signed_release", "project_transfer", "relationship_query", "records", "policies", "metrics", "events", "functions", "integer_expressions", "operations", "audit", "keys", "versions", "openapi", "batch", "files", "s3_attachment_mirror", "task_queue", "scheduled_jobs", "personal_notifications", "smtp_notifications", "signed_outgoing_webhooks", "payment_event_reconciliation", "owner_scoped_sessions", "account_roles", "restored_account_role_reviews", "text_search"}, "integrations": integrations.List()}, nil
 	})
 	add("GET /v1/integrations/{provider}/instructions", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		v, ok := integrations.Describe(r.PathValue("provider"))
@@ -340,6 +340,7 @@ func (a *API) Handler() http.Handler {
 	}{
 		{"GET /secrets", a.secrets}, {"PUT /secrets/{name}", a.secrets}, {"DELETE /secrets/{name}", a.secrets}, {"GET /cache/{namespace}/{key}", a.cacheEndpoint}, {"PUT /cache/{namespace}/{key}", a.cacheEndpoint}, {"DELETE /cache/{namespace}/{key}", a.cacheEndpoint},
 		{"POST /schema/removals/plan", a.removalEndpoint}, {"POST /schema/removals/apply", a.removalEndpoint},
+		{"GET /role-reviews", a.pendingRoleReviews},
 		{"GET /users/{user}/role", a.accountRole}, {"PUT /users/{user}/role", a.accountRole}, {"DELETE /users/{user}/role", a.accountRole},
 		{"POST /notifications", a.noticeEndpoint}, {"GET /notifications", a.noticeEndpoint}, {"POST /notifications/{notice}/read", a.noticeEndpoint},
 		{"POST /jobs", a.jobsEndpoint}, {"GET /jobs/{job}", a.jobsEndpoint}, {"POST /jobs/claim", a.jobsEndpoint}, {"POST /jobs/{job}/{action}", a.jobsEndpoint},

@@ -108,3 +108,23 @@ Running the updated operator scripts against the exact previous core executable 
 The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. The end-user change applies to `ops/restore.sh`. Physical recovery and credentials saved at the snapshot, including passwords, passkeys and project service keys, require their own cutover reconciliation.
 
 [Historical result](restored-sessions-baseline.json) · [Updated result](restored-sessions.json) · [Inventory and failure cases](restored-sessions-inventory.json) · [Reproduction](../tests/README.md#logical-restore-of-sessions-and-pending-sign-ins)
+
+## Named account roles after logical restore
+
+A frozen marketplace had a reviewer and a buyer. A second frozen project had a buyer and was archived when the backup was taken. After the backup the live source reopened that project and revoked the reviewer's access. The reference for each decision was a current read by the source editor. Both rehearsals ran on separate, internal Docker networks and published zero ports.
+
+| Recovered HTTP request | Previous core and scripts (`a3fcc9c`) | Updated restore and core, backup from `a3fcc9c` |
+|---|---|---|
+| Open the saved profile or data with any of the three historical sessions | 401 | 401 |
+| Read pending applications with the reviewer's fresh password session, before editor action | 200 | 403 |
+| Read receipts with either buyer's fresh session, before editor action | 200 | 403 |
+| Use the same three fresh sessions after dismissing the reviewer's claim and confirming both buyers | Reviewer 403, both buyers 200 | Reviewer 403, both buyers 200 |
+| Use either buyer’s session against the other project | 401 | 401 |
+
+The updated editor saw two historical assignments in the shop and one in the neighboring project. Review pages of size one traversed the shop inventory. Each decision emitted an attributed audit event, and a repeated decision left the audit unchanged. The approved buyers could each read only their own released receipt with its permitted fields. Frozen definitions and source sessions and grants matched their expected state after the exercise.
+
+A separate inventory test used synthetic SQL based on the repository migrations to reconstruct pre-membership layouts and previous memberships with no review table. On an archived tenant with both active and pending evidence, the snapshot's active alias superseded an older pending alias for the same account, and a different account's pending decision survived. The runtime could read the historical table, the migration login could read and delete its rows, and an unrelated login had no table privileges. The recovery database stayed stopped when any of three required objects was missing. The cases covered a registered database, a sign-in table and a membership table in a project marked for assigned roles.
+
+The historical restore script took 6.260 seconds for 92,483 bytes. The current script took 5.905 seconds for 92,482 bytes. Each value is one local measurement. Restoring a snapshot supplies no evidence about later revocations. Operators with no independent current record can leave an assignment pending indefinitely. Legacy owner-based access, service keys, passwords, passkeys and physical recovery have independent cutover requirements.
+
+[Historical HTTP result](restored-account-roles-baseline.json) · [Updated HTTP result](restored-account-roles.json) · [Inventory and failure cases](restored-account-roles-inventory.json) · [Reproduction](../tests/README.md#restore-a-named-account-role-after-revocation)

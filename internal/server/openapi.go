@@ -99,13 +99,32 @@ func accountRoleContract(policies engine.Policies) obj {
 	output := obj{"type": "object", "required": []string{"user_id", "role"}, "additionalProperties": false,
 		"properties": obj{"user_id": userID, "role": obj{"type": []string{"string", "null"}}}}
 	input := obj{"type": "object", "required": []string{"role"}, "additionalProperties": false, "properties": obj{"role": role}}
+	readOutput := obj{"type": "object", "required": []string{"user_id", "role"}, "additionalProperties": false,
+		"properties": obj{"user_id": userID, "role": obj{"type": []string{"string", "null"}},
+			"pending_restore_role": obj{"type": "string", "description": "Historical assignment awaiting a decision by the editor. Confers no data access."}}}
 	set := contract("assign_account_role", output, input)
 	set["description"] = "Assign one named policy to a verified account in an assigned_role project. Requires the project editor."
 	return obj{
 		"parameters": []obj{{"in": "path", "name": "user", "required": true, "schema": userID}},
-		"get":        contract("get_account_role", output, nil), "put": set,
+		"get":        contract("get_account_role", readOutput, nil), "put": set,
 		"delete": contract("revoke_account_role", output, nil),
 	}
+}
+
+func roleReviewsContract() obj {
+	uuid := obj{"type": "string", "format": "uuid"}
+	item := obj{"type": "object", "required": []string{"user_id", "role"}, "additionalProperties": false,
+		"properties": obj{"user_id": uuid, "role": obj{"type": "string", "description": "Historical policy alias in the recovered snapshot."}}}
+	page := obj{"type": "object", "required": []string{"items", "next_cursor"}, "additionalProperties": false,
+		"properties": obj{"items": obj{"type": "array", "items": item},
+			"next_cursor": obj{"type": []string{"string", "null"}, "format": "uuid"}}}
+	read := contract("list_role_reviews", page, nil)
+	read["description"] = "List historical assignments awaiting review by this project's editor. Compare each entry with current authority before assigning or dismissing it."
+	read["parameters"] = []obj{
+		{"in": "query", "name": "limit", "schema": obj{"type": "integer", "minimum": 1, "maximum": 100, "default": 25}},
+		{"in": "query", "name": "after", "description": "Exclusive account UUID cursor from the previous page.", "schema": uuid},
+	}
+	return obj{"get": read}
 }
 
 func recordPaths(paths, models obj, res engine.Resource, methods []string, managed map[string]bool) {
@@ -201,6 +220,7 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 		}
 		if role == "editor" {
 			paths["/users/{user}/role"] = accountRoleContract(s.Spec.Policies)
+			paths["/role-reviews"] = roleReviewsContract()
 		}
 		if !strings.HasPrefix(role, "function:") && !strings.HasPrefix(role, "operation:") {
 			if err := addRecordContracts(paths, models, s, role, c.ID); err != nil {

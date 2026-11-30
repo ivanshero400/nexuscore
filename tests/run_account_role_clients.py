@@ -55,6 +55,9 @@ const {NEXUS_URL, NEXUS_PROJECT_ID, NEXUS_PROJECT_KEY, TEST_USER_ID} = process.e
 const editor = new NexusClient(NEXUS_URL, NEXUS_PROJECT_ID, NEXUS_PROJECT_KEY);
 const assigned = role => ({user_id: TEST_USER_ID, role});
 assert.deepEqual(await editor.getAccountRole(TEST_USER_ID), assigned('reviewer'));
+assert.deepEqual(await editor.listRoleReviews({limit: 1, after: TEST_USER_ID}), {items: [], next_cursor: null});
+assert.throws(() => editor.listRoleReviews({after: '../other'}));
+assert.throws(() => editor.listRoleReviews({limit: 101}));
 assert.deepEqual(await editor.setAccountRole(TEST_USER_ID, 'seller'), assigned('seller'));
 assert.deepEqual(await editor.revokeAccountRole(TEST_USER_ID), assigned(null));
 assert.deepEqual(await editor.getAccountRole(TEST_USER_ID), assigned(null));
@@ -76,6 +79,14 @@ def run(core):
         cleared = {"user_id": user, "role": None}
         seller = {"user_id": user, "role": "seller"}
         reviewer = {"user_id": user, "role": "reviewer"}
+        editor_paths = project.editor.call("GET", project.path + "/openapi")["paths"]
+        review_route = "/role-reviews"
+        verify(editor_paths[review_route]["get"]["operationId"] == "list_role_reviews", "Editor cannot discover review API")
+        for client in (session, project.deploy):
+            paths = client.call("GET", project.path + "/openapi")["paths"]
+            verify(review_route not in paths and "/users/{user}/role" not in paths, "Review management disclosed in client contract")
+        empty_page = {"items": [], "next_cursor": None}
+        verify(editor.list_role_reviews() == empty_page, "Fresh project should have no pending reviews")
         verify(editor.get_account_role(user) == cleared, "Expected an unassigned account")
         verify(editor.set_account_role(user, "seller") == seller, "Python SDK assignment failed")
         session.call("GET", project.data("catalog"))
@@ -87,17 +98,22 @@ def run(core):
         get = tool("get_account_role", user)
         put = tool("set_account_role", user, role="reviewer")
         delete = tool("revoke_account_role", user)
+        reviews = ("tools/call", {"name": "list_role_reviews", "arguments": {"limit": 1}})
         updated, read, revoked, reassigned = rpc(env, [put, get, delete, put])
         verify([result(x) for x in (updated, read, revoked, reassigned)] == [reviewer, reviewer, cleared, reviewer],
                "MCP editor role operations disagreed")
-        catalog, read, refuse_set, refuse_delete = rpc(env, [("tools/list", {}), get, put, delete], read_only=True)
+        catalog, read, page, refuse_set, refuse_delete = rpc(env, [("tools/list", {}), get, reviews, put, delete], read_only=True)
         names = {item["name"] for item in catalog["result"]["tools"]}
-        verify("get_account_role" in names and names.isdisjoint({"set_account_role", "revoke_account_role"}),
-               "Read-only discovery exposed account-role writes")
+        verify({"get_account_role", "list_role_reviews"} <= names and names.isdisjoint({"set_account_role", "revoke_account_role"}),
+               "Unexpected membership tools in read-only discovery")
+        verify(result(page) == empty_page, "Read-only editor did not receive the review page")
         verify(result(read) == reviewer and all(x["error"]["code"] == -32602 for x in (refuse_set, refuse_delete)),
                "Unexpected read-only tool dispatch")
         denied = rpc({**env, "NEXUS_PROJECT_KEY": session.token}, [get, put, delete])
         verify(all(result(x, error=True)["status"] == 403 for x in denied), "A session could manage membership")
+        denied_page, = rpc({**env, "NEXUS_PROJECT_KEY": session.token}, [reviews], read_only=True)
+        review_status = result(denied_page, error=True)["status"]
+        verify(review_status == 403, "A session could list membership reviews")
         verify(editor.get_account_role(user) == reviewer, "Read-only or denied calls changed the assignment")
 
         subprocess.run(["node", "--input-type=module", "-"], input=TS_CHECK, text=True, cwd=ROOT,
@@ -116,6 +132,8 @@ def run(core):
                 "typescript_node": subprocess.check_output(["node", "--version"], text=True).strip(),
                 "mcp_editor": ["get", "set", "revoke"], "mcp_session_statuses": [403, 403, 403],
                 "mcp_read_only_denied_tools": ["set_account_role", "revoke_account_role"],
+                "role_reviews": {"openapi_visible_only_to_editor_among_tested_clients": True, "python_editor": "empty_page", "typescript_editor": "empty_page",
+                                 "mcp_read_only_editor": "empty_page", "mcp_session_status": review_status},
                 "revocation_observed_by_existing_session": True}
 
 

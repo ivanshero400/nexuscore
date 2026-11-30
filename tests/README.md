@@ -471,3 +471,18 @@ python3 tests/run_session_role_traffic.py --core .nexus/roles-core --output .nex
 The first runner compares two marketplaces from verified account sessions, then changes and revokes assignments on frozen projects while the clients keep their tokens. To include the compatibility check on the same database, pass `--previous-core /absolute/path/to/previous/nexus` to that runner. To record the legacy baseline separately, use the previous executable as `--core` with `--baseline` and a separate output file. The signed-update runner checks policy narrowing, alias retirement, restart, mode changes and project transfer. Each runner allocates and removes its own private PostgreSQL fixture.
 
 The traffic drill offers 250, 600 and 1,000 reads/s in three short stages while a project editor revokes and restores one assignment. It compares both replicas using per-request dispatch timestamps and reports in-flight responses and skipped arrivals separately.
+
+## Restore a named account role after revocation
+
+On Linux with Go, Docker Compose and cached `postgres:17-alpine` and `alpine:3.23` images, run these from the repository root. Use a local Linux core executable for the Docker host's architecture.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/recovery-core ./cmd/nexus
+python3 tests/run_restored_roles.py --core .nexus/recovery-core --output .nexus/restored-roles.json
+python3 tests/run_restore_inventory.py --output .nexus/restored-role-inventory.json
+```
+
+The HTTP drill creates two frozen projects and takes a private logical backup. The source editor then revokes a reviewer. A separate recovered cluster must hold all three historical grants until its editor compares individual accounts with the current source. The runner checks fresh and old sessions, restricted rows and fields, review pagination, audit entries and the independently reactivated neighboring project. Both clusters publish zero ports. The inventory drill also checks older schemas, pre-existing review entries and restore failures.
+
+To verify an upgrade, pass `--source-core /path/to/older/nexus` to the HTTP drill. To reproduce the historical behavior, use `--baseline --core /path/to/a3fcc9c/nexus --ops-dir /path/to/a3fcc9c/ops` with its own output file. The baseline expects a fresh login to regain the historical role.

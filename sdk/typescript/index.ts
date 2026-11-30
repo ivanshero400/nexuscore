@@ -12,7 +12,8 @@ export interface Field {
   references?: string;
 }
 export interface Resource { name: string; fields: Field[]; owner_field?: string; realtime?: boolean }
-export interface AccountRole { user_id: string; role: string | null }
+export interface AccountRole { user_id: string; role: string | null; pending_restore_role?: string }
+export interface RoleReviewPage { items: { user_id: string; role: string }[]; next_cursor: string | null }
 export interface Spec { session_access?: "assigned_role"; resources: Resource[]; workflows?: JSONValue; functions?: JSONValue; policies?: JSONValue }
 export interface Schema { version: number; mode: string; spec: Spec }
 
@@ -28,6 +29,12 @@ export class NexusError extends Error {
 function segment(s: string) {
   if (!/^[A-Za-z0-9_-]{1,160}$/.test(s)) throw new Error("Invalid identifier");
   return s;
+}
+function userUuid(value: string) {
+  if (typeof value !== "string" || value.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error("Expected a project user UUID");
+  }
+  return value;
 }
 
 export class NexusClient {
@@ -99,10 +106,16 @@ export class NexusClient {
   update<T = unknown>(resource: string, id: string, data: Record<string, JSONValue>) { return this.request<T>("PATCH", this.base + "/data/" + segment(resource) + "/" + segment(id), data); }
   remove(resource: string, id: string) { return this.request("DELETE", this.base + "/data/" + segment(resource) + "/" + segment(id)); }
   private accountRolePath(userId: string) {
-    if (userId.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(segment(userId))) {
-      throw new Error("Expected a project user UUID");
+    return this.base + "/users/" + userUuid(userId) + "/role";
+  }
+  listRoleReviews({limit, after}: {limit?: number; after?: string} = {}) {
+    const query: Query = {};
+    if (limit !== undefined) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Expected a page limit from 1 to 100");
+      query.limit = limit;
     }
-    return this.base + "/users/" + userId + "/role";
+    if (after !== undefined) query.after = userUuid(after);
+    return this.request<RoleReviewPage>("GET", this.base + "/role-reviews", undefined, query);
   }
   getAccountRole(userId: string) {
     return this.request<AccountRole>("GET", this.accountRolePath(userId));

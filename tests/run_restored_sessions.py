@@ -116,7 +116,8 @@ def restore_failure(log, returncode):
     return f"Private restore exited {returncode} ({', '.join(classes) or 'unclassified error'})"
 
 
-def run(core, ops, go, baseline):
+def run_private_restore(core, ops, go, scenario, source_core=None):
+    """Run one scenario with private HTTP clients and quiesced logical backup/restore callbacks."""
     local_docker()
     template = ops / "restore.compose.yaml"
     require(all((ops / n).is_file() for n in ("backup.sh", "restore.sh", template.name)),
@@ -136,8 +137,10 @@ def run(core, ops, go, baseline):
         cmd([go, "build", "-trimpath", "-o", folder / "client", folder / "client.go"],
             env={**os.environ, "GOOS": "linux", "CGO_ENABLED": "0", "GOPROXY": "off"})
         (folder / "client").chmod(0o555)
-        shutil.copyfile(core, folder / "nexus")
-        (folder / "nexus").chmod(0o555)
+        binaries = {"source": source_core or core, "recovered": core}
+        for label, binary in binaries.items():
+            shutil.copyfile(binary, folder / label)
+            (folder / label).chmod(0o555)
         # Public Ed25519 test vector for initial project freeze.
         (folder / "trust").write_bytes(base64.b64encode(bytes.fromhex(
             "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
@@ -155,7 +158,7 @@ def run(core, ops, go, baseline):
             cmd(["docker", "run", "--cidfile", str(cidfile), "--name", name, "--pull=never", "--network", network, "-d", "--read-only",
                  "--user", "65532:65532", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                  "--tmpfs", "/run/mail:rw,noexec,nosuid,nodev,size=1m,mode=0700,uid=65532,gid=65532",
-                 "-v", str(folder / "client") + ":/run/test-client:ro", "-v", str(folder / "nexus") + ":/run/nexus:ro",
+                 "-v", str(folder / "client") + ":/run/test-client:ro", "-v", str(folder / label) + ":/run/nexus:ro",
                  "-v", str(folder / "trust") + ":/run/trust:ro", "-e", "NEXUS_ADMIN_TOKEN", "-e", "NEXUS_DATABASE_URL",
                  "-e", "NEXUS_LISTEN=127.0.0.1:8080", "-e", "NEXUS_AUTH_DEV_MAILBOX=/run/mail",
                  "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/trust", "--entrypoint", "/run/nexus", "alpine:3.23"],
@@ -170,17 +173,57 @@ def run(core, ops, go, baseline):
         wait_database(["docker"], source_db)
         cmd(["docker", "exec", "--user", "postgres", source_db, "createdb", "-U", "postgres", CONTROL_DB])
         src = start_core(source, "source")
+        dump = folder / "cluster.sql"
+
+        def backup():
+            # pg_dumpall snapshots the control and tenant databases separately. Quiesce the only writer.
+            cmd(["docker", "stop", src.container])
+            cmd([ops / "backup.sh", dump], env=env)
+            require(stat.S_IMODE(dump.stat().st_mode) == 0o600, "Unexpected dump permissions")
+            cmd(["docker", "start", src.container])
+            await_http(src)
+
+        def restore():
+            nonlocal elapsed
+            # The official script allocates its own recovery project, including on partial restore.
+            # Read its name even on failure so that only that private volume can be cleaned up.
+            log = folder / "restore.stderr"
+            restore_start = time.monotonic()
+            with log.open("wb") as stderr:
+                try:
+                    result = subprocess.run([ops / "restore.sh", dump], cwd=ROOT, env=env, stderr=stderr,
+                                            stdout=subprocess.DEVNULL, timeout=180)
+                finally:
+                    match = re.search(rb"^Recovery project (nexus-restore-[a-f0-9]{24}),", log.read_bytes(), re.M)
+                    if match:
+                        restored = match[1].decode()
+                        cleanup.callback(cmd, ["docker", "compose", "-p", restored, "-f", str(template), *cleanup_args], env=env)
+            if match is None or result.returncode != 0:
+                raise AssertionError(restore_failure(log, result.returncode))
+            elapsed = round(time.monotonic() - restore_start, 3)
+            recovered_db = restored + "-db-1"
+            recovered = start_core(restored, "recovered")
+            for name in (source_db, src.container, recovered_db, recovered.container):
+                require(not cmd(["docker", "port", name]).stdout.strip(), "Fixture unexpectedly published a port")
+            return recovered
+
+        elapsed = None
+        details = scenario(src, admin, backup, restore)
+        require(elapsed is not None, "Expected the scenario to recover the backup")
+        return {"started_utc": started, "core_sha256": hashlib.sha256((folder / "recovered").read_bytes()).hexdigest(),
+                "source_core_sha256": hashlib.sha256((folder / "source").read_bytes()).hexdigest(),
+                "restore_script_sha256": hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest(),
+                "cluster_dump_bytes": dump.stat().st_size, "restore_elapsed_seconds": elapsed,
+                "published_ports": 0, **details}
+
+
+def run(core, ops, go, baseline):
+    def scenario(src, admin, backup, restore):
         a, b = [new_tenant(src, admin, label) for label in ("a", "b")]
         for tenant in (a, b):
             views(src, tenant, tenant["token"], 200)
         src.call("PATCH", b["path"], admin, {"status": "archived"})
-        # pg_dumpall snapshots the control and tenant databases separately. Quiesce the only writer.
-        cmd(["docker", "stop", src.container])
-        dump = folder / "cluster.sql"
-        cmd([ops / "backup.sh", dump], env=env)
-        require(stat.S_IMODE(dump.stat().st_mode) == 0o600, "Unexpected dump permissions")
-        cmd(["docker", "start", src.container])
-        await_http(src)
+        backup()
         src.call("PATCH", b["path"], admin, {"status": "active"})
         require(src.call("POST", a["auth"] + "logout", a["token"], {}) == {"revoked": True}, "Logout failed")
         from_link = verify_link(src, a, 200)
@@ -188,24 +231,7 @@ def run(core, ops, go, baseline):
         live_before = {"a_logged_out": views(src, a, a["token"], 401),
                        "a_new_session": views(src, a, from_link, 200), "b_active": views(src, b, b["token"], 200)}
 
-        # The official script allocates its own recovery project, including on partial restore.
-        # Read its name even on failure so that only that private volume can be cleaned up.
-        log = folder / "restore.stderr"
-        restore_start = time.monotonic()
-        with log.open("wb") as stderr:
-            try:
-                result = subprocess.run([ops / "restore.sh", dump], cwd=ROOT, env=env, stderr=stderr,
-                                        stdout=subprocess.DEVNULL, timeout=180)
-            finally:
-                match = re.search(rb"^Recovery project (nexus-restore-[a-f0-9]{24}),", log.read_bytes(), re.M)
-                if match:
-                    restored = match[1].decode()
-                    cleanup.callback(cmd, ["docker", "compose", "-p", restored, "-f", str(template), *cleanup_args], env=env)
-        if match is None or result.returncode != 0:
-            raise AssertionError(restore_failure(log, result.returncode))
-        elapsed = round(time.monotonic() - restore_start, 3)
-        recovered_db = restored + "-db-1"
-        recovered = start_core(restored, "recovered")
+        recovered = restore()
         require({p["id"]: p["status"] for p in recovered.call("GET", "/v1/projects", admin)} ==
                 {a["id"]: "active", b["id"]: "archived"}, "Project states did not match the snapshot")
         recovered.call("PATCH", b["path"], admin, {"status": "active"})
@@ -229,16 +255,13 @@ def run(core, ops, go, baseline):
                       "b_active": views(src, b, b["token"], 200)}
         require(live_before == live_after, "Original cluster identity state changed during restore")
         views(src, b, verify_link(src, b, 200), 200)
-        for name in (source_db, src.container, recovered_db, recovered.container):
-            require(not cmd(["docker", "port", name]).stdout.strip(), "Fixture unexpectedly published a port")
-        return {"result": "passed", "mode": "baseline" if baseline else "acceptance", "started_utc": started,
-                "core_sha256": hashlib.sha256((folder / "nexus").read_bytes()).hexdigest(),
-                "restore_script_sha256": hashlib.sha256((ops / "restore.sh").read_bytes()).hexdigest(),
-                "cluster_dump_bytes": dump.stat().st_size, "restore_elapsed_seconds": elapsed,
-                "published_ports": 0, "frozen_projects": 2, "archived_project_restored_and_reactivated": True,
+        return {"result": "passed", "mode": "baseline" if baseline else "acceptance",
+                "frozen_projects": 2, "archived_project_restored_and_reactivated": True,
                 "source_after_backup_and_logout": live_before, "restored": historical, "source_final": live_after,
                 "source_a_spent_magic_link_replay_http": 401, "source_b_pending_magic_link_final_http": 200,
                 "definitions_preserved": True}
+
+    return run_private_restore(core, ops, go, scenario)
 
 
 if __name__ == "__main__":

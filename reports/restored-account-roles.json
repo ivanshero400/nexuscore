@@ -1,0 +1,38 @@
+{
+  "started_utc": "2026-11-30T20:27:19.161938+00:00",
+  "core_sha256": "60412065a44f6e4f719a37651bb22a0fb43d5182c16e0526af408acb6f59ed34",
+  "source_core_sha256": "88a21cb24a2affdf08607d170573ed72404b6e9d1c645e0a8ab281d3a19f8058",
+  "restore_script_sha256": "bfc6345f89249310b880abd165d80be30cb297cac059d9181e612000071240c3",
+  "cluster_dump_bytes": 92482,
+  "restore_elapsed_seconds": 5.905,
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "acceptance",
+  "frozen_projects": 2,
+  "archived_at_backup": 1,
+  "verified_accounts": 3,
+  "source_current_roles": {
+    "reviewer": null,
+    "buyer": "buyer",
+    "neighbor": "buyer"
+  },
+  "restored_old_session_http": {
+    "reviewer": 401,
+    "buyer": 401,
+    "neighbor": 401
+  },
+  "fresh_before_decisions_http": {
+    "reviewer": 403,
+    "buyer": 403,
+    "neighbor": 403
+  },
+  "same_session_after_decisions_http": {
+    "reviewer": 403,
+    "buyer": 200,
+    "neighbor": 200
+  },
+  "review_inventory_tested": true,
+  "other_project_session_http": 401,
+  "repeated_decisions_audit_unchanged": true,
+  "source_sessions_and_grants_preserved": true
+}
