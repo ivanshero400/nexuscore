@@ -1,0 +1,221 @@
+{
+  "old_version": 1,
+  "new_version": 2,
+  "observations": [
+    {
+      "phase": "equal-input-before",
+      "replica": "A",
+      "arg": 0,
+      "result": "0",
+      "http": 200,
+      "definition_version_header": "1",
+      "expected_version": 1
+    },
+    {
+      "phase": "in-flight",
+      "replica": "A",
+      "arg": 3,
+      "result": "6",
+      "http": 200,
+      "definition_version_header": "1",
+      "expected_version": 1
+    },
+    {
+      "phase": "after-ack-while-B-held",
+      "replica": "A",
+      "arg": 3,
+      "result": "9",
+      "http": 200,
+      "definition_version_header": "2",
+      "expected_version": 2
+    },
+    {
+      "phase": "in-flight",
+      "replica": "B",
+      "arg": 7,
+      "result": "14",
+      "http": 200,
+      "definition_version_header": "1",
+      "expected_version": 1
+    },
+    {
+      "phase": "after-ack",
+      "replica": "B",
+      "arg": 7,
+      "result": "21",
+      "http": 200,
+      "definition_version_header": "2",
+      "expected_version": 2
+    },
+    {
+      "phase": "equal-input-after",
+      "replica": "A",
+      "arg": 0,
+      "result": "0",
+      "http": 200,
+      "definition_version_header": "2",
+      "expected_version": 2
+    }
+  ],
+  "signed_preflight_while_busy": {
+    "http": 429,
+    "error": "worker_busy"
+  },
+  "retry_without_receipt": {
+    "http": 409,
+    "error": "version_conflict"
+  },
+  "winning_release_replayed": true,
+  "both_gated_at_ack": true,
+  "fresh_A_completed_while_B_gated": true,
+  "busy_call_version_header": null,
+  "gates_ready_ms": 19.883,
+  "signed_apply_ms": 19.293,
+  "both_ready_to_ack_ms": 27.348,
+  "ack_to_fresh_A_ms": 7.724,
+  "existing_rows_verified": 1,
+  "healthy_replicas": 2,
+  "audit_delta": {
+    "schema.applied": 1,
+    "release.applied": 1,
+    "function.requested quote": 6
+  },
+  "started_utc": "2026-11-30T16:27:45.780392+00:00",
+  "binary_sha256": {
+    "core": "3c5a235469393d7de77f8de5956e1b13265e34fef280882bfe3741e991dd0d48",
+    "worker": "4aece22c599c6ef0f23c37042277e36a44bf7b19c4e16162e74df48ca72e3f6a",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  },
+  "traffic": {
+    "signed_updates": 6,
+    "successful_calls": 268,
+    "http_errors": 0,
+    "successful_call_latency_ms": {
+      "p50": 6.786,
+      "p95": 13.134,
+      "p99": 16.82
+    },
+    "windows": [
+      {
+        "from_version": 1,
+        "to_version": 2,
+        "deploy_replica": 2,
+        "release_ack_ms": 32.938,
+        "replicas": [
+          {
+            "before_release": 8,
+            "overlap_old": 4,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 3,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          }
+        ]
+      },
+      {
+        "from_version": 2,
+        "to_version": 3,
+        "deploy_replica": 1,
+        "release_ack_ms": 7.885,
+        "replicas": [
+          {
+            "before_release": 9,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 0,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          }
+        ]
+      },
+      {
+        "from_version": 3,
+        "to_version": 4,
+        "deploy_replica": 2,
+        "release_ack_ms": 8.043,
+        "replicas": [
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          }
+        ]
+      },
+      {
+        "from_version": 4,
+        "to_version": 5,
+        "deploy_replica": 1,
+        "release_ack_ms": 10.009,
+        "replicas": [
+          {
+            "before_release": 9,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          }
+        ]
+      },
+      {
+        "from_version": 5,
+        "to_version": 6,
+        "deploy_replica": 2,
+        "release_ack_ms": 9.871,
+        "replicas": [
+          {
+            "before_release": 8,
+            "overlap_old": 0,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          }
+        ]
+      },
+      {
+        "from_version": 6,
+        "to_version": 7,
+        "deploy_replica": 1,
+        "release_ack_ms": 11.205,
+        "replicas": [
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 1,
+            "after_acknowledgement": 12
+          },
+          {
+            "before_release": 8,
+            "overlap_old": 1,
+            "overlap_new": 0,
+            "after_acknowledgement": 12
+          }
+        ]
+      }
+    ]
+  }
+}

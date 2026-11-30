@@ -329,3 +329,17 @@ Revision `04df206` accepted a change declaring two arguments for a valid doublin
 All 249 PostgreSQL-backed Go tests and subtests passed. The server, worker supervisor, formula, workflow and worker executable packages passed race testing. `go vet ./...` passed. The HTTP disconnect and HTTP/MCP pricing regressions passed. In the rebuilt private preview, the packaged worker accepted the single-argument signature and rejected the two-argument declaration. The original database container, store schema and sample product were preserved. HTTP and MCP returned identical function guidance.
 
 [Recorded results](function-preflight.json) · [Reproduction commands](../tests/README.md#webassembly-signature-checks-before-publication) · [Module authoring guide](../docs/worker.md#publish-a-webassembly-module)
+
+## Function calls during a signed rollout
+
+On revision `fb356c3`, an admitted calculation used its original definition even when a release committed before the response. Both the old and new formulas returned zero for input zero. The client could not attribute those identical responses to a revision. The HTTP API now includes `Nexus-Definition-Version` on each successful invocation. It obtains the version from the same database snapshot that supplied the function.
+
+Two local API processes used the same disposable PostgreSQL instance and one frozen project's scoped key. Each process admitted a call to a formula that doubled its input. The fixture held both calls at worker startup until a signed update that tripled the input was acknowledged. The held calls returned 6 for 3 and 14 for 7, both with revision 1. A fresh call on the first replica returned 9 for 3 with revision 2 while the second replica still had its old call in progress. Input zero returned zero under both revisions, with the respective version visible in each response.
+
+A competing signed update requiring WebAssembly validation received `429 worker_busy` while its local slot was occupied. After the formula update committed, retrying the competing update returned `409 version_conflict`. Replaying the accepted update returned its existing receipt. Both replicas reported one new revision and retained the seed row.
+
+In a second frozen project, one client per replica called the function through six signed formula changes. All 268 invocations returned HTTP 200 and the version header agreed with the calculation on every call. Of these, 98 finished before the release request was sent, 26 overlapped that request, and 144 started after acknowledgement. Every post-acknowledgement call used the new revision. Local invocation latency was 6.786 ms at P50, 13.134 ms at P95 and 16.820 ms at P99. The archived run used the executables extracted from the rebuilt Docker image and ran them as native processes against the disposable database.
+
+The PostgreSQL-backed Go suite passed 249 tests and subtests. The server, worker supervisor, formula, workflow and worker executable packages passed race testing. `go vet ./...` passed. The existing HTTP and MCP pricing clients still returned 375 for a quantity of three. The loopback preview retained its original database container, product schema and sample row. HTTP and MCP both served the updated function guide.
+
+[Recorded results](function-rollout.json) · [Reproduction commands](../tests/README.md#function-calls-during-a-signed-rollout) · [HTTP header semantics](../docs/worker.md#identify-the-revision-used-for-a-calculation)

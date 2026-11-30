@@ -30,6 +30,10 @@ class Api:
             self.connection = None
 
     def raw(self, method, path, body=None, headers=None):
+        status, content, _ = self.raw_with_headers(method, path, body, headers)
+        return status, content
+
+    def raw_with_headers(self, method, path, body=None, headers=None):
         if self.connection is None:
             self.connection = http.client.HTTPConnection(self.host, self.port, timeout=10)
         request_headers = {"Accept": "application/json"}
@@ -44,7 +48,7 @@ class Api:
         try:
             self.connection.request(method, path, body=payload, headers=request_headers)
             response = self.connection.getresponse()
-            return response.status, response.read()
+            return response.status, response.read(), response.headers
         except (OSError, http.client.HTTPException):
             self.close()
             raise

@@ -43,6 +43,12 @@ The TypeScript client accepts an optional `AbortSignal` as the third argument to
 
 A project editor can read `function_cancellations_since_start` from `GET /v1/projects/{id}/metrics`. It counts these cancellations on the responding core process and is included in `errors_since_start`. An execution deadline returns `422 function_timeout` to a connected caller and leaves the cancellation count unchanged.
 
+### Identify the revision used for a calculation
+
+Each successful HTTP invocation includes `Nexus-Definition-Version` in its response headers. The value is the decimal revision of the project's complete definition at the moment the core selected the function. An update elsewhere in that definition can advance the number even when the function stays the same.
+
+An admitted call can finish after a signed update and return its earlier revision. A fresh call started after release acknowledgement selects the newly installed definition, or a later one if another release has committed. Both revisions can legitimately produce the same number. To attribute a quote, store the project ID, header and JSON result together. Add `--include` to the curl example above to see both. The SDK and MCP examples return the JSON result.
+
 ### HTTP and MCP discovery
 
 Fetch `GET /v1/guides/functions` for the declaration, invocation, security rules and diagnostic codes. In an MCP client, call `guide` with `{"topic":"functions"}`. A project editor can read `schema`, then use `plan_schema` and `apply_schema` with a complete definition and its current version. Configure a separate MCP session with a function-scoped credential if it should invoke the calculation.

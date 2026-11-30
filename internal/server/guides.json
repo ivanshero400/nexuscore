@@ -612,6 +612,9 @@
         "response": {
           "result": "signed decimal i64 string"
         },
+        "response_headers": {
+          "Nexus-Definition-Version": "HTTP 200 carries the decimal project definition revision selected for this call. Store it alongside the result when attributing a calculation across signed updates. An in-flight call can return an earlier revision after a new release is acknowledged."
+        },
         "example": {
           "args": [
             "3"

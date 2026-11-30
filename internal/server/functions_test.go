@@ -15,6 +15,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,9 +58,11 @@ func TestFunctionHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const dashboardOrigin = "https://dashboard.example.test"
+	t.Setenv("NEXUS_CORS_ORIGINS", dashboardOrigin)
 	s := httptest.NewServer((&API{DB: db, Root: "test-only-root", Trust: pub}).Handler())
 	defer s.Close()
-	call := func(method, path, token string, body any, status int) map[string]any {
+	request := func(method, path, token, origin string, body any, status int) (obj, http.Header) {
 		t.Helper()
 		payload, err := json.Marshal(body)
 		if err != nil {
@@ -69,6 +73,9 @@ func TestFunctionHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.Header.Set("Authorization", "Bearer "+token)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
 		res, err := s.Client().Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -81,6 +88,16 @@ func TestFunctionHTTP(t *testing.T) {
 		if status != res.StatusCode {
 			t.Fatalf("%s %s: status %d; error %v", method, path, res.StatusCode, out["error"])
 		}
+		if status != 200 || !strings.Contains(path, "/functions/") {
+			if res.Header.Get("Nexus-Definition-Version") != "" || strings.Contains(res.Header.Get("Access-Control-Expose-Headers"), "Nexus-Definition-Version") {
+				t.Fatalf("%s %s returned invocation metadata on status %d", method, path, status)
+			}
+		}
+		return out, res.Header
+	}
+	call := func(method, path, token string, body any, status int) obj {
+		t.Helper()
+		out, _ := request(method, path, token, dashboardOrigin, body, status)
 		return out
 	}
 	project := call("POST", "/v1/projects", "test-only-root", map[string]string{"name": "wasm acceptance"}, 200)
@@ -103,6 +120,32 @@ func TestFunctionHTTP(t *testing.T) {
 	scoped := call("POST", base+"/keys", key, map[string]string{"role": "function:double"}, 200)["key"].(string)
 	reader := call("POST", base+"/keys", key, map[string]string{"role": "reader"}, 200)["key"].(string)
 	args := map[string]any{"args": []string{"21"}}
+	checkResult := func(expected, version, origin string) {
+		t.Helper()
+		out, h := request("POST", base+"/functions/double", scoped, origin, args, 200)
+		if len(out) != 1 || out["result"] != expected || h.Get("Nexus-Definition-Version") != version {
+			t.Fatalf("expected result %s from project definition %s", expected, version)
+		}
+		if origin == dashboardOrigin {
+			exposed := strings.Split(h.Get("Access-Control-Expose-Headers"), ", ")
+			if h.Get("Access-Control-Allow-Origin") != origin || !slices.Contains(exposed, "Nexus-Definition-Version") || !slices.Contains(exposed, "Retry-After") {
+				t.Fatal("allowlisted dashboard cannot read invocation metadata")
+			}
+		} else if h.Get("Access-Control-Allow-Origin") != "" || h.Get("Access-Control-Expose-Headers") != "" {
+			t.Fatal("unexpected cross-origin access to invocation metadata")
+		}
+	}
+	doc := call("GET", base+"/openapi", scoped, nil, 200)
+	for _, part := range []string{"paths", "/functions/double", "post", "responses", "200", "headers", "Nexus-Definition-Version"} {
+		doc, _ = doc[part].(obj)
+		if doc == nil {
+			t.Fatalf("function response contract missing %s", part)
+		}
+	}
+	headerSchema, _ := doc["schema"].(obj)
+	if doc["required"] != true || headerSchema["type"] != "integer" {
+		t.Fatal("function response contract must require an integer definition version")
+	}
 	t.Setenv("NEXUS_WORKER_BINARY", "")
 	call("POST", base+"/functions/double", scoped, args, 503)
 	call("POST", base+"/schema/plan", key, obj{"base_version": 1, "spec": spec}, 200)
@@ -116,9 +159,7 @@ func TestFunctionHTTP(t *testing.T) {
 		t.Fatalf("mode after failed freeze: %v", mode)
 	}
 	t.Setenv("NEXUS_WORKER_BINARY", worker)
-	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "42" {
-		t.Fatal("incorrect result")
-	}
+	checkResult("42", "1", dashboardOrigin)
 	call("POST", base+"/functions/double", reader, args, 403)
 	call("POST", base+"/functions/other", scoped, args, 403)
 	call("POST", base+"/functions/double", scoped, map[string]any{"args": []string{}}, 400)
@@ -134,9 +175,7 @@ func TestFunctionHTTP(t *testing.T) {
 	call("POST", base+"/freeze", key, obj{}, 200)
 	t.Setenv("NEXUS_WORKER_BINARY", worker)
 	call("POST", base+"/schema", key, map[string]any{"base_version": 1, "spec": spec}, 409)
-	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "42" {
-		t.Fatal("frozen project invocation failed")
-	}
+	checkResult("42", "1", "https://unlisted.example.test")
 
 	// Replace multiplier 2 with 3 in a signed release, keeping the calling key
 	// and logical function name stable across the update.
@@ -158,9 +197,7 @@ func TestFunctionHTTP(t *testing.T) {
 	}
 	deploy := project["deploy_key"].(string)
 	call("POST", base+"/releases", deploy, envelope, 200)
-	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "63" {
-		t.Fatal("signed function replacement did not take effect")
-	}
+	checkResult("63", "2", dashboardOrigin)
 
 	// Replace a legacy module with a guarded expression under the existing key.
 	spec["functions"] = obj{"double": obj{"arity": 1, "expression": "require(arg0 > 0, arg0 * 4)"}}
@@ -174,8 +211,6 @@ func TestFunctionHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	call("POST", base+"/releases", deploy, envelope, 200)
-	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "84" {
-		t.Fatal("signed expression replacement did not take effect")
-	}
+	checkResult("84", "3", "")
 	call("POST", base+"/functions/double", scoped, obj{"args": []string{"0"}}, 422)
 }

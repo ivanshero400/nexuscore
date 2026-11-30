@@ -371,3 +371,19 @@ git archive 04df206 | tar -x -C "$previous_source"
 (cd "$previous_source" && go build -o "$previous_worker" ./cmd/nexus-worker)
 python3 tests/run_function_preflight.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --previous-core "$previous_core" --previous-worker "$previous_worker" --output .nexus/function-preflight-upgrade.json
 ```
+
+### Function calls during a signed rollout
+
+On Linux, use a local Docker daemon with a cached `postgres:17-alpine` image. From the repository root run
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+go build -o .nexus/function-signer ./cmd/nexus-sign
+python3 tests/run_function_rollout.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --output .nexus/function-rollout.json
+```
+
+The test starts two loopback API processes connected to one disposable PostgreSQL instance. Its temporary launcher holds one admitted call per process at worker startup. After the signed formula update is acknowledged, the test releases the workers and compares their results and `Nexus-Definition-Version` headers to fresh requests. It also checks a busy WebAssembly update, a replayed deployment receipt, the project's row and its version history.
+
+A second project applies six signed changes under traffic with one client per replica. In each window, the runner measures invocation latency and records calls completed before release dispatch, calls overlapping the HTTP release request, and calls started after acknowledgement. All timings use the local client's monotonic clock. The workload measures revision consistency during publication.

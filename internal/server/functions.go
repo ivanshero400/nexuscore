@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -159,6 +160,23 @@ func releaseWorker(project string) {
 	defer runningFunctions.Unlock()
 	delete(runningFunctions.projects, project)
 }
+
+const definitionVersionHeader = "Nexus-Definition-Version"
+
+type functionResponse struct {
+	result  wasmfunc.Result
+	version int
+}
+
+func (v functionResponse) WriteHTTP(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set(definitionVersionHeader, strconv.Itoa(v.version))
+	if exposed := h.Get("Access-Control-Expose-Headers"); exposed != "" {
+		h.Set("Access-Control-Expose-Headers", exposed+", "+definitionVersionHeader)
+	}
+	respond(w, http.StatusOK, v.result)
+}
+
 func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error) {
 	name := r.PathValue("name")
 	project := r.PathValue("id")
@@ -184,6 +202,7 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 		return nil, fail(429, "worker_busy", "The function concurrency limit has been reached.")
 	}
 	defer releaseWorker(project)
+	var version int
 	value, e := a.transaction(r, false, func(t *sql.Tx, s state) (any, error) {
 		fn, ok := s.Spec.Functions[name]
 		if !ok {
@@ -195,6 +214,7 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 		if e := audit(r.Context(), t, "function.requested "+name); e != nil {
 			return nil, e
 		}
+		version = s.Version
 		return fn, nil
 	})
 	if e != nil {
@@ -220,5 +240,5 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 	if e != nil {
 		return nil, fail(422, "function_failed", "The isolated worker rejected this call.")
 	}
-	return result, nil
+	return functionResponse{result: result, version: version}, nil
 }

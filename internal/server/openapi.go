@@ -165,7 +165,14 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 			integerString := obj{"type": "string", "pattern": "^[+-]?[0-9]+$", "description": "Signed 64-bit decimal integer"}
 			input := obj{"type": "object", "additionalProperties": false, "required": []string{"args"}, "properties": obj{"args": obj{"type": "array", "minItems": fn.Arity, "maxItems": fn.Arity, "items": integerString}}}
 			output := obj{"type": "object", "required": []string{"result"}, "properties": obj{"result": integerString}}
-			paths["/functions/"+name] = obj{"post": contract("run_function_"+name, output, input)}
+			operation := contract("run_function_"+name, output, input)
+			success := operation["responses"].(obj)["200"].(obj)
+			success["headers"] = obj{definitionVersionHeader: obj{
+				"description": "Project definition version selected for this invocation.",
+				"required":    true,
+				"schema":      obj{"type": "integer", "minimum": 0},
+			}}
+			paths["/functions/"+name] = obj{"post": operation}
 		}
 		return obj{"openapi": "3.1.0", "info": obj{"title": "NexusCore project API", "version": strconv.Itoa(s.Version)}, "servers": []obj{{"url": "/v1/projects/" + r.PathValue("id")}}, "paths": paths, "security": []obj{{"bearer": []string{}}}, "components": obj{"schemas": models, "responses": obj{"TooManyRequests": rateLimitResponse()}, "securitySchemes": obj{"bearer": obj{"type": "http", "scheme": "bearer"}}}}, nil
 	})
