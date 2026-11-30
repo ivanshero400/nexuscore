@@ -48,3 +48,5 @@ Compute HMAC-SHA-256 with the decoded shared secret. Compare `v1=` followed by t
 ## Reproduce acceptance
 
 Run `go test ./cmd/nexus-webhook`, build the worker, start a disposable local NexusCore instance, export `NEXUS_URL` and `NEXUS_ADMIN_TOKEN`, and execute `python3 tests/jobs.py`. If the worker binary is elsewhere, set `NEXUS_WEBHOOK_BIN` to its path. The acceptance script uses two test projects, races independent claimers, exercises retry and channel authorization, and verifies an actual HTTP delivery to an ephemeral loopback receiver. Run `python3 tests/files.py` on the same disposable setup to verify private file roles, byte and count quotas, concurrent uploads and isolation.
+
+To exercise a crash after a receiver commits its effect, run the [worker recovery test](../tests/README.md#webhook-worker-recovery-and-dispatch-delay). It launches the released worker twice against a disposable queue and checks the repeated delivery ID against a durable receiver ledger.

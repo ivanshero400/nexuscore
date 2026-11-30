@@ -23,6 +23,19 @@
 
 The high water mark at 3,000 offered requests/s included substantial load-generator shedding. The stages lasted 20 seconds each and shared hardware with other processes. The raw reports contain latency distributions, process CPU, RSS, observed database connections, request mix and timings. The queue timing in these reports describes the load generator. Measure worker dispatch lag separately for a deployment's real background workload. [Final binary](load-final-binary.json) · [Compose candidate](load-release.json) · [Baseline and pool tuning](verification.md)
 
+### Webhook delivery after worker loss
+
+A follow-up on Linux AMD64 ran the release candidate core and webhook worker against a fresh PostgreSQL 17 container with a temporary in-memory filesystem. The local receiver committed each effect to a SQLite file. After it committed the first delivery, the test killed the worker before it received the HTTP acknowledgment. The replacement delivered all 96 other jobs before retrying the interrupted job. That retry arrived 61.083 seconds after the first delivery. The receiver verified 98 signatures and recorded 97 unique effects. Its primary key on the delivery ID prevented a second effect.
+
+| Cohort | Jobs | P50 | P95 | P99 |
+|---|---:|---:|---:|---:|
+| Immediately eligible backlog | 64 | 353.086 ms | 490.814 ms | 498.585 ms |
+| Scheduled two seconds ahead | 32 | 549.063 ms | 591.674 ms | 594.355 ms |
+
+A second run on another fresh cluster repeated the 98 signed deliveries and 97 unique effects. Its interrupted delivery returned after 60.758 seconds. Its immediate and delayed cohorts had P95 dispatch times of 320.829 ms and 446.338 ms. A separate cancellation during an active run removed the owned worker processes, core and database container.
+
+Times run from the database's recorded eligibility time to arrival at the HTTP handler. They include the worker's polling interval, queue backlog and loopback transport. This single-worker recovery measurement covers one burst on a shared host. [Measured JSON](queue-recovery.json) · [Reproduce the experiment](../tests/README.md#webhook-worker-recovery-and-dispatch-delay)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

@@ -1,0 +1,30 @@
+{
+  "measured_at_utc": "2026-11-30T01:04:34.953001+00:00",
+  "workload": "One replacement webhook worker, 64 queued jobs and 32 jobs delayed by 2 s on loopback",
+  "metric": "PostgreSQL available_at to receiver HTTP handler entry, nearest-rank milliseconds",
+  "dispatch_ms": {
+    "immediate": {
+      "count": 64,
+      "min": 201.231,
+      "p50": 353.086,
+      "p95": 490.814,
+      "p99": 498.585,
+      "max": 498.585
+    },
+    "delayed": {
+      "count": 32,
+      "min": 505.047,
+      "p50": 549.063,
+      "p95": 591.674,
+      "p99": 594.355,
+      "max": 594.355
+    }
+  },
+  "signed_deliveries": 98,
+  "unique_receiver_effects": 97,
+  "interrupted_job": {
+    "delivery_attempts": 2,
+    "committed_receiver_effects": 1,
+    "redelivery_seconds": 61.083
+  }
+}

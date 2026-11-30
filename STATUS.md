@@ -12,6 +12,7 @@
 - File storage and private S3-compatible mirroring, durable queues and signed outgoing webhooks. The core supports selective SSE invalidations, declarative functions executed by a separate Linux WASM worker, and pg-backed business transactions.
 - The store, social, booking, ride and knowledge examples use only public APIs and project definitions. Every example was tested before and after freeze. A separately built UI and two SDKs read the same projected data.
 - Clean Compose install, real persistence across container recreation, backup recovery into an isolated cluster, interruption during a write and continuation from the previous committed state were tested. The ARM64 binaries were cross-compiled. Runtime verification used Linux amd64.
+- A replacement webhook worker drained 96 other jobs during an outstanding lease, then redelivered the interrupted job with the same ID. The receiver committed its effect once. [Recovery and measured dispatch delay](reports/release.md#webhook-delivery-after-worker-loss)
 
 ## Deployment-specific validation
 

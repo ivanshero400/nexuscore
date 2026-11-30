@@ -53,3 +53,16 @@ Run `python3 tests/notifications.py --mailbox "$NEXUS_AUTH_DEV_MAILBOX"` on a di
 | [Project CLI](../docs/cli.md) | Run `go test ./cmd/nexusctl`. For live API acceptance, start the disposable local API and run `python3 cmd/nexusctl/test_live.py` with the local admin key, URL, `NEXUSCTL_BIN`, `NEXUS_SIGN_BIN` and `NEXUS_SIGNING_KEY_FILE` matching the instance’s disposable trust key. |
 | [Scoped queries and cursor pages](../docs/query.md) | Run `python3 tests/query.py --base "$NEXUS_URL" --mailbox "$NEXUS_AUTH_DEV_MAILBOX"` using the same private mailbox as the disposable API. |
 | [In-app notifications and email](../docs/notifications.md) | Run the TLS SMTP acceptance above to check independent real sessions and a local mail receiver. |
+
+### Webhook worker recovery and dispatch delay
+
+On Linux with Python 3.10+, Docker and the local `postgres:17-alpine` image, run the following from the repository root. Allow about 90 seconds for the real 60-second lease and fixture setup.
+
+```sh
+bin_dir=$(mktemp -d)
+go build -o "$bin_dir/nexus" ./cmd/nexus
+go build -o "$bin_dir/nexus-webhook" ./cmd/nexus-webhook
+python3 tests/run_queue_recovery.py --core "$bin_dir/nexus" --worker "$bin_dir/nexus-webhook"
+```
+
+The runner starts its own PostgreSQL container and core on ephemeral loopback ports. The test receiver commits a delivery ID in SQLite, then withholds the HTTP acknowledgment while the test kills the worker. A replacement processes a backlog of 64 immediately eligible jobs and 32 delayed by two seconds. The test checks each signed payload and the final queue status through HTTP. It verifies that the interrupted job reaches the receiver twice and commits one effect. The JSON reports elapsed time between those two arrivals and nearest-rank dispatch percentiles for each cohort. Dispatch delay includes backlog, worker polling and local HTTP transit. Use `--output PATH` to save the JSON.
