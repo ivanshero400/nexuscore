@@ -164,7 +164,7 @@ func validateDefinitionModules(spec Definition) error {
 	}
 	return validateFunctions(spec.Functions)
 }
-func check(s state, base int, newSpec Definition) ([]string, string, error) {
+func check(r *http.Request, s state, base int, newSpec Definition) ([]string, string, error) {
 	if base != s.Version {
 		return nil, "", fail(409, "version_conflict", "Fetch the current version and plan the change again.")
 	}
@@ -176,6 +176,9 @@ func check(s state, base int, newSpec Definition) ([]string, string, error) {
 		return nil, "", e
 	}
 	if e = validateDefinitionModules(newSpec); e != nil {
+		return nil, "", e
+	}
+	if e = preflightFunctions(r, s.Spec.Functions, newSpec.Functions); e != nil {
 		return nil, "", e
 	}
 	oldAuto, _ := release.Digest([]any{s.Spec.Triggers, s.Spec.Schedules})
@@ -244,7 +247,7 @@ func (a *API) change(r *http.Request, c store.Credential) (any, error) {
 		if s.Mode != "development" && !dry {
 			return nil, fail(409, "production_frozen", "Submit a signed release through the deployment endpoint.")
 		}
-		diff, digest, e := check(s, *p.BaseVersion, *p.Spec)
+		diff, digest, e := check(r, s, *p.BaseVersion, *p.Spec)
 		if e != nil {
 			return nil, e
 		}
@@ -281,6 +284,12 @@ func (a *API) freeze(r *http.Request, c store.Credential) (any, error) {
 	return a.transaction(r, true, func(t *sql.Tx, s state) (any, error) {
 		if s.Mode == "production" {
 			return s, nil
+		}
+		if e := validateFunctions(s.Spec.Functions); e != nil {
+			return nil, e
+		}
+		if e := preflightFunctions(r, nil, s.Spec.Functions); e != nil {
+			return nil, e
 		}
 		s.Mode = "production"
 		if _, e := t.ExecContext(r.Context(), "UPDATE nexus.state SET mode='production' WHERE singleton"); e != nil {

@@ -499,6 +499,7 @@
       "For the standard Linux Compose image, configure NEXUS_WORKER_BINARY=/usr/local/bin/nexus-worker in the private operator .env and run docker compose up -d --no-build core.",
       "Read the complete development definition using the editor credential. Merge functions.quote, then plan it against the current revision.",
       "After a successful review, POST the same full definition and base_version to /schema.",
+      "For WebAssembly, run matching versions of the API and the configured Linux worker. Plan and apply compile each new or changed module in isolation and check its run signature without executing the function. Portable import and signed updates use the same check. The first freeze checks every installed module, including legacy definitions.",
       "For MCP, call guide with {\"topic\":\"functions\"}, then use plan_schema/apply_schema as an editor. Call run_function with {\"name\":\"quote\",\"args\":[\"3\"]} using the scoped invocation credential.",
       "From a trusted server, set NEXUS_URL, NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY. The Python SDK invocation is NexusClient.from_env().function(\"quote\", [\"3\"]).",
       "TypeScript callers can pass an AbortSignal to client.runFunction(name, args, signal). If the core observes the request cancellation during invocation, it stops the worker and releases the slot. A calculation that already finished may have lost its response. Each admitted attempt that reached worker invocation has its own function.requested audit entry."
@@ -540,6 +541,12 @@
         },
         "errors": {
           "invalid_function": "invalid declaration",
+          "function_abi_mismatch": "HTTP 400. Export a function named run with exactly the declared number of i64 parameters and one i64 result.",
+          "function_invalid_module": "HTTP 400. Check the module against the supported WebAssembly profile and memory limit.",
+          "worker_busy": "HTTP 429. Retry the same plan after the worker slot is free.",
+          "worker_disabled": "HTTP 503. Configure the worker to validate new or changed WebAssembly.",
+          "worker_unavailable": "HTTP 503. Check the worker executable, version and isolation settings.",
+          "function_validation_timeout": "HTTP 503. Validation exceeded the shared time budget. Retry with backoff and review the module size and host load.",
           "function_conflict": "expression and WebAssembly supplied together",
           "function_invalid_expression": "malformed expression or out-of-range literal",
           "function_capability_denied": "unavailable operator, capability, name, or argument outside declared arity",

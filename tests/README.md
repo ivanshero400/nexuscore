@@ -347,3 +347,27 @@ python3 tests/run_function_disconnect.py --core .nexus/function-core --worker .n
 The runner starts a private database and two frozen projects. It sends a complete HTTP request, confirms that the worker is running, then closes the client's connection. It measures how long the worker takes to exit and how soon the same project can complete another call. A connected request to the same function tests the normal deadline. The report includes per-project cancellation counters, audit counts and checks on the stored rows and schemas.
 
 Run the TypeScript transport tests with `node --test sdk/typescript/run-function.test.mjs` using Node 24. The tests exercise the SDK against a loopback HTTP listener and verify its transport deadline with a controlled timer.
+
+### WebAssembly signature checks before publication
+
+On Linux, use the same local PostgreSQL Docker image and Go toolchain as the worker recovery test. The following commands run the draft, portable import and signed update checks on a disposable instance.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+go build -o .nexus/function-signer ./cmd/nexus-sign
+python3 tests/run_function_preflight.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --output .nexus/function-preflight.json
+```
+
+For the upgrade checks, build the previous core and worker from a Git checkout containing revision `04df206`. The runner uses the previous core to create a historical development definition. The current core then checks the existing declaration on first freeze and accepts its correction. A separate database checks the current API with the previous worker and records the HTTP responses for both WebAssembly and expression functions.
+
+```sh
+previous_source=$(mktemp -d)
+previous_core="$PWD/.nexus/function-previous-core"
+previous_worker="$PWD/.nexus/function-previous-worker"
+git archive 04df206 | tar -x -C "$previous_source"
+(cd "$previous_source" && go build -o "$previous_core" ./cmd/nexus)
+(cd "$previous_source" && go build -o "$previous_worker" ./cmd/nexus-worker)
+python3 tests/run_function_preflight.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --previous-core "$previous_core" --previous-worker "$previous_worker" --output .nexus/function-preflight-upgrade.json
+```

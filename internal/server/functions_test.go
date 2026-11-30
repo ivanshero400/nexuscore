@@ -89,12 +89,32 @@ func TestFunctionHTTP(t *testing.T) {
 	defer call("PATCH", base, "test-only-root", map[string]string{"status": "archived"}, 200)
 	f := map[string]any{"arity": 1, "module": "AGFzbQEAAAABBgFgAX4BfgMCAQAHBwEDcnVuAAAKCQEHACAAQgJ+Cw==", "sha256": "78f8927fa9b304bc2c57e8d6eb10d5a6e310dc69e7953d0013ea5fbf90a87bb0"}
 	spec := map[string]any{"resources": []any{}, "functions": map[string]any{"double": f}}
-	call("POST", base+"/schema", key, map[string]any{"base_version": 0, "spec": spec}, 200)
+	t.Setenv("NEXUS_WORKER_BINARY", "")
+	proposal := obj{"base_version": 0, "spec": spec}
+	if got := call("POST", base+"/schema", key, proposal, 503)["error"].(map[string]any)["code"]; got != "worker_disabled" {
+		t.Fatalf("install without validator: %v", got)
+	}
+	t.Setenv("NEXUS_WORKER_BINARY", filepath.Join(t.TempDir(), "absent-worker"))
+	if got := call("POST", base+"/schema/plan", key, proposal, 503)["error"].(map[string]any)["code"]; got != "worker_unavailable" {
+		t.Fatalf("plan with unavailable validator: %v", got)
+	}
+	t.Setenv("NEXUS_WORKER_BINARY", worker)
+	call("POST", base+"/schema", key, proposal, 200)
 	scoped := call("POST", base+"/keys", key, map[string]string{"role": "function:double"}, 200)["key"].(string)
 	reader := call("POST", base+"/keys", key, map[string]string{"role": "reader"}, 200)["key"].(string)
 	args := map[string]any{"args": []string{"21"}}
 	t.Setenv("NEXUS_WORKER_BINARY", "")
 	call("POST", base+"/functions/double", scoped, args, 503)
+	call("POST", base+"/schema/plan", key, obj{"base_version": 1, "spec": spec}, 200)
+	if v := call("POST", base+"/schema", key, obj{"base_version": 1, "spec": spec}, 200)["version"]; v != float64(1) {
+		t.Fatalf("unchanged definition advanced to %v", v)
+	}
+	if got := call("POST", base+"/freeze", key, obj{}, 503)["error"].(map[string]any)["code"]; got != "worker_disabled" {
+		t.Fatalf("first freeze without validator: %v", got)
+	}
+	if mode := call("GET", base+"/schema", key, nil, 200)["mode"]; mode != "development" {
+		t.Fatalf("mode after failed freeze: %v", mode)
+	}
 	t.Setenv("NEXUS_WORKER_BINARY", worker)
 	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "42" {
 		t.Fatal("incorrect result")
@@ -110,6 +130,9 @@ func TestFunctionHTTP(t *testing.T) {
 	call("POST", base+"/schema/plan", key, map[string]any{"base_version": 1, "spec": spec}, 400)
 	f["sha256"] = "78f8927fa9b304bc2c57e8d6eb10d5a6e310dc69e7953d0013ea5fbf90a87bb0"
 	frozen := call("POST", base+"/freeze", key, map[string]any{}, 200)
+	t.Setenv("NEXUS_WORKER_BINARY", "")
+	call("POST", base+"/freeze", key, obj{}, 200)
+	t.Setenv("NEXUS_WORKER_BINARY", worker)
 	call("POST", base+"/schema", key, map[string]any{"base_version": 1, "spec": spec}, 409)
 	if out := call("POST", base+"/functions/double", scoped, args, 200); out["result"] != "42" {
 		t.Fatal("frozen project invocation failed")

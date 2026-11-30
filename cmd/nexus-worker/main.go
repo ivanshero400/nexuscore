@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
 	"nexuscore/internal/formula"
 	"nexuscore/internal/wasmfunc"
 )
@@ -56,24 +55,11 @@ func evaluate(ctx context.Context, j job) (int64, error) {
 		}
 		return n, nil
 	}
-	if err := wasmfunc.CheckSections(j.Module); err != nil {
-		return 0, err
-	}
-	config := wazero.NewRuntimeConfigInterpreter().WithCoreFeatures(api.CoreFeaturesV1).WithMemoryLimitPages(maxPages).WithCloseOnContextDone(true)
-	r := wazero.NewRuntimeWithConfig(ctx, config)
+	r := newRuntime(ctx)
 	defer r.Close(ctx)
-	module, err := r.CompileModule(ctx, j.Module)
+	module, err := compileScalar(ctx, r, j.Module, len(j.Args))
 	if err != nil {
-		return 0, errors.New("invalid or oversized module")
-	}
-	fn := module.ExportedFunctions()["run"]
-	if fn == nil || len(fn.ParamTypes()) != len(j.Args) || len(fn.ResultTypes()) != 1 || fn.ResultTypes()[0] != api.ValueTypeI64 {
-		return 0, errors.New("expected run(i64...) returning i64")
-	}
-	for _, p := range fn.ParamTypes() {
-		if p != api.ValueTypeI64 {
-			return 0, errors.New("run parameters must be i64")
-		}
+		return 0, err
 	}
 	instance, err := r.InstantiateModule(ctx, module, wazero.NewModuleConfig().WithStartFunctions())
 	if err != nil {
@@ -89,11 +75,14 @@ func evaluate(ctx context.Context, j job) (int64, error) {
 	}
 	return int64(result[0]), nil
 }
-func runChild() error {
+func readIsolatedRequest() ([]byte, error) {
 	if err := childLimits(); err != nil {
-		return wasmfunc.ErrUnavailable
+		return nil, wasmfunc.ErrUnavailable
 	}
-	raw, err := limited(os.Stdin, 2*wasmfunc.MaxModule)
+	return limited(os.Stdin, 2*wasmfunc.MaxModule)
+}
+func runChild() error {
+	raw, err := readIsolatedRequest()
 	if err != nil {
 		return err
 	}
@@ -162,6 +151,20 @@ func main() {
 		case errors.Is(err, wasmfunc.ErrPrecondition):
 			os.Exit(wasmfunc.PreconditionExit)
 		case errors.Is(err, wasmfunc.ErrUnavailable):
+			os.Exit(wasmfunc.UnavailableExit)
+		}
+	} else if len(os.Args) == 2 && os.Args[1] == wasmfunc.ValidationChild {
+		err = runValidation()
+		switch {
+		case errors.Is(err, wasmfunc.ErrABIMismatch):
+			os.Exit(wasmfunc.ABIMismatchExit)
+		case errors.Is(err, wasmfunc.ErrInvalidModule):
+			os.Exit(wasmfunc.InvalidModuleExit)
+		case errors.Is(err, wasmfunc.ErrCapabilityDenied):
+			os.Exit(wasmfunc.CapabilityDeniedExit)
+		case errors.Is(err, context.DeadlineExceeded):
+			os.Exit(wasmfunc.ValidationTimeoutExit)
+		case err != nil:
 			os.Exit(wasmfunc.UnavailableExit)
 		}
 	} else {

@@ -160,7 +160,7 @@ func applyRemoval(ctx context.Context, t *sql.Tx, s state, spec Definition, v re
 }
 
 func applySignedDefinition(r *http.Request, t *sql.Tx, s state, base int, target Definition) (state, error) {
-	_, digest, err := check(s, base, target)
+	_, digest, err := check(r, s, base, target)
 	if err == nil {
 		return apply(r.Context(), t, s, target, digest)
 	}

@@ -127,42 +127,56 @@ func Invoke(ctx context.Context, exe string, j Job) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, j.Timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, Child)
-	cmd.Env = []string{"GOMAXPROCS=1", "GOMEMLIMIT=64MiB"}
-	cmd.Stdin = bytes.NewReader(payload)
-	var out output
-	cmd.Stdout = &out
-	if err := cmd.Start(); err != nil {
-		if ctx.Err() != nil {
-			return result, ctx.Err()
-		}
-		return result, ErrUnavailable
-	}
-	if err := cmd.Wait(); err != nil {
-		if ctx.Err() != nil {
-			return result, ctx.Err()
+	raw, err := workerRequest(ctx, exe, Child, j.Timeout, payload)
+	if err != nil {
+		if errors.Is(err, ErrUnavailable) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return result, err
 		}
 		var failure *exec.ExitError
-		if errors.As(err, &failure) {
-			code := failure.ExitCode()
-			switch {
-			case code == UnavailableExit || workerInterrupted(failure.ProcessState):
-				return result, ErrUnavailable
-			case j.Expression != "" && code == ArithmeticExit:
+		if j.Expression != "" && errors.As(err, &failure) {
+			switch failure.ExitCode() {
+			case ArithmeticExit:
 				return result, ErrArithmetic
-			case j.Expression != "" && code == PreconditionExit:
+			case PreconditionExit:
 				return result, ErrPrecondition
 			}
 		}
 		return result, errors.New("worker rejected the module, arguments or resource usage")
 	}
-	if err := json.Unmarshal(out.buf.Bytes(), &result); err != nil {
+	if err := json.Unmarshal(raw, &result); err != nil {
 		return result, errors.New("invalid worker response")
 	}
 	if _, err := strconv.ParseInt(result.Value, 10, 64); err != nil {
 		return result, errors.New("invalid worker result")
 	}
 	return result, nil
+}
+
+// workerRequest runs a single bounded child protocol. Only its caller maps
+// protocol-specific exit codes or interprets stdout.
+func workerRequest(ctx context.Context, exe, selector string, timeout time.Duration, payload []byte) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, selector)
+	cmd.Env = []string{"GOMAXPROCS=1", "GOMEMLIMIT=64MiB"}
+	cmd.Stdin = bytes.NewReader(payload)
+	var out output
+	cmd.Stdout = &out
+	if err := cmd.Start(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, ErrUnavailable
+	}
+	if err := cmd.Wait(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var failure *exec.ExitError
+		if errors.As(err, &failure) && (failure.ExitCode() == UnavailableExit || workerInterrupted(failure.ProcessState)) {
+			return nil, ErrUnavailable
+		}
+		return nil, err
+	}
+	return out.buf.Bytes(), nil
 }

@@ -199,7 +199,7 @@ func (a *API) importProject(r *http.Request, c store.Credential) (any, error) {
 		if s.Version != 0 || len(s.Spec.Resources) > 0 {
 			return transferOccupied
 		}
-		_, digest, e := check(s, 0, bundle.Spec)
+		_, digest, e := check(r, s, 0, bundle.Spec)
 		if e != nil {
 			return e
 		}

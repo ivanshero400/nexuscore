@@ -314,3 +314,18 @@ The recorded run used a disposable PostgreSQL instance, two frozen projects and 
 The PostgreSQL-backed Go suite passed 234 tests and subtests. Race checks passed for the server, worker supervisor, formula, workflow and worker executable packages. Two TypeScript SDK transport tests passed, as did strict type checking and `go vet ./...`. A frozen pricing function again returned 375 through both HTTP and MCP. The rebuilt local preview retained its original database and store data.
 
 [Measurements](function-disconnect.json) · [Reproduction commands](../tests/README.md#client-disconnect-during-function-execution) · [Function guide](../docs/worker.md)
+
+## WebAssembly signature checks before publication
+
+Revision `04df206` accepted a change declaring two arguments for a valid doubling module that exports `run(i64) -> i64`. Both planning and applying returned HTTP 200, and the installed revision advanced from 1 to 2. The online compiler now has an isolated worker compile the proposed bytes and verify the exported signature. This phase finishes before the module is instantiated or called. Projects can still test the business result by invoking the accepted function in development.
+
+| Public API check on disposable PostgreSQL | Observed outcome |
+| --- | --- |
+| Submit the mismatched declaration to plan, apply, fresh portable import and a correctly signed production update | Each returned HTTP 400 with `function_abi_mismatch`. The frozen source stayed at revision 1 and its original scoped call still returned 42. The import destination stayed at revision 0. |
+| Submit a valid update signed for the same base | HTTP 200 at revision 2. The added function returned −14 for −7. A valid module containing an infinite loop also passed compilation. |
+| Open the previous core's development project on the current core and freeze it | The first freeze rejected the existing mismatch. Correcting the argument count preserved the module bytes and seed row. The following freeze succeeded and the function returned 42. |
+| Pair the current core with the previous worker executable | Plan and apply of a correct new WebAssembly definition returned `503 worker_unavailable` and the project stayed at revision 0. A second frozen project successfully invoked its integer expression. |
+
+All 249 PostgreSQL-backed Go tests and subtests passed. The server, worker supervisor, formula, workflow and worker executable packages passed race testing. `go vet ./...` passed. The HTTP disconnect and HTTP/MCP pricing regressions passed. In the rebuilt private preview, the packaged worker accepted the single-argument signature and rejected the two-argument declaration. The original database container, store schema and sample product were preserved. HTTP and MCP returned identical function guidance.
+
+[Recorded results](function-preflight.json) · [Reproduction commands](../tests/README.md#webassembly-signature-checks-before-publication) · [Module authoring guide](../docs/worker.md#publish-a-webassembly-module)

@@ -68,6 +68,8 @@ The workflow compiler also reports `400 workflow_conflict` when two adjacent upd
 | HTTP | Code | Action |
 | --- | --- | --- |
 | 400 | `invalid_function` | Check the function name, arity and declaration. |
+| 400 | `function_abi_mismatch` | Export `run` with the declared number of i64 parameters and exactly one i64 result. |
+| 400 | `function_invalid_module` | Rebuild the module for the supported WebAssembly profile and memory limit. |
 | 400 | `function_conflict` | Choose a single representation for this function. |
 | 400 | `function_invalid_expression` | Check the grammar and numeric literal range. |
 | 400 | `function_limit` | Reduce expression size, depth or node count. |
@@ -79,6 +81,7 @@ The workflow compiler also reports `400 workflow_conflict` when two adjacent upd
 | 422 | `function_failed` / `function_timeout` | Inspect the module and its resource requirements in development. |
 | 429 | `worker_busy` | Retry with bounded backoff. |
 | 503 | `worker_disabled` | Configure the isolated worker on the API host. |
+| 503 | `function_validation_timeout` | Retry validation with backoff. Check the module size and host load if it keeps timing out. |
 | 503 | `worker_unavailable` | Retry the pure calculation with backoff. On repeated failures, check that the installed executable can start and that its Linux isolation limits can be applied. |
 
 A valid invocation can fail if the host stops its worker process. Schema and data access can remain healthy throughout the interruption. After restoring the worker at its configured path, repeat the same call using the original project credential. Each admitted attempt can create a separate invocation audit event. The API process can start a replacement worker on the next call.
@@ -100,7 +103,9 @@ Add this fragment to the project definition in development. The example exports 
 }
 ```
 
-Send this definition through the same schema plan and apply calls used for tables. The plan checks bounded module framing, digest, size, permitted sections and declared argument count. The worker completes Wasm validation and checks the exported function signature before execution.
+Send this definition through the schema plan and apply calls used for tables. Both calls check framing, digest, size and permitted sections. For a new or changed module, the configured Linux worker compiles the bytes and verifies that `run` takes the declared number of i64 parameters and returns one i64. Validation finishes before instantiation or execution. Signed updates and portable imports enforce the same check. An unsuccessful check leaves the installed revision available.
+
+Install the API and worker from the same build. A first freeze also checks all modules already installed in development. Reads, unrelated schema changes, signed receipt replays and repeats of an existing freeze use the installed definition without starting a validator. The API shares its worker slots with validation and gives the modules in one request a combined one-second budget. The offline CLI checks the definition structure. Use the online schema plan for the isolated compilation check, then invoke the function with representative business inputs in development.
 
 Issue a key through the editor endpoint `POST /v1/projects/{id}/keys` with `{"role":"function:double"}`. That key can invoke this named function. The project editor can invoke all project functions. The HTTP input and result use decimal strings to preserve all signed 64-bit values in JavaScript.
 

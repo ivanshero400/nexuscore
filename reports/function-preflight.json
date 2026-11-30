@@ -1,0 +1,72 @@
+{
+  "started_utc": "2026-11-30T15:51:05.851747+00:00",
+  "binary_sha256": {
+    "core": "8ecdc5a38c2a58051e0426468329134755d8f9a41e2edff127574ff3b7eab36f",
+    "worker": "dad5f3001f28e04738e0c5ea8595de8e77e6e4ce7f0d9bc4ad6b785e3bb3e51f",
+    "signer": "3699568db40294d1d2729b86e733238e29def60b49c41e62d2282697bff314d6",
+    "previous_core": "edc123844d2e130d1cb577e039c4386c233bf749408861cde6c08584a3a67fb2",
+    "previous_worker": "50c02430030626276508680aea1078dd37f6c5876b9609b6f2d2069103ec1355"
+  },
+  "verification_elapsed_ms": 8329.074,
+  "draft_plan": {
+    "http": 400,
+    "code": "function_abi_mismatch"
+  },
+  "draft_apply": {
+    "http": 400,
+    "code": "function_abi_mismatch"
+  },
+  "portable_import": {
+    "http": 400,
+    "code": "function_abi_mismatch"
+  },
+  "unchanged_import_target_version": 0,
+  "signed_rejection": {
+    "http": 400,
+    "code": "function_abi_mismatch"
+  },
+  "unchanged_base_version": 1,
+  "valid_signed_http": 200,
+  "installed_version": 2,
+  "original_result_for_21": "42",
+  "new_result_for_minus_7": "-14",
+  "deadline_module_declared": true,
+  "deadline_http_invocations": 0,
+  "existing_rows_verified": 1,
+  "legacy_upgrade": {
+    "previous_core_sha256": "edc123844d2e130d1cb577e039c4386c233bf749408861cde6c08584a3a67fb2",
+    "original_mode": "development",
+    "original_version": 1,
+    "freeze_rejection": {
+      "http": 400,
+      "code": "function_abi_mismatch"
+    },
+    "repaired_version": 2,
+    "promoted_mode": "production",
+    "module_unchanged": true,
+    "result_for_21": "42",
+    "existing_rows_verified": 1
+  },
+  "mixed_worker": {
+    "wasm": {
+      "plan": {
+        "http": 503,
+        "code": "worker_unavailable",
+        "elapsed_ms": 11.489
+      },
+      "apply": {
+        "http": 503,
+        "code": "worker_unavailable",
+        "elapsed_ms": 4.736
+      }
+    },
+    "unchanged_wasm_project_version": 0,
+    "expression": {
+      "version": 1,
+      "mode": "production",
+      "http": 200,
+      "result_for_21": "42",
+      "invocation_ms": 5.922
+    }
+  }
+}

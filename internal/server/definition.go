@@ -9,8 +9,8 @@ import (
 	"nexuscore/internal/engine"
 )
 
-// ValidateDefinition checks a complete standalone description with the same
-// data, permission, function and workflow rules used when planning changes.
+// ValidateDefinition performs the offline checks for a complete description.
+// The online schema compiler also verifies changed WebAssembly in a worker.
 func ValidateDefinition(source []byte) error {
 	d := json.NewDecoder(bytes.NewReader(source))
 	d.UseNumber()

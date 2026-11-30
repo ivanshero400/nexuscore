@@ -35,6 +35,7 @@
 - A project can publish guarded integer formulas as isolated functions and call them from an application backend via HTTP or through MCP. The compiler rejects forbidden capabilities and provable contradictions between adjacent workflow updates. [Worker tests and burst measurements](reports/release.md#isolated-project-pricing-functions)
 - After a worker executable disappeared or a running worker was interrupted, the API returned a retryable service error. After the worker recovered, both projects could invoke their functions again. [Worker recovery drill](reports/release.md#isolated-function-worker-interruption)
 - Closing an active function request released its worker slot before the original one-second deadline. A neighbour continued calculating. Project editors can distinguish request cancellations from worker timeouts through the metrics API, and TypeScript callers can cancel an invocation with an `AbortSignal`. [Disconnect drill](reports/release.md#client-disconnect-during-function-execution)
+- Online schema plans, applies, portable imports and signed updates check changed WebAssembly in the isolated worker before publication. First freeze also checks modules already present in development. A project created by the previous core could correct a mismatched declaration and promote with its row and module bytes intact. [Publication and upgrade results](reports/release.md#webassembly-signature-checks-before-publication)
 
 ## Deployment-specific validation
 
@@ -47,3 +48,5 @@
 ## Resume
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
+
+The publication drill covers one accepted release after one rejected update. A remaining local reliability check is to invoke a frozen function on two API replicas during a signed change and verify which revision each completed calculation used.

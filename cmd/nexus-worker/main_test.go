@@ -105,6 +105,41 @@ func TestSupervisor(t *testing.T) {
 	if _, err = invoke(infinite, "100ms", `{"args":[]}`, true); err == nil || time.Since(start) > 2*time.Second {
 		t.Fatal("deadline not enforced", err)
 	}
+	t.Run("compile-only protocol", func(t *testing.T) {
+		module := wasm(t, double)
+		infiniteLoop := wasm(t, infinite)
+		// The data segment is structurally valid and addresses byte zero of a
+		// memory with zero pages. Instantiation would fail; compilation succeeds.
+		noInstance := append([]byte{}, module[:20]...)
+		noInstance = append(noInstance, wasm(t, "0503010000")...)
+		noInstance = append(noInstance, module[20:]...)
+		noInstance = append(noInstance, wasm(t, "0b07010041000b0141")...)
+		for _, tc := range []struct {
+			name   string
+			module []byte
+			arity  int
+			want   error
+		}{
+			{"scalar", module, 1, nil},
+			{"inert infinite loop", infiniteLoop, 0, nil},
+			{"no instantiation", noInstance, 1, nil},
+			{"wrong arity", module, 0, wasmfunc.ErrABIMismatch},
+			{"missing run", module[:8], 0, wasmfunc.ErrABIMismatch},
+			{"i32 result", wasm(t, "0061736d010000000105016000017f030201000707010372756e00000a0601040041000b"), 0, wasmfunc.ErrABIMismatch},
+			{"forbidden imports", append(append([]byte{}, module[:8]...), 2, 1, 0), 0, wasmfunc.ErrCapabilityDenied},
+			{"malformed type section", append(append([]byte{}, module[:8]...), 1, 1, 255), 0, wasmfunc.ErrInvalidModule},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				err := wasmfunc.ValidateModule(context.Background(), exe, tc.module, tc.arity, time.Second)
+				if !errors.Is(err, tc.want) {
+					t.Fatalf("wanted %v, got %v", tc.want, err)
+				}
+			})
+		}
+		if _, err := wasmfunc.Invoke(context.Background(), exe, job{Module: noInstance, Args: []int64{5}, Timeout: time.Second}); err == nil {
+			t.Fatal("fixture expected to fail instantiation")
+		}
+	})
 	t.Run("expression subprocess", func(t *testing.T) {
 		eval := func(source string, args ...int64) (wasmfunc.Result, error) {
 			return wasmfunc.Invoke(context.Background(), exe, job{Expression: source, Args: args, Timeout: time.Second})
