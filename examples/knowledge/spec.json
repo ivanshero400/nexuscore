@@ -1,0 +1,65 @@
+{
+  "resources": [
+    {
+      "name": "papers",
+      "fields": [
+        {
+          "name": "doi",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "topics",
+      "fields": [
+        {
+          "name": "label",
+          "type": "text",
+          "required": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "paper_topics",
+      "fields": [
+        {
+          "name": "paper_id",
+          "type": "uuid",
+          "required": true,
+          "references": "papers"
+        },
+        {
+          "name": "topic_id",
+          "type": "uuid",
+          "required": true,
+          "references": "topics"
+        }
+      ]
+    },
+    {
+      "name": "citations",
+      "fields": [
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "required": true,
+          "references": "papers"
+        },
+        {
+          "name": "cited_id",
+          "type": "uuid",
+          "required": true,
+          "references": "papers"
+        }
+      ]
+    }
+  ]
+}

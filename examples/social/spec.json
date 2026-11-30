@@ -1,0 +1,75 @@
+{
+  "resources": [
+    {
+      "name": "profiles",
+      "fields": [
+        {
+          "name": "handle",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "contact",
+          "type": "text",
+          "private": true
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "fields": [
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "required": true,
+          "references": "profiles"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "comments",
+      "fields": [
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "required": true,
+          "references": "profiles"
+        },
+        {
+          "name": "post_id",
+          "type": "uuid",
+          "required": true,
+          "references": "posts"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "follows",
+      "fields": [
+        {
+          "name": "follower_id",
+          "type": "uuid",
+          "required": true,
+          "references": "profiles"
+        },
+        {
+          "name": "followed_id",
+          "type": "uuid",
+          "required": true,
+          "references": "profiles"
+        }
+      ]
+    }
+  ]
+}

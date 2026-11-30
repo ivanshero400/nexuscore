@@ -1,0 +1,43 @@
+name: nexuscore
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nexus
+      POSTGRES_PASSWORD: ${NEXUS_DB_PASSWORD:?run ops/init.sh first}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nexus"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+  core:
+    build: .
+    image: nexuscore:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NEXUS_DATABASE_URL: postgres://postgres:${NEXUS_DB_PASSWORD}@db:5432/nexus?sslmode=disable
+      NEXUS_ADMIN_TOKEN: ${NEXUS_ADMIN_TOKEN:?run ops/init.sh first}
+      NEXUS_LISTEN: 0.0.0.0:8080
+      NEXUS_RELEASE_PUBLIC_KEY_FILE: /run/nexus/release.pub
+      NEXUS_CORS_ORIGINS: ${NEXUS_CORS_ORIGINS:-}
+      NEXUS_WORKER_BINARY: ${NEXUS_WORKER_BINARY:-}
+    volumes:
+      - ./.nexus/release.pub:/run/nexus/release.pub:ro
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${NEXUS_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+volumes:
+  pgdata:

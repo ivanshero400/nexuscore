@@ -1,0 +1,158 @@
+{
+  "utc_start": "2026-11-30T00:26:27.698760+00:00",
+  "service_origin": "http://127.0.0.1:18880",
+  "project_id": "202ab539db72be2c3b06eb8d",
+  "client_platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "workers": 32,
+  "seconds_per_stage": 10,
+  "mix": {
+    "get_by_id_percent": 70,
+    "list_ten_percent": 20,
+    "insert_percent": 10
+  },
+  "project_creation_ms": 87.217,
+  "schema_plan_apply_and_verify_ms": 26.829,
+  "stages": [
+    {
+      "target_rps": 100,
+      "offered": 1000,
+      "dispatched": 1000,
+      "generator_dropped": 0,
+      "seconds_including_drain": 9.993,
+      "completed_rps": 100.07,
+      "successful_rps": 100.07,
+      "status_counts": {
+        "200": 1000
+      },
+      "http_429_count": 0,
+      "error_percent_of_dispatched": 0.0,
+      "successful_latency_ms_including_queue": {
+        "p50": 1.848,
+        "p95": 4.695,
+        "p99": 17.169
+      },
+      "successful_service_ms": {
+        "p50": 1.713,
+        "p95": 4.506,
+        "p99": 16.072
+      },
+      "generator_queue_ms": {
+        "p50": 0.13,
+        "p95": 0.272,
+        "p99": 2.045
+      },
+      "client_cpu_cores": 0.029,
+      "server_cpu_cores": 0.084,
+      "project_db_peak_sampled_connections": 2,
+      "project_db_connection_samples": 10,
+      "project_db_sampling_error": null,
+      "server_peak_sampled_rss_bytes": 22597632
+    },
+    {
+      "target_rps": 500,
+      "offered": 5000,
+      "dispatched": 5000,
+      "generator_dropped": 0,
+      "seconds_including_drain": 10.017,
+      "completed_rps": 499.16,
+      "successful_rps": 499.16,
+      "status_counts": {
+        "200": 5000
+      },
+      "http_429_count": 0,
+      "error_percent_of_dispatched": 0.0,
+      "successful_latency_ms_including_queue": {
+        "p50": 2.303,
+        "p95": 22.557,
+        "p99": 63.252
+      },
+      "successful_service_ms": {
+        "p50": 2.137,
+        "p95": 21.5,
+        "p99": 54.622
+      },
+      "generator_queue_ms": {
+        "p50": 0.111,
+        "p95": 1.065,
+        "p99": 5.393
+      },
+      "client_cpu_cores": 0.109,
+      "server_cpu_cores": 0.408,
+      "project_db_peak_sampled_connections": 9,
+      "project_db_connection_samples": 10,
+      "project_db_sampling_error": null,
+      "server_peak_sampled_rss_bytes": 23666688
+    },
+    {
+      "target_rps": 1000,
+      "offered": 10000,
+      "dispatched": 8771,
+      "generator_dropped": 1229,
+      "seconds_including_drain": 10.075,
+      "completed_rps": 870.59,
+      "successful_rps": 870.59,
+      "status_counts": {
+        "200": 8771
+      },
+      "http_429_count": 0,
+      "error_percent_of_dispatched": 0.0,
+      "successful_latency_ms_including_queue": {
+        "p50": 89.927,
+        "p95": 162.895,
+        "p99": 217.078
+      },
+      "successful_service_ms": {
+        "p50": 30.083,
+        "p95": 80.152,
+        "p99": 121.342
+      },
+      "generator_queue_ms": {
+        "p50": 59.584,
+        "p95": 98.845,
+        "p99": 136.072
+      },
+      "client_cpu_cores": 0.206,
+      "server_cpu_cores": 0.677,
+      "project_db_peak_sampled_connections": 9,
+      "project_db_connection_samples": 9,
+      "project_db_sampling_error": null,
+      "server_peak_sampled_rss_bytes": 23498752
+    },
+    {
+      "target_rps": 2000,
+      "offered": 20000,
+      "dispatched": 9398,
+      "generator_dropped": 10602,
+      "seconds_including_drain": 10.077,
+      "completed_rps": 932.57,
+      "successful_rps": 932.57,
+      "status_counts": {
+        "200": 9398
+      },
+      "http_429_count": 0,
+      "error_percent_of_dispatched": 0.0,
+      "successful_latency_ms_including_queue": {
+        "p50": 97.516,
+        "p95": 151.207,
+        "p99": 185.861
+      },
+      "successful_service_ms": {
+        "p50": 29.24,
+        "p95": 75.286,
+        "p99": 108.963
+      },
+      "generator_queue_ms": {
+        "p50": 66.226,
+        "p95": 90.798,
+        "p99": 106.939
+      },
+      "client_cpu_cores": 0.209,
+      "server_cpu_cores": 0.659,
+      "project_db_peak_sampled_connections": 8,
+      "project_db_connection_samples": 9,
+      "project_db_sampling_error": null,
+      "server_peak_sampled_rss_bytes": 22102016
+    }
+  ]
+}

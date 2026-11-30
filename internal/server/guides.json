@@ -1,0 +1,905 @@
+{
+  "first-run": {
+    "title": "Start and discover NexusCore",
+    "security": [
+      "Set server credentials on the host and follow README.md for Docker Compose. Bind the API to loopback or terminate TLS at a trusted proxy.",
+      "Store issued keys as secrets. A deployment credential and offline release signing key authorize different steps."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/healthz",
+        "credential": "public",
+        "request": {},
+        "response": {
+          "status": "ok"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/capabilities",
+        "credential": "public",
+        "request": {},
+        "response": {
+          "api_version": "string",
+          "project_features": "string[]",
+          "integrations": "array"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects",
+        "credential": "platform-admin",
+        "request": {
+          "name": "string"
+        },
+        "response": {
+          "id": "project-id",
+          "key": "project-editor-credential",
+          "deploy_key": "deployment-credential"
+        },
+        "example": {
+          "name": "Inventory"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema",
+        "credential": "project reader/writer/editor",
+        "request": {},
+        "response": {
+          "mode": "string",
+          "version": "integer",
+          "spec": "definition"
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "permissions",
+      "auth",
+      "metrics"
+    ],
+    "setup": [
+      "On a Linux host with Docker Engine, Docker Compose and OpenSSL, run commands from the repository root.",
+      "./ops/init.sh",
+      "docker compose up -d --no-build",
+      "curl --fail http://127.0.0.1:8080/healthz",
+      "curl --fail http://127.0.0.1:8080/v1/guides/index",
+      "python3 ops/demo.py store",
+      "Open the console URL on the same host and enter its one-time terminal code. The default API port is 8080. Use NEXUS_PORT when configuring an alternate port, and point NEXUS_URL at that port in clients."
+    ]
+  },
+  "schemas": {
+    "title": "Compile and inspect an authorized project definition",
+    "security": [
+      "Send the complete definition from an authorized editor read. A resource projection omits other definitions.",
+      "Use base_version to detect conflicts. Unsafe destructive changes are rejected. A production project accepts direct dry runs and signed releases."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema?resource={name}",
+        "credential": "project access",
+        "request": {
+          "query.resource": "resource name"
+        },
+        "response": {
+          "mode": "string",
+          "version": "integer",
+          "spec.resources": "resource[]"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/plan",
+        "credential": "editor",
+        "request": {
+          "base_version": "integer",
+          "spec": "object"
+        },
+        "response": {
+          "changes": "string[]",
+          "digest": "sha256",
+          "requires_signed_release": "boolean"
+        },
+        "example": {
+          "base_version": 0,
+          "spec": {
+            "resources": [
+              {
+                "name": "products",
+                "fields": [
+                  {
+                    "name": "sku",
+                    "type": "text",
+                    "unique": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema",
+        "credential": "editor",
+        "request": {
+          "base_version": "integer",
+          "spec": "reviewed complete definition"
+        },
+        "response": {
+          "version": "integer",
+          "spec": "object",
+          "digest": "sha256"
+        }
+      }
+    ],
+    "related": [
+      "queries",
+      "permissions",
+      "releases",
+      "removals"
+    ]
+  },
+  "queries": {
+    "title": "Read, filter, project and transact",
+    "security": [
+      "Select only authorized fields. Private fields stay unavailable to general readers/writers. Use the application session or an explicit policy key for finer grants.",
+      "Money uses decimal strings. A batch commits as a single transaction.",
+      "Relationship queries enforce selection and row permissions independently on the base and related resources. Continue a cursor with the original query and credential. Pages see live data."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/data/{resource}",
+        "credential": "data grant",
+        "request": {
+          "query.fields": "comma-separated names",
+          "query.limit": "integer",
+          "query.offset": "integer",
+          "query.sort": "field or -field",
+          "query.filter.FIELD": "value"
+        },
+        "response": {
+          "body": "array of projected objects"
+        },
+        "example": {
+          "fields": "id,sku",
+          "limit": 10
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/data/{resource}",
+        "credential": "data write grant",
+        "request": {
+          "body": "typed fields",
+          "header.Idempotency-Key": "stable request identifier"
+        },
+        "response": {
+          "id": "uuid",
+          "...": "authorized fields"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/batch",
+        "credential": "reader for reads, writer/editor for mutations",
+        "request": {
+          "operations": "array of 1–50 requests"
+        },
+        "response": {
+          "body": "array of results"
+        },
+        "example": {
+          "operations": [
+            {
+              "method": "GET",
+              "resource": "products",
+              "query": {
+                "fields": [
+                  "id"
+                ],
+                "limit": [
+                  "1"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/query",
+        "credential": "editor, reader, writer, role with GET grants, or end-user session for owned resources",
+        "request": {
+          "resource": "resource name",
+          "fields": "1 to 32 permitted fields",
+          "where": "optional typed filters",
+          "include": "up to three declared outgoing UUID references, each with via, fields and optional where",
+          "limit": "1 to 100, default 25",
+          "cursor": "optional opaque next_cursor from identical query"
+        },
+        "response": {
+          "items": "array of objects with data and optional related projections",
+          "next_cursor": "optional opaque string"
+        },
+        "example": {
+          "resource": "posts",
+          "fields": [
+            "title"
+          ],
+          "include": [
+            {
+              "via": "author_id",
+              "fields": [
+                "display_name"
+              ]
+            }
+          ],
+          "limit": 25
+        }
+      }
+    ],
+    "related": [
+      "permissions",
+      "workflows"
+    ]
+  },
+  "permissions": {
+    "title": "Issue project grants and declare field/record policies",
+    "security": [
+      "Generate credentials in a trusted backend. Issue one grant per consumer. Keep application and management credentials separate.",
+      "An operation key authorizes the complete reviewed workflow. Use owner_field on a resource where private records belong to authenticated users."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/keys",
+        "credential": "editor",
+        "request": {
+          "role": "reader, writer, editor, operation:NAME, function:NAME, queue:NAME, or role:NAME"
+        },
+        "response": {
+          "id": "credential-id",
+          "key": "secret",
+          "role": "string"
+        },
+        "example": {
+          "role": "operation:purchase"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/projects/{id}/keys/{key}",
+        "credential": "editor",
+        "request": {},
+        "response": {
+          "revoked": "boolean"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/plan",
+        "credential": "editor",
+        "request": {
+          "spec.policies": "{role: {resource: {methods, fields, match?}}}",
+          "base_version": "integer",
+          "spec.resources": "required"
+        },
+        "response": {
+          "changes": "string[]"
+        },
+        "example": {
+          "base_version": 0,
+          "spec": {
+            "resources": [
+              {
+                "name": "products",
+                "fields": [
+                  {
+                    "name": "sku",
+                    "type": "text"
+                  },
+                  {
+                    "name": "visible",
+                    "type": "boolean"
+                  }
+                ]
+              }
+            ],
+            "policies": {
+              "catalog": {
+                "products": {
+                  "methods": [
+                    "GET"
+                  ],
+                  "fields": [
+                    "sku"
+                  ],
+                  "match": {
+                    "visible": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "auth",
+      "workflows"
+    ]
+  },
+  "auth": {
+    "title": "Discover and use project sign-in providers",
+    "security": [
+      "Configure provider credentials in the core process environment. The public provider catalog exposes availability and action names.",
+      "Keep the OAuth binding private in the initiating client session. Verify state and complete the callback with the same provider. Prefer HttpOnly cookies at an application backend for user sessions."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/auth/providers",
+        "credential": "public",
+        "request": {},
+        "response": {
+          "oauth": "configured provider names",
+          "email": "supported email actions",
+          "start": "oauth_start",
+          "exchange": "oauth_finish",
+          "phone": "configured availability",
+          "passkeys": "configured availability"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/auth/instructions?method={method}",
+        "credential": "public",
+        "request": {
+          "method": "email | oauth | phone | passkeys"
+        },
+        "response": {
+          "method": "selected name",
+          "base": "project auth path",
+          "steps": "string[]",
+          "operator": "configuration instructions",
+          "session": "session handling"
+        },
+        "example": {
+          "method": "passkeys"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/oauth_start",
+        "credential": "public",
+        "request": {
+          "provider": "google | facebook | x | oidc"
+        },
+        "response": {
+          "authorization_url": "https URL",
+          "binding": "private value",
+          "state": "opaque"
+        },
+        "example": {
+          "provider": "google"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/oauth_finish",
+        "credential": "public",
+        "request": {
+          "provider": "string",
+          "code": "provider code",
+          "state": "original state",
+          "binding": "original private binding"
+        },
+        "response": {
+          "access_token": "session credential",
+          "expires_in": "seconds",
+          "user": "user object"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/magic",
+        "credential": "public",
+        "request": {
+          "email": "email address"
+        },
+        "response": {
+          "accepted": "boolean"
+        },
+        "example": {
+          "email": "person@example.com"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/verify",
+        "credential": "public",
+        "request": {
+          "token": "one-time challenge token"
+        },
+        "response": {
+          "access_token": "session credential",
+          "expires_in": "seconds",
+          "user": "user object"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/auth/me",
+        "credential": "user session",
+        "request": {},
+        "response": {
+          "id": "user uuid"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/logout",
+        "credential": "user session",
+        "request": {},
+        "response": {
+          "revoked": "boolean"
+        }
+      }
+    ],
+    "related": [
+      "permissions"
+    ]
+  },
+  "workflows": {
+    "title": "Run a compiled business operation",
+    "security": [
+      "Grant the named operation to a trusted caller. Workflow definitions can access private fields. Bind repeat attempts to the same key.",
+      "Business steps run in a PostgreSQL transaction. External provider requests have separate completion and reconciliation semantics."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/operations/{op}",
+        "credential": "editor or operation:NAME",
+        "request": {
+          "body": "object conforming to workflow inputs",
+          "header.Idempotency-Key": "stable identifier"
+        },
+        "response": {
+          "steps": "map of completed step names to record ids"
+        },
+        "example": {
+          "product": "00000000-0000-4000-8000-000000000001",
+          "quantity": 1,
+          "number": "purchase-001"
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "queues",
+      "payments"
+    ]
+  },
+  "functions": {
+    "title": "Register and invoke an isolated scalar WebAssembly function",
+    "security": [
+      "A module is part of the versioned definition and signed production release. Configure NEXUS_WORKER_BINARY on the host.",
+      "The worker accepts the supported scalar ABI, has a time budget and a memory cap, and has no filesystem or network imports."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/plan",
+        "credential": "editor",
+        "request": {
+          "base_version": "integer",
+          "spec.functions.NAME.module": "base64 module bytes",
+          "spec.functions.NAME.sha256": "lowercase sha256",
+          "spec.functions.NAME.arity": "0–8"
+        },
+        "response": {
+          "changes": "string[]"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/functions/{name}",
+        "credential": "editor or function:NAME",
+        "request": {
+          "args": "signed decimal i64 strings"
+        },
+        "response": {
+          "result": "decimal string"
+        },
+        "example": {
+          "args": [
+            "21"
+          ]
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "releases",
+      "permissions"
+    ]
+  },
+  "releases": {
+    "title": "Freeze production and apply a signed project update",
+    "security": [
+      "Configure public trust on the host before freezing. Keep private Ed25519 signing material offline.",
+      "Bind each signed release to its target project, environment, base revision and expiry. Apply through an independently issued deployment credential."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/freeze",
+        "credential": "editor",
+        "request": {},
+        "response": {
+          "mode": "production",
+          "version": "integer"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/releases",
+        "credential": "deploy",
+        "request": {
+          "body": "signed envelope from nexus-sign; see docs/releases.md"
+        },
+        "response": {
+          "version": "integer",
+          "replayed": "boolean on replay"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/versions",
+        "credential": "editor or deploy",
+        "request": {},
+        "response": {
+          "body": "array of version,digest,at"
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "transfer",
+      "removals"
+    ]
+  },
+  "files": {
+    "title": "Store and retrieve project attachments",
+    "security": [
+      "The storage namespace is per project. A reader can list and download all project attachments. Use an application access layer for per-user attachment policy.",
+      "Uploads are limited to one MiB; downloads are served as attachments. Store the returned file ID in a resource field when associating an attachment with a record."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/files?name={filename}",
+        "credential": "writer or editor",
+        "request": {
+          "body": "raw octets, 1 byte to 1 MiB"
+        },
+        "response": {
+          "id": "content-and-name digest",
+          "name": "string",
+          "size": "integer",
+          "created_at": "timestamp"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/files",
+        "credential": "reader/writer/editor",
+        "request": {},
+        "response": {
+          "body": "attachment metadata array"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/files/{object}",
+        "credential": "reader/writer/editor",
+        "request": {},
+        "response": {
+          "body": "application/octet-stream"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/projects/{id}/files/{object}",
+        "credential": "writer or editor",
+        "request": {},
+        "response": {
+          "deleted": "boolean"
+        }
+      }
+    ],
+    "related": [
+      "permissions",
+      "transfer"
+    ]
+  },
+  "realtime": {
+    "title": "Subscribe to resource invalidations using SSE",
+    "security": [
+      "Enable realtime on the resource in the project definition. The stream contains invalidations only. Re-read the resource with the consumer’s ordinary data grant.",
+      "Send the latest event ID when reconnecting; the server closes each stream periodically."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/events?resource={resource}",
+        "credential": "reader/writer/editor",
+        "request": {
+          "query.resource": "resource name",
+          "header.Last-Event-ID": "previous integer event id, optional"
+        },
+        "response": {
+          "content_type": "text/event-stream",
+          "events": [
+            "ready",
+            "changed"
+          ],
+          "data": "{}"
+        }
+      }
+    ],
+    "related": [
+      "queries",
+      "schemas"
+    ]
+  },
+  "queues": {
+    "title": "Enqueue delayed jobs and acknowledge leased work",
+    "security": [
+      "Use project-specific worker credentials scoped to queue:CHANNEL. Keep lease tokens on the worker.",
+      "Retries can redeliver work. Persist a stable downstream idempotency key for each external side effect. Enqueueing the reserved webhook channel requires editor authority."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/jobs",
+        "credential": "writer/editor",
+        "request": {
+          "header.Idempotency-Key": "stable key",
+          "channel": "identifier",
+          "payload": "object",
+          "delay_seconds": "optional integer up to seven days"
+        },
+        "response": {
+          "id": "job id",
+          "status": "string"
+        },
+        "example": {
+          "channel": "notify",
+          "payload": {
+            "order": "order-001"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/jobs/claim",
+        "credential": "queue:CHANNEL or editor",
+        "request": {
+          "channel": "identifier"
+        },
+        "response": {
+          "job": "null or delivery with lease, payload and lease_until"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/jobs/{job}/ack",
+        "credential": "same worker",
+        "request": {
+          "channel": "identifier",
+          "lease": "current lease token"
+        },
+        "response": {
+          "status": "string"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/jobs/{job}",
+        "credential": "reader/writer/editor",
+        "request": {},
+        "response": {
+          "id": "job id",
+          "status": "string",
+          "attempts": "integer"
+        }
+      }
+    ],
+    "related": [
+      "workflows",
+      "permissions"
+    ]
+  },
+  "transfer": {
+    "title": "Export or import a portable project snapshot",
+    "security": [
+      "Treat exports as sensitive. The archive includes application records, private fields, definitions and attachments. Store it on the trusted application host.",
+      "Use a fresh, empty development project for import. A portable transfer has a 32 MiB / 20,000-row limit. Use a cluster backup to restore identities, credentials, jobs and full operational state."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/export",
+        "credential": "editor",
+        "request": {},
+        "response": {
+          "format": "nexuscore.project.v1",
+          "spec": "object",
+          "records": "resource-to-rows map",
+          "files": "attachment array"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/import",
+        "credential": "editor",
+        "request": {
+          "body": "portable archive JSON"
+        },
+        "response": {
+          "version": "integer",
+          "digest": "sha256",
+          "rows": "integer",
+          "files": "integer"
+        }
+      }
+    ],
+    "related": [
+      "releases",
+      "files"
+    ]
+  },
+  "payments": {
+    "title": "Discover project payment integration recipes",
+    "security": [
+      "Read the selected provider instructions and keep provider secret values on the server. Payment outcomes can require reconciliation in the provider system."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/integrations/{provider}/instructions",
+        "credential": "public",
+        "request": {
+          "provider": "paypal or stripe"
+        },
+        "response": {
+          "body": "provider-specific operation contracts and security requirements"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/integrations/{provider}/{op}",
+        "credential": "editor",
+        "request": {
+          "header.Idempotency-Key": "stable provider request key",
+          "body": "per-operation fields"
+        },
+        "response": {
+          "body": "provider result filtered by adapter"
+        }
+      }
+    ],
+    "related": [
+      "workflows"
+    ]
+  },
+  "metrics": {
+    "title": "Read project API metrics and connection pool counters",
+    "security": [
+      "The editor may read metrics for its own project. Counters reset when the API process restarts and latency values summarize its recent sample."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/metrics",
+        "credential": "editor",
+        "request": {},
+        "response": {
+          "requests_since_start": "integer",
+          "errors_since_start": "integer",
+          "latency_sample_size": "last up to 256 requests",
+          "p50_ms": "number",
+          "p95_ms": "number",
+          "p99_ms": "number",
+          "last_slow_route": "route template",
+          "open_db_connections": "integer",
+          "in_use_db_connections": "integer",
+          "pool_wait_count": "integer",
+          "rate_limit_per_minute": "integer"
+        }
+      }
+    ],
+    "related": [
+      "queries",
+      "first-run"
+    ]
+  },
+  "removals": {
+    "title": "Approve a resource or field removal",
+    "security": [
+      "Keep the platform administrator credential with the operator reviewing the backups and the affected objects. Routine editor or deployment credentials cannot approve.",
+      "An approval is bound to the project, mode, base version and complete target for 30 minutes. A successful migration consumes it."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/removals/plan",
+        "credential": "project editor",
+        "request": {
+          "base_version": "integer",
+          "spec": "full removal-only target definition"
+        },
+        "response": {
+          "removals": "objects and fields to delete",
+          "approval_digest": "bound SHA-256",
+          "project": "project-id",
+          "mode": "development or production",
+          "base_version": "integer",
+          "base_digest": "SHA-256",
+          "target_digest": "SHA-256"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/approvals",
+        "credential": "platform administrator",
+        "request": {
+          "base_version": "integer",
+          "spec": "same full target",
+          "approval_digest": "digest returned by the plan",
+          "confirm_data_loss": true,
+          "backup_reference": "restorable backup identifier reviewed by operator"
+        },
+        "response": {
+          "approval_digest": "SHA-256",
+          "expires_at": "timestamp"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/schema/removals/apply",
+        "credential": "project editor, development only",
+        "request": {
+          "base_version": "integer",
+          "spec": "same full target",
+          "approval_digest": "digest returned by the plan"
+        },
+        "response": {
+          "version": "integer",
+          "digest": "SHA-256"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/releases",
+        "credential": "deployment, production only",
+        "request": "signed release envelope containing exactly the approved target",
+        "response": {
+          "version": "integer"
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "releases"
+    ]
+  }
+}

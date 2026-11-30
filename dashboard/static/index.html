@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>NexusCore · Project console</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <main id="login" hidden>
+    <section class="login-card">
+      <div class="wordmark"><b class="mark" aria-hidden="true">N</b>NexusCore</div>
+      <h1>Project console</h1>
+      <form id="login-form">
+        <label for="code">Single-use console code</label>
+        <input id="code" type="password" autocomplete="one-time-code" required autofocus>
+        <p class="muted">Enter the code printed by the console process.</p>
+        <button type="submit">Open project</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </section>
+  </main>
+  <div id="app" hidden>
+    <aside>
+      <div class="wordmark"><b class="mark" aria-hidden="true">N</b>NexusCore</div>
+      <nav id="nav" aria-label="Project"></nav>
+      <button id="logout" class="aside-button" type="button">Sign out</button>
+    </aside>
+    <main class="workspace">
+      <header class="top"><span>Project console</span><span id="project"></span></header>
+      <section class="heading"><div><p id="mode" class="mode"></p><h1 id="title">Schema</h1></div><button id="refresh" class="secondary" type="button">Refresh</button></section>
+      <p id="notice" role="status" hidden></p>
+      <section id="view" aria-live="polite"></section>
+    </main>
+  </div>
+</body>
+</html>

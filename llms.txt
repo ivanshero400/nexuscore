@@ -1,0 +1,17 @@
+# NexusCore
+> Self-hosted project kernel. Access through HTTP, OpenAPI or a scoped MCP session.
+
+- [Installation and example client](README.md)
+- [Agent workflow and trust boundaries](AGENTS.md)
+- [Arabic installation](docs/install-ar.md)
+- [HTTP and MCP](mcp/README.md)
+- [Client SDKs](sdk/README.md)
+- [Transactional operations](docs/workflows.md)
+- [Signing and promotion](docs/releases.md)
+- [Provider instructions](docs/integrations.md)
+- [Jobs and webhook delivery](docs/jobs.md)
+- [Acceptance and limitations](STATUS.md)
+
+First requests: GET /healthz, GET /v1/capabilities, GET /v1/guides/index, GET /v1/integrations/paypal/instructions.
+Project requests use Authorization: Bearer <scoped credential>.
+Discovery: GET /v1/projects/{id}/schema?resource=products and GET /v1/projects/{id}/openapi.

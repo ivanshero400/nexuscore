@@ -1,0 +1,45 @@
+# Application identity
+
+Fetch `GET /v1/projects/{id}/auth/providers` to discover available methods. Fetch `GET /v1/projects/{id}/auth/instructions?method=email` for a compact implementation recipe. Other guide names are `oauth`, `phone` and `passkeys`. All routes below use that project's `/auth/` prefix. Send JSON request bodies.
+
+### Email, password and one-time links
+
+| Request | Body | Result |
+| --- | --- | --- |
+| POST register | email, password | Sends a confirmation challenge. A new password requires at least 12 characters and at most 256 bytes. |
+| POST magic | email | Sends a passwordless sign-in challenge. The first successful sign-in creates the account. |
+| POST recover | email | Sends a recovery challenge. |
+| POST verify | token, original password for registration, new password for recovery | Completes the challenge and issues a session. Password recovery revokes existing sessions and passkeys. |
+| POST login | email, password | Issues a session for a verified password account. |
+| GET me | Bearer session | Returns the authenticated user. |
+| POST logout | Bearer session | Revokes the current session. |
+
+For local testing set `NEXUS_AUTH_DEV_MAILBOX` to an absolute private directory owned by the server user. The application writes one mode-0600 JSON file per message. Read its token locally and POST it to `verify`. Configure a writable directory explicitly when the container filesystem is read-only.
+
+For delivery use implicit TLS SMTP. Set `NEXUS_SMTP_ADDR` (host and port, commonly 465), `NEXUS_SMTP_FROM`, and optionally `NEXUS_SMTP_USER` and `NEXUS_SMTP_PASSWORD`. Set `NEXUS_AUTH_LINK_URL` to the HTTPS frontend that handles sign-in for your installation. A configured local mailbox receives messages in preference to SMTP. Use an operator-controlled frontend when multiple projects share the installation. Its URL fragment carries `project`, `purpose` and `token`. Remove the fragment from browser history, ask the user to confirm the operation and send the token to that project's verification route. Challenges expire after ten minutes.
+
+### Social sign-in
+
+Project settings use `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_<PROVIDER>_` as a prefix. Providers are `GOOGLE`, `FACEBOOK`, `X` and `OIDC`. Supply `CLIENT_ID`, `CLIENT_SECRET` and a provider-specific HTTPS `REDIRECT_URL` registered with that provider. Custom OIDC additionally requires `ISSUER`. Inject these variables into the core service's process environment. For Compose set them in a private env file referenced by a local override's `services.core.env_file`.
+
+1. POST `oauth_start` with `{"provider":"google"}`. Store the returned `binding` and `state` in the initiating tab's session storage or a trusted server session. Navigate to `authorization_url`.
+2. In the application's registered callback, compare the returned state against that stored value. POST `oauth_finish` with `provider`, `code`, `state` and the original binding. Remove the query from history and clear the transient values. The response contains a project session.
+3. Google and custom OIDC use signed identity tokens. Facebook and X use the provider's authenticated current-user endpoint. Accounts are identified by immutable provider subject within the provider app and project. Linking existing password and social identities requires an additional explicit account-linking feature.
+
+[Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) · [Facebook Login](https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/) · [X authorization code flow](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code)
+
+### Phone
+
+Configure `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN` and `_VERIFY_SERVICE`, keeping the full `TWILIO_` prefix on each suffix. POST `phone_start` with an E.164 `phone`, then POST `phone_finish` with the returned `challenge` and the SMS `code`. Verify charges may apply when an operator enables credentials and the route is called. `TWILIO_MAX_PER_HOUR` defaults to 30 starts per project. Each number can have three current challenges, each accepting up to five attempts. [Twilio Verify](https://www.twilio.com/docs/verify/api/verification-check)
+
+### Passkeys
+
+Set `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_PASSKEY_ORIGIN` to the exact HTTPS origin of your application, e.g. `https://app.example.com`. Its hostname becomes the RP ID. Enrollment and removal require an end-user session issued within the last five minutes.
+
+1. POST `passkey_register_start` with the bearer session. Pass `options.publicKey` through `PublicKeyCredential.parseCreationOptionsFromJSON()` and call `navigator.credentials.create({publicKey})`. POST `passkey_register_finish` with the original `challenge` and the returned credential's `toJSON()`, using the same bearer session.
+2. POST `passkey_login_start`, convert `options.publicKey` using `PublicKeyCredential.parseRequestOptionsFromJSON()`, and call `navigator.credentials.get({publicKey})`. POST `passkey_login_finish` with `challenge` and `credential`. A verified assertion issues a project session. On browsers lacking these conversion helpers use an equivalent WebAuthn client library.
+3. GET `passkeys` to list the current user's credential IDs. POST `passkey_remove` with `id` to remove one. Each user can register up to sixteen credentials.
+
+### Using a session with project data
+
+Send `Authorization: Bearer <access_token>`. Sessions last eight hours. A resource with an `owner_field` referencing a required UUID field permits end-user CRUD on that user's rows. The server assigns it from the authenticated user. Mark the owner field private to omit it from responses. References to other owned resources require matching ownership. Resources without an owner field deny application sessions. Use a confidential backend to operate service credentials. Put the exact frontend origin in the core's CORS allowlist for cross-origin browser calls.

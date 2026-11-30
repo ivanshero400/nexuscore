@@ -1,0 +1,112 @@
+{
+  "resources": [
+    {
+      "name": "products",
+      "fields": [
+        {
+          "name": "sku",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit_price",
+          "type": "decimal",
+          "required": true
+        },
+        {
+          "name": "stock",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "supplier_note",
+          "type": "text",
+          "private": true
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "fields": [
+        {
+          "name": "order_number",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "order_lines",
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true,
+          "references": "orders"
+        },
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "required": true,
+          "references": "products"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "workflows": {
+    "purchase": {
+      "inputs": {
+        "product": "uuid",
+        "quantity": "positive_integer",
+        "number": "text"
+      },
+      "steps": [
+        {
+          "name": "reserve",
+          "op": "update",
+          "resource": "products",
+          "id": "$in.product",
+          "take": {
+            "stock": "$in.quantity"
+          }
+        },
+        {
+          "name": "order",
+          "op": "insert",
+          "resource": "orders",
+          "set": {
+            "order_number": "$in.number",
+            "status": "placed"
+          }
+        },
+        {
+          "name": "line",
+          "op": "insert",
+          "resource": "order_lines",
+          "set": {
+            "order_id": "$step.order",
+            "product_id": "$in.product",
+            "quantity": "$in.quantity"
+          }
+        }
+      ]
+    }
+  }
+}

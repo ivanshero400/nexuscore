@@ -1,0 +1,156 @@
+// For server-side callers or an explicitly user-scoped credential.
+// Browser dashboards should call their own authenticated backend.
+export type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
+export type Query = Record<string, string | number>;
+export interface Field {
+  name: string;
+  type: string;
+  required?: boolean;
+  private?: boolean;
+  unique?: boolean;
+  indexed?: boolean;
+  references?: string;
+}
+export interface Resource { name: string; fields: Field[]; owner_field?: string; realtime?: boolean }
+export interface Spec { resources: Resource[]; workflows?: JSONValue; functions?: JSONValue; policies?: JSONValue }
+export interface Schema { version: number; mode: string; spec: Spec }
+
+export class NexusError extends Error {
+  public readonly status: number;
+  public readonly details: unknown;
+  constructor(status: number, details: unknown) {
+    super(`NexusCore request failed (HTTP ${status})`);
+    this.status = status;
+    this.details = details;
+  }
+}
+function segment(s: string) {
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(s)) throw new Error("Invalid identifier");
+  return s;
+}
+
+export class NexusClient {
+  private readonly origin: string;
+  private readonly base: string;
+  readonly #token: string;
+
+  constructor(origin: string, project: string, token: string) {
+    const url = new URL(origin);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) throw new Error("HTTPS required on remote connections");
+    if (url.username || url.password || url.search || url.hash || url.pathname !== "/") throw new Error("Expected an origin");
+    if (!token || /[^!-~]/.test(token)) throw new Error("Invalid credential");
+    this.origin = url.origin;
+    this.base = "/v1/projects/" + segment(project);
+    this.#token = token;
+  }
+
+  private async send(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string, timeout = 15000): Promise<Response> {
+    const url = new URL(path, this.origin);
+    for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
+    const headers: Record<string, string> = { Authorization: "Bearer " + this.#token, Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = body instanceof Uint8Array && !path.endsWith("/import") ? "application/octet-stream" : "application/json";
+    if (idempotencyKey) headers["Idempotency-Key"] = segment(idempotencyKey);
+    const response = await fetch(url, { method, headers, body: body instanceof Uint8Array ? Uint8Array.from(body).buffer : body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(timeout) });
+    if (!response.ok) {
+      let details: unknown = {code:"upstream_error"};
+      try { details = JSON.parse(new TextDecoder().decode(await this.bytes(response, 16384))); } catch { /* An upstream can send a non-JSON response. */ }
+      throw new NexusError(response.status, details);
+    }
+    return response;
+  }
+  private async bytes(response: Response, max: number): Promise<Uint8Array> {
+    if (!response.body) return new Uint8Array();
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > max) throw new NexusError(502, {code:"response_too_large"});
+        chunks.push(value);
+      }
+    } finally { await reader.cancel(); reader.releaseLock(); }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    return bytes;
+  }
+  private async request<T = unknown>(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string): Promise<T> {
+    const response = await this.send(method, path, body, query, idempotencyKey);
+    const raw = await this.bytes(response, 4 * 1024 * 1024);
+    try { return (raw.length ? JSON.parse(new TextDecoder().decode(raw)) : null) as T; }
+    catch { throw new NexusError(502, {code:"invalid_upstream_response"}); }
+  }
+  capabilities() { return this.request("GET", "/v1/capabilities"); }
+  instructions(provider: string) { return this.request("GET", `/v1/integrations/${segment(provider)}/instructions`); }
+  schema(resource?: string) { return this.request<Schema>("GET", this.base + "/schema", undefined, resource ? { resource: segment(resource) } : undefined); }
+  changeSchema(baseVersion: number, spec: Spec, plan = true) { return this.request("POST", this.base + (plan ? "/schema/plan" : "/schema"), { base_version: baseVersion, spec }); }
+  freeze() { return this.request("POST", this.base + "/freeze", {}); }
+  list<T = unknown>(resource: string, query?: Query) { return this.request<T[]>("GET", this.base + "/data/" + segment(resource), undefined, query); }
+  get<T = unknown>(resource: string, id: string, query?: Query) { return this.request<T>("GET", this.base + "/data/" + segment(resource) + "/" + segment(id), undefined, query); }
+  create<T = unknown>(resource: string, data: Record<string, JSONValue>, idempotencyKey?: string) { return this.request<T>("POST", this.base + "/data/" + segment(resource), data, undefined, idempotencyKey); }
+  update<T = unknown>(resource: string, id: string, data: Record<string, JSONValue>) { return this.request<T>("PATCH", this.base + "/data/" + segment(resource) + "/" + segment(id), data); }
+  remove(resource: string, id: string) { return this.request("DELETE", this.base + "/data/" + segment(resource) + "/" + segment(id)); }
+  openapi() { return this.request("GET", this.base + "/openapi"); }
+  guide(topic = "index") { return this.request("GET", "/v1/guides/" + segment(topic)); }
+  metrics() { return this.request("GET", this.base + "/metrics"); }
+  identityInstructions(method: string) { return this.request("GET", this.base + "/auth/instructions", undefined, {method:segment(method)}); }
+  providers() { return this.request("GET", this.base + "/auth/providers"); }
+  batch(operations: JSONValue[]) { return this.request("POST", this.base + "/batch", {operations}); }
+  runFunction(name: string, args: string[]) { return this.request("POST", this.base + "/functions/" + segment(name), {args}); }
+  files() { return this.request("GET", this.base + "/files"); }
+  upload(name: string, data: Uint8Array) {
+    if (!data.length || data.length > 1048576) throw new Error("Upload 1 byte to 1 MiB");
+    return this.request("POST", this.base + "/files", data, {name});
+  }
+  async download(id: string) { return this.bytes(await this.send("GET", this.base + "/files/" + segment(id)), 1048576); }
+  deleteFile(id: string) { return this.request("DELETE", this.base + "/files/" + segment(id)); }
+  enqueue(channel: string, payload: Record<string, JSONValue>, key: string, delaySeconds = 0) {
+    return this.request("POST", this.base + "/jobs", {channel, payload, delay_seconds:delaySeconds}, undefined, key);
+  }
+  job(id: string) { return this.request("GET", this.base + "/jobs/" + segment(id)); }
+  claim(channel: string) { return this.request("POST", this.base + "/jobs/claim", {channel}); }
+  finishJob(id: string, channel: string, lease: string, success: boolean) {
+    return this.request("POST", this.base + "/jobs/" + segment(id) + (success ? "/ack" : "/fail"), {channel,lease});
+  }
+  async exportArchive() { return this.bytes(await this.send("GET", this.base + "/export"), 32 << 20); }
+  importArchive(archive: Uint8Array) {
+    if (!archive.length || archive.length > 32 << 20) throw new Error("Invalid portable archive size");
+    return this.request("POST", this.base + "/import", archive);
+  }
+  async *events(resource: string, after?: string): AsyncGenerator<string> {
+    if (after !== undefined && !/^\d{1,19}$/.test(after)) throw new Error("Invalid event cursor");
+    const query: Query = {resource: segment(resource)};
+    if (after !== undefined) query.after = after;
+    const response = await this.send("GET", this.base + "/events", undefined, query, undefined, 21000);
+    if (!response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) throw new NexusError(502,{code:"invalid_event_stream"});
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "", event = "", id = "";
+    try {
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (done) return;
+        buffer += value;
+        let end;
+        while ((end = buffer.indexOf("\n")) !== -1) {
+          const line = buffer.slice(0,end).trimEnd();
+          buffer = buffer.slice(end + 1);
+          if (line.startsWith("id:")) id = line.slice(3).trim();
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          if (!line) {
+            if (event === "changed" && /^\d+$/.test(id)) yield id;
+            event = ""; id = "";
+          }
+        }
+        if (buffer.length > 1024) throw new NexusError(502,{code:"invalid_event_frame"});
+      }
+    } finally { await reader.cancel(); reader.releaseLock(); }
+  }
+  versions() { return this.request("GET", this.base + "/versions"); }
+  operation(name: string, data: Record<string, JSONValue>, idempotencyKey: string) { return this.request("POST", this.base + "/operations/" + segment(name), data, undefined, idempotencyKey); }
+  integration(provider: string, operation: string, data: Record<string, JSONValue>, idempotencyKey: string) { return this.request("POST", this.base + "/integrations/" + segment(provider) + "/" + segment(operation), data, undefined, idempotencyKey); }
+  audit() { return this.request("GET", this.base + "/audit"); }
+}

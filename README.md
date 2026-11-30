@@ -1,0 +1,70 @@
+# NexusCore
+
+NexusCore is a self-hosted backend kernel for applications, dashboards and AI clients. One versioned project definition drives native PostgreSQL tables, authorization, HTTP APIs, OpenAPI, workflows and optional isolated functions. The core runs independently of every UI and AI provider.
+
+[دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt)
+
+## Start on a clean Linux host
+
+Install Docker Engine with Compose v2 and BuildKit, OpenSSL, and Python 3.10+ for the optional console and examples. From this source directory run:
+
+```sh
+./ops/init.sh
+docker compose up -d --no-build --wait
+curl --fail http://127.0.0.1:8080/healthz
+curl --fail http://127.0.0.1:8080/v1/guides/index
+python3 ops/demo.py store
+```
+
+Open the loopback URL printed by the console and use the one-time login code printed in that terminal. The store demo creates a real project and installs its schema and stock-reservation workflow. The five choices are `store`, `social`, `booking`, `rides` and `knowledge`. Repeating the command reopens the saved project. Use `--prepare-only` to provision from a noninteractive shell. Project credentials are saved under `.nexus/` with private permissions. Keep that directory and `.env` out of client bundles and Git.
+
+PostgreSQL has no host port. Compose publishes the kernel on loopback. `docker compose stop` stops it and keeps its data, and `docker compose up -d --wait` starts it again. To rebuild a changed checkout, run `./ops/build.sh` before `docker compose up -d --no-build --wait`. The optional build argument environment variable `NEXUS_BUILD_CA` points to a CA bundle for a private build network.
+
+## Connect an independent application
+
+1. A trusted operator uses `POST /v1/projects` with the instance's admin bearer and a JSON object such as `{"name":"Books"}`. Save the returned project ID, editor key and independent deployment key in server-side storage.
+2. An editor retrieves `GET /v1/projects/{id}/schema` and sends the desired complete definition with its base revision to `POST /v1/projects/{id}/schema/plan`. In development the database validates the migration under a savepoint. Review the returned changes, then send the same body to `POST /v1/projects/{id}/schema`.
+3. Use `GET /v1/projects/{id}/schema?resource=products&fields=sku,title` to fetch only the selected field definitions. A record request such as `GET /v1/projects/{id}/data/products?fields=sku,title&limit=20` returns only selected values. Obtain the project's generated contract at `/openapi` under the same project prefix.
+4. Assign a limited key to a backend integration, or use the project's auth flow and a user session in a browser. An owner-scoped resource uses `owner_field` on a required UUID field. Set `NEXUS_CORS_ORIGINS` on the server to the exact trusted web origins when using a separate frontend.
+5. Use `GET /v1/integrations/paypal/instructions` for PayPal's operation schemas, configuration names, examples and security rules. Provider credentials belong to the project server. Identity guides are available at `GET /v1/projects/{id}/auth/instructions?method=passkeys`.
+
+A minimal first definition submitted to the plan and apply endpoints:
+
+```json
+{
+  "base_version": 0,
+  "spec": {
+    "resources": [{
+      "name": "products",
+      "fields": [
+        {"name": "sku", "type": "text", "required": true, "unique": true},
+        {"name": "title", "type": "text", "required": true},
+        {"name": "cost", "type": "decimal", "private": true}
+      ]
+    }]
+  }
+}
+```
+
+The response error object has a stable `code`, a safe `message` and, for validation errors, a `field` where available. Exact decimal values travel as strings. Use an `Idempotency-Key` for retried record writes and business operations.
+
+## Development, staging and production
+
+Use the root-only `GET/POST /v1/projects/{id}/environments` endpoints for isolated deployment targets. POST accepts `{"environment":"staging"}` or `{"environment":"production"}`. A new environment starts empty with its own credentials. Apply the desired definition or import a portable project, then call `POST /freeze` with its editor. Freezing changes schema admission while application writes continue. Read the target's ID, `release_target`, version and digest before preparing a signed update. Approval state and deployment receipts are target-specific. Protect the signing private key on the operator machine.
+
+The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection needs to create databases and roles. Each project has separate runtime and migration logins. Direct installation with a Go toolchain matching go.mod uses `go build -o bin/nexus ./cmd/nexus` and `go build -o bin/nexus-sign ./cmd/nexus-sign`. Supply `NEXUS_ADMIN_TOKEN` (32 or more random characters), `NEXUS_DATABASE_URL`, and `NEXUS_RELEASE_PUBLIC_KEY_FILE` (base64 Ed25519 public key). The default listen address is `127.0.0.1:8080`. The Compose defaults use a single trusted host. Remote deployments require TLS termination, secret storage, tested backups and appropriate network boundaries.
+
+## Operator and client references
+
+| Task | Guide |
+|---|---|
+| Install from a clean host in Arabic | [Installation](docs/install-ar.md) |
+| Design typed fields, keys and relations | [Schema](docs/schema.md) |
+| Connect a dashboard, agent or application | [Console](dashboard/README.md) · [MCP](mcp/README.md) · [SDKs](sdk/README.md) |
+| Configure passwordless login and social providers | [Identity](docs/auth.md) |
+| Deploy signed changes and rotate trusted signers | [Releases](docs/releases.md) |
+| Back up the dedicated cluster or move one project | [Backup and restoration](docs/backup.md) · [Transfer](docs/transfer.md) |
+| Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [WASM](docs/worker.md) · [Jobs and webhooks](docs/jobs.md) |
+| Store attachments and integration credentials | [Files](docs/files.md) · [Vault](docs/vault.md) |
+| Verify payment status and refunds | [Payment integrations](docs/integrations.md) |
+| Reproduce acceptance and performance checks | [Tests](tests/README.md) · [Measurements](reports/verification.md) · [Installation drill](reports/install.md) |

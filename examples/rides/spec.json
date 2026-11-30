@@ -1,0 +1,100 @@
+{
+  "resources": [
+    {
+      "name": "drivers",
+      "fields": [
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "rides",
+      "fields": [
+        {
+          "name": "pickup",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "dropoff",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "assignments",
+      "fields": [
+        {
+          "name": "ride_id",
+          "type": "uuid",
+          "required": true,
+          "unique": true,
+          "references": "rides"
+        },
+        {
+          "name": "driver_id",
+          "type": "uuid",
+          "required": true,
+          "references": "drivers"
+        }
+      ]
+    }
+  ],
+  "workflows": {
+    "assign": {
+      "inputs": {
+        "ride": "uuid",
+        "driver": "uuid"
+      },
+      "steps": [
+        {
+          "name": "driver",
+          "op": "update",
+          "resource": "drivers",
+          "id": "$in.driver",
+          "when": {
+            "available": true
+          },
+          "set": {
+            "available": false
+          }
+        },
+        {
+          "name": "ride",
+          "op": "update",
+          "resource": "rides",
+          "id": "$in.ride",
+          "when": {
+            "state": "open"
+          },
+          "set": {
+            "state": "assigned"
+          }
+        },
+        {
+          "name": "assignment",
+          "op": "insert",
+          "resource": "assignments",
+          "set": {
+            "ride_id": "$in.ride",
+            "driver_id": "$in.driver"
+          }
+        }
+      ]
+    }
+  }
+}

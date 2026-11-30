@@ -1,0 +1,226 @@
+"""Synchronous, dependency-free NexusCore HTTP client (Python 3.10+)."""
+from __future__ import annotations
+
+import http.client
+import ipaddress
+import json
+import os
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+class NexusError(Exception):
+    def __init__(self, status: int, details):
+        super().__init__(f"NexusCore request failed (HTTP {status})")
+        self.status = status
+        self.details = details
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def segment(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", value):
+        raise ValueError("Expected a resource, identifier or provider name")
+    return value
+
+
+def _origin(value):
+    parsed = urlsplit(value)
+    if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise ValueError("NEXUS_URL must contain an HTTP(S) origin")
+    if parsed.scheme == "http" and parsed.hostname != "localhost":
+        try:
+            local = ipaddress.ip_address(parsed.hostname).is_loopback
+        except ValueError:
+            local = False
+        if not local:
+            raise ValueError("Remote NexusCore connections require HTTPS")
+    return value.rstrip("/")
+
+
+class NexusClient:
+    def __init__(self, url, project, token, timeout=15):
+        self.origin = _origin(url)
+        self.project = segment(project)
+        if not token or any(ord(c) < 33 or ord(c) > 126 for c in token):
+            raise ValueError("A project credential is required")
+        self._token = token
+        self._timeout = timeout
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect)
+        self._project_path = f"/v1/projects/{self.project}"
+
+    @classmethod
+    def from_env(cls):
+        return cls(os.getenv("NEXUS_URL", "http://127.0.0.1:8080"),
+                   os.environ["NEXUS_PROJECT_ID"], os.environ["NEXUS_PROJECT_KEY"])
+
+    def _request(self, method, path, body=None, query=None, idempotency_key=None, *, binary=False, limit=4_194_304):
+        url = self.origin + path + ("?" + urlencode(query) if query else "")
+        headers = {"Authorization": "Bearer " + self._token, "Accept": "application/json"}
+        data = None
+        if isinstance(body, bytes):
+            headers["Content-Type"] = "application/json" if path.endswith("/import") else "application/octet-stream"
+            data = body
+        elif body is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(body, allow_nan=False).encode()
+        if idempotency_key:
+            headers["Idempotency-Key"] = segment(idempotency_key)
+        req = Request(url, data=data, headers=headers, method=method)
+        try:
+            with self._opener.open(req, timeout=self._timeout) as res:
+                raw = res.read(limit + 1)
+                if len(raw) > limit:
+                    raise NexusError(502, {"code": "response_too_large"})
+                return raw if binary else (json.loads(raw) if raw else None)
+        except HTTPError as exc:
+            with exc:
+                raw = exc.read(16384)
+                try:
+                    details = json.loads(raw)
+                except (ValueError, UnicodeError):
+                    details = {"code": "upstream_error"}
+                raise NexusError(exc.code, details) from None
+        except (OSError, URLError, http.client.HTTPException, ValueError):
+            raise NexusError(502, {"code": "invalid_upstream_response"}) from None
+
+    def capabilities(self):
+        return self._request("GET", "/v1/capabilities")
+
+    def instructions(self, provider):
+        return self._request("GET", f"/v1/integrations/{segment(provider)}/instructions")
+
+    def schema(self, resource=None):
+        return self._request("GET", self._project_path + "/schema", query={"resource": segment(resource)} if resource else None)
+
+    def change_schema(self, base_version, spec, *, plan=True):
+        path = "/schema/plan" if plan else "/schema"
+        return self._request("POST", self._project_path + path, {"base_version": base_version, "spec": spec})
+
+    def freeze(self):
+        return self._request("POST", self._project_path + "/freeze", {})
+
+    def records(self, resource, *, record_id=None, method="GET", data=None, query=None, idempotency_key=None):
+        path = self._project_path + "/data/" + segment(resource)
+        if record_id is not None:
+            path += "/" + segment(record_id)
+        if method not in ("GET", "POST", "PATCH", "DELETE"):
+            raise ValueError("Unsupported record operation")
+        if (method == "POST" and record_id is not None) or (method in ("PATCH", "DELETE") and not record_id):
+            raise ValueError("Record operation has an invalid target")
+        return self._request(method, path, data, query, idempotency_key)
+
+    def openapi(self):
+        return self._request("GET", self._project_path + "/openapi")
+
+    def audit(self):
+        return self._request("GET", self._project_path + "/audit")
+
+    def keys(self):
+        return self._request("GET", self._project_path + "/keys")
+
+    def issue_key(self, role):
+        return self._request("POST", self._project_path + "/keys", {"role": role})
+
+    def revoke_key(self, key_id):
+        return self._request("DELETE", self._project_path + "/keys/" + segment(key_id))
+
+    def versions(self):
+        return self._request("GET", self._project_path + "/versions")
+
+    def operation(self, name, data, idempotency_key):
+        return self._request("POST", self._project_path + "/operations/" + segment(name), data, idempotency_key=idempotency_key)
+
+    def integration(self, provider, operation, data, idempotency_key):
+        path = self._project_path + "/integrations/" + segment(provider) + "/" + segment(operation)
+        return self._request("POST", path, data, idempotency_key=idempotency_key)
+
+    def guide(self, topic="index"):
+        return self._request("GET", "/v1/guides/" + segment(topic))
+
+    def metrics(self):
+        return self._request("GET", self._project_path + "/metrics")
+
+    def identity_instructions(self, method):
+        return self._request("GET", self._project_path + "/auth/instructions", query={"method":segment(method)})
+
+    def providers(self):
+        return self._request("GET", self._project_path + "/auth/providers")
+
+    def batch(self, operations):
+        return self._request("POST", self._project_path + "/batch", {"operations": operations})
+
+    def function(self, name, args):
+        return self._request("POST", self._project_path + "/functions/" + segment(name), {"args": args})
+
+    def files(self):
+        return self._request("GET", self._project_path + "/files")
+
+    def upload(self, name, content: bytes):
+        if not isinstance(content, bytes) or not 0 < len(content) <= 1 << 20:
+            raise ValueError("Upload 1 byte to 1 MiB of binary content")
+        return self._request("POST", self._project_path + "/files", content, {"name": name})
+
+    def download(self, file_id):
+        return self._request("GET", self._project_path + "/files/" + segment(file_id), binary=True, limit=1 << 20)
+
+    def delete_file(self, file_id):
+        return self._request("DELETE", self._project_path + "/files/" + segment(file_id))
+
+    def enqueue(self, channel, payload, idempotency_key, *, delay_seconds=0):
+        return self._request("POST", self._project_path + "/jobs", {"channel": channel, "payload": payload, "delay_seconds": delay_seconds}, idempotency_key=idempotency_key)
+
+    def job(self, job_id):
+        return self._request("GET", self._project_path + "/jobs/" + segment(job_id))
+
+    def claim(self, channel):
+        return self._request("POST", self._project_path + "/jobs/claim", {"channel": channel})
+
+    def finish_job(self, job_id, channel, lease, *, success):
+        action = "ack" if success else "fail"
+        return self._request("POST", self._project_path + "/jobs/" + segment(job_id) + "/" + action, {"channel": channel, "lease": lease})
+
+    def export_archive(self):
+        return self._request("GET", self._project_path + "/export", binary=True, limit=32 << 20)
+
+    def import_archive(self, archive: bytes):
+        if not isinstance(archive, bytes) or not 0 < len(archive) <= 32 << 20:
+            raise ValueError("Provide a portable JSON archive up to 32 MiB")
+        return self._request("POST", self._project_path + "/import", archive)
+
+    def events(self, resource, after=None):
+        """Yield invalidation IDs from one server stream; reconnect with the last ID."""
+        query = {"resource": segment(resource)}
+        if after is not None:
+            if type(after) is not int or after < 0:
+                raise ValueError("Use a non-negative event ID")
+            query["after"] = after
+        url = self.origin + self._project_path + "/events?" + urlencode(query)
+        req = Request(url, headers={"Authorization": "Bearer " + self._token, "Accept": "text/event-stream"})
+        try:
+            with self._opener.open(req, timeout=max(self._timeout, 20)) as res:
+                if res.headers.get_content_type() != "text/event-stream":
+                    raise NexusError(502, {"code":"invalid_event_stream"})
+                event, sequence = "", None
+                while line := res.readline(1025):
+                    if len(line) > 1024:
+                        raise NexusError(502, {"code":"invalid_event_frame"})
+                    value = line.decode().strip()
+                    if value.startswith("id:"):
+                        sequence = int(value[3:].strip())
+                    elif value.startswith("event:"):
+                        event = value[6:].strip()
+                    elif not value:
+                        if event == "changed" and sequence is not None:
+                            yield sequence
+                        event, sequence = "", None
+        except HTTPError as exc:
+            with exc:
+                raise NexusError(exc.code, {"code":"event_stream_unavailable"}) from None
+        except (ValueError, OSError, URLError, http.client.HTTPException):
+            raise NexusError(502, {"code":"invalid_event_stream"}) from None

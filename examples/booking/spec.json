@@ -1,0 +1,52 @@
+{
+  "resources": [
+    {
+      "name": "providers",
+      "fields": [
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "slots",
+      "fields": [
+        {
+          "name": "provider_id",
+          "type": "uuid",
+          "required": true,
+          "references": "providers"
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamp",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "bookings",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uuid",
+          "required": true,
+          "unique": true,
+          "references": "slots"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "guest_note",
+          "type": "text",
+          "private": true
+        }
+      ]
+    }
+  ]
+}

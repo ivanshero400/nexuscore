@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${NEXUS_RESTORE_USER:?run restore.sh}
+      POSTGRES_PASSWORD: ${NEXUS_RESTORE_PASSWORD:?run restore.sh}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - isolated
+networks:
+  isolated:
+    internal: true
+volumes:
+  pgdata:

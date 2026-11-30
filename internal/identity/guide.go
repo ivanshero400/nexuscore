@@ -1,0 +1,28 @@
+package identity
+
+// guide is deliberately selective so an application generator can request a
+// single implementation recipe without retrieving credentials or unrelated APIs.
+func guide(method string) (any, error) {
+	g := map[string]any{"method": method, "base": "/v1/projects/{id}/auth/", "format": "application/json", "session": "Send access_token as Authorization: Bearer to project data routes. A session expires after 28800 seconds. GET me returns the user. POST logout revokes the session."}
+	switch method {
+	case "email":
+		g["steps"] = []string{"POST register with email and a password of at least 12 characters; POST magic with only email for passwordless sign-in; POST recover with only email for account recovery.", "Read the token from the application link fragment and remove the fragment from browser history. On explicit user action POST verify with token; include the original password for registration or a new password for recovery.", "Use POST login with email and password after verified registration."}
+		g["example"] = map[string]string{"email": "person@example.test", "password": "<user chosen passphrase>"}
+		g["operator"] = []string{"Set NEXUS_AUTH_LINK_URL to an operator-controlled HTTPS frontend. Configure NEXUS_SMTP_ADDR, NEXUS_SMTP_FROM and optionally NEXUS_SMTP_USER / NEXUS_SMTP_PASSWORD. For local development use NEXUS_AUTH_DEV_MAILBOX with a private absolute directory."}
+	case "oauth":
+		g["steps"] = []string{"GET providers. Choose one enabled provider: google, facebook, x, or oidc.", "POST oauth_start with provider. Keep state and binding in the originating tab's session storage or trusted backend session. Navigate to authorization_url.", "At the registered redirect URL compare state with the stored value. POST oauth_finish with provider, returned code, stored state and binding. Clear stored values after exchange."}
+		g["example"] = map[string]string{"provider": "google"}
+		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_<PROVIDER_UPPER>_CLIENT_ID, CLIENT_SECRET, REDIRECT_URL using that same prefix. Use a distinct HTTPS redirect per provider. For custom OIDC also set ISSUER."}
+		g["identity"] = "Provider subjects are scoped to issuer, app and project. Matching email addresses across methods remain separate accounts."
+	case "phone":
+		g["steps"] = []string{"POST phone_start with phone in E.164 format; retain returned challenge.", "After SMS receipt POST phone_finish with challenge and code. A successful confirmation returns a project session."}
+		g["example"] = map[string]string{"phone": "+12025550101"}
+		g["operator"] = []string{"Configure NEXUS_AUTH_<PROJECT_ID_UPPER>_TWILIO_ACCOUNT_SID, AUTH_TOKEN and VERIFY_SERVICE under the same TWILIO_ prefix. MAX_PER_HOUR defaults to 30 SMS verification starts across the project. Twilio sends a billable SMS when the route is used."}
+	case "passkeys":
+		g["steps"] = []string{"Sign in within the last five minutes. With that bearer session POST passkey_register_start to obtain challenge and options.publicKey.", "Call navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey)}). POST passkey_register_finish with challenge and credential.toJSON(), using the same bearer session.", "For login POST passkey_login_start, use parseRequestOptionsFromJSON and navigator.credentials.get, then POST passkey_login_finish with challenge and credential.toJSON().", "With a recent session GET passkeys to list IDs; POST passkey_remove with id to revoke one."}
+		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_PASSKEY_ORIGIN to the exact HTTPS origin hosting the WebAuthn application. The RP ID is its hostname."}
+	default:
+		return nil, fault(400, "invalid_input", "Select email, oauth, phone or passkeys.")
+	}
+	return g, nil
+}

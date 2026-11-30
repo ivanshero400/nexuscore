@@ -1,0 +1,69 @@
+"""Protocol smoke test with a recording upstream. Run using python3 mcp/test_protocol.py."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Upstream(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.server.calls.append((self.path, self.headers["Authorization"]))
+        status = 403 if self.path.endswith("/audit") else 200
+        value = {"error": {"code": "forbidden"}} if status == 403 else {"path": self.path}
+        raw = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *_):
+        pass
+
+
+class ProtocolTest(unittest.TestCase):
+    def test_negotiation_tools_and_resources(self):
+        init = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
+        methods = [
+            ("initialize", init), ("notifications/initialized", None), ("tools/list", {}),
+            ("tools/call", {"name": "schema", "arguments": {"resource": "products"}}),
+            ("resources/list", {}), ("resources/read", {"uri": "nexus://project/openapi"}),
+            ("tools/call", {"name": "audit"}), ("tools/call", {"name": "schema", "arguments": {"token": "x"}}),
+            ("tools/call", {"name": "schema", "arguments": {"resource": "../other"}}),
+            ("resources/read", {"uri": "file:///private"}), ("ping", {}),
+        ]
+        frames = [{"jsonrpc": "2.0", "method": method, **({"id": i, "params": params} if params is not None else {})}
+                  for i, (method, params) in enumerate(methods)]
+        with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as core:
+            core.calls = []
+            thread = threading.Thread(target=core.serve_forever, daemon=True)
+            thread.start()
+            try:
+                env = {**os.environ, "NEXUS_URL": f"http://127.0.0.1:{core.server_port}", "NEXUS_PROJECT_ID": "project", "NEXUS_PROJECT_KEY": "test-project-key"}
+                reply = subprocess.run([sys.executable, str(Path(__file__).with_name("server.py"))], env=env,
+                                       input="".join(json.dumps(x) + "\n" for x in frames), capture_output=True, text=True, timeout=10, check=True)
+            finally:
+                core.shutdown()
+                thread.join()
+        result = {p["id"]: p for p in map(json.loads, reply.stdout.splitlines())}
+        self.assertEqual(result[0]["result"]["protocolVersion"], init["protocolVersion"])
+        self.assertNotIn(1, result)
+        self.assertIn("apply_schema", {x["name"] for x in result[2]["result"]["tools"]})
+        self.assertIn("resource=products", result[3]["result"]["content"][0]["text"])
+        self.assertTrue(result[4]["result"]["resources"])
+        self.assertEqual(result[5]["result"]["contents"][0]["uri"], "nexus://project/openapi")
+        self.assertTrue(result[6]["result"]["isError"])
+        self.assertEqual(result[7]["error"]["code"], -32602)
+        self.assertTrue(result[8]["result"]["isError"])
+        self.assertEqual(result[9]["error"]["code"], -32002)
+        self.assertEqual(result[10]["result"], {})
+        self.assertEqual(core.calls, [(path, "Bearer test-project-key") for path in (
+            "/v1/projects/project/schema?resource=products", "/v1/projects/project/openapi", "/v1/projects/project/audit")])
+        self.assertNotIn("test-project-key", reply.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
