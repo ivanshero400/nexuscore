@@ -493,35 +493,18 @@
       "payments"
     ]
   },
-  "telegram": {
-    "title": "Connect one private Telegram command to a project function",
-    "setup": [
-      "Plan and apply the function in development. Use the functions guide for a guarded price example. Freeze and sign changes for production.",
-      "On the bot host, set NEXUS_URL, NEXUS_PROJECT_ID, NEXUS_FUNCTION_NAME and the dedicated NEXUS_FUNCTION_KEY. Set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USER_IDS there.",
-      "Run python3 integrations/telegram/adapter.py with a single long-poll consumer. For a quote function, /command 3 sends three units. See integrations/telegram/README.md for delivery and retry behavior."
-    ],
-    "security": [
-      "The adapter accepts integer arguments from explicitly allowed users in private chats. Keep the provider token with the adapter.",
-      "A restart can repeat an update. Use a pure function for this adapter."
-    ],
-    "requests": [
-      {"method":"POST","path":"/v1/projects/{id}/keys","credential":"editor","request":{"role":"function:quote"},"response":{"key":"secret for the operator-managed adapter"}},
-      {"method":"POST","path":"/v1/projects/{id}/functions/quote","credential":"function:quote","request":{"args":["3"]},"response":{"result":"375"}}
-    ],
-    "related": ["functions"]
-  },
   "functions": {
-    "title": "Declare and invoke an isolated project function",
+    "title": "Declare and invoke a server-side project function",
     "setup": [
       "For the standard Linux Compose image, configure NEXUS_WORKER_BINARY=/usr/local/bin/nexus-worker in the private operator .env and run docker compose up -d --no-build core.",
       "Read the complete development definition using the editor credential. Merge functions.quote, then plan it against the current revision.",
       "After a successful review, POST the same full definition and base_version to /schema.",
       "For MCP, call guide with {\"topic\":\"functions\"}, then use plan_schema/apply_schema as an editor. Call run_function with {\"name\":\"quote\",\"args\":[\"3\"]} using the scoped invocation credential.",
-      "Optional Telegram backend adapter: integrations/telegram/README.md. Configure any Telegram provider credential in the separate adapter process and grant it only function:quote in this project."
+      "From a trusted server, set NEXUS_URL, NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY. The Python SDK invocation is NexusClient.from_env().function(\"quote\", [\"3\"])."
     ],
     "security": [
-      "The server-owned price is 125 minor units. The function enforces quantity > 0 through require; the bot sends only quantity. Define project-specific caps, rounding and discounts separately. Use a transactional workflow for database mutations.",
-      "Put function:quote in the bot backend secret store. Only that named function in its own project is in scope. Keep signing and management keys in their respective operator processes.",
+      "The example defines a server-owned price of 125 minor units and requires a positive quantity. The caller supplies only quantity. Specify project-specific caps, rounding and discounts in the project. Use transactional workflows for database mutations.",
+      "Keep the function:quote credential in the calling service’s secret store. It grants access to this named function in its own project. Reserve signing and management keys for operator processes.",
       "Set NEXUS_WORKER_BINARY on the core Linux host. A function is versioned with the project. A production change requires an authorized signed release matching the project, target environment and installed base revision and digest."
     ],
     "requests": [

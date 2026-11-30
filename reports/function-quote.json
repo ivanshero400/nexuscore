@@ -1,0 +1,27 @@
+{
+  "project_mode": "production",
+  "schema_version": 1,
+  "http": {
+    "result_for_3": "375",
+    "zero": {
+      "http": 422,
+      "code": "function_precondition"
+    },
+    "reader_invoke_http": 403,
+    "wrong_function_http": 403,
+    "key_management_http": 403,
+    "frozen_edit_http": 409
+  },
+  "mcp": {
+    "protocol": "2025-11-25",
+    "result_for_3": "375",
+    "zero": {
+      "http": 422,
+      "code": "function_precondition"
+    },
+    "wrong_function": {
+      "http": 403,
+      "code": "forbidden"
+    }
+  }
+}

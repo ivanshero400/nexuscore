@@ -263,7 +263,7 @@ All 141 PostgreSQL-backed Go tests and subtests passed. The HTTP server, store, 
 
 [Measured results](import-recovery.json) · [Reproduce](../tests/README.md#import-recovery-with-pending-sign-in-and-lost-confirmation) · [Transfer instructions](../docs/transfer.md)
 
-## Isolated pricing functions and Telegram command adapter
+## Isolated project pricing functions
 
 The schema compiler accepts bounded integer expressions. The kernel validates the complete expression, including untaken branches, before applying a definition. A fresh Linux worker process interprets each admitted call. The price example owns the unit price of 125 minor currency units and the positive-quantity rule on the server. A dedicated function key can send a quantity and obtain a quote.
 
@@ -273,17 +273,16 @@ The schema compiler accepts bounded integer expressions. The kernel validates th
 | Plan adjacent unconditional updates to the same row with contradictory fixed field values | HTTP 400 with `workflow_conflict`. This check covers provable adjacent contradictions in supported scalar fields. Project-specific business rules still need explicit declarations. |
 | Submit zero to a guarded pricing expression or trigger integer overflow | HTTP 422 with `function_precondition` or `function_arithmetic`. A subsequent valid invocation succeeded. |
 | Cross project or function boundaries | All four unauthorized requests returned HTTP 403. A direct change to a frozen definition returned 409. A signed release replaced a frozen WebAssembly implementation with an expression and the same scoped key received the new result. |
-| Pass synthetic chat messages to the optional Telegram adapter | One authorized quote for three units returned 375. An unlisted sender and zero quantity produced no outgoing reply. The adapter called real HTTP and the isolated worker. MCP obtained the same 375 result. Polling and reply delivery used local test doubles. Live bot delivery remains deployment-specific. |
 
 Two frozen projects on one loopback API process shared the worker capacity limit. Across 128 synchronized bursts of 8 requests, 258 calculations completed with verified values and 766 calls received `429 worker_busy`. Each tenant completed 129 calculations. P95 latency for successful invocations was 11.514 ms and 11.614 ms respectively. The burst phase lasted 1.154 seconds. Both tenants succeeded after the burst and both existing records were preserved. Each API process admits one active invocation per project and two total. These short measurements describe overload handling on this host.
 
-The PostgreSQL-backed Go suite passed 224 tests and subtests. The HTTP server, formula compiler, worker boundary, workflow and worker executable packages passed with the Go race detector. `go vet ./...` passed. All 11 isolated Telegram adapter tests passed with network access blocked in the test suite.
+The PostgreSQL-backed Go suite passed 224 tests and subtests. The HTTP server, formula compiler, worker boundary, workflow and worker executable packages passed with the Go race detector. `go vet ./...` passed.
 
-[Raw measurements](function-policy.json) · [Reproduce](../tests/README.md#function-policies-and-bot-pricing) · [Authoring guide](../docs/worker.md) · [Bot setup](../integrations/telegram/README.md)
+[Raw measurements](function-policy.json) · [Reproduce](../tests/README.md#function-policies-and-pricing-quotes) · [Authoring guide](../docs/worker.md)
 
 ## Isolated function worker interruption
 
-On revision `cb42c04`, both a missing configured worker executable and the unexpected loss of a running worker returned HTTP 422 with `function_failed`. In the bot acceptance test, this caused a valid quote to be skipped and its update offset to advance. The supervisor now returns `503 worker_unavailable` when launch fails, the child cannot establish its required isolation, or the child receives SIGTERM or SIGKILL before the deadline. The HTTP response carries a short error code without the executable path or OS error. Repeated interruptions warrant checking host resources.
+On revision `cb42c04`, both a missing configured worker executable and the unexpected loss of a running worker returned HTTP 422 with `function_failed`. The supervisor now returns `503 worker_unavailable` when launch fails, the child cannot establish its required isolation, or the child receives SIGTERM or SIGKILL before the deadline. The HTTP response carries a short error code without the executable path or OS error. Repeated interruptions warrant checking host resources.
 
 The HTTP drill ran on fresh PostgreSQL instances with two frozen projects and native Linux processes. The archived run recorded these results.
 
@@ -294,10 +293,14 @@ The HTTP drill ran on fresh PostgreSQL instances with two frozen projects and na
 | Let the same computation reach its wall deadline | 422 `function_timeout` after 1003.319 ms. A simultaneous same-project call received 429 `worker_busy`. The other frozen project's call returned 200 while the first worker was still alive. |
 | Inspect the projects after recovery | Both original rows and frozen schemas matched their initial values. Cross-project invocation returned 403. The core remained healthy throughout the follow-up checks. |
 
-The bot fixture recovered a pending quote after the worker file returned during its first backoff. The adapter emitted one synthetic reply of 500 for four units and advanced the update offset. Telegram polling and message delivery were mocked. The core, worker and MCP used their normal local transports. An explicit `503 worker_disabled` stops the adapter for operator configuration. An unavailable configured worker remains retryable. A restarted adapter can still duplicate a reply if the previous process stopped after sending it and before acknowledgement.
-
-The PostgreSQL-backed Go suite passed 234 tests and subtests. The server, worker supervisor, formula, workflow and worker executable packages passed the race detector. `go vet ./...` and all 14 Telegram adapter tests passed. A Linux subprocess test also verified refusal to execute when isolation setup was denied.
+The PostgreSQL-backed Go suite passed 234 tests and subtests. The server, worker supervisor, formula, workflow and worker executable packages passed the race detector. `go vet ./...` passed. A Linux subprocess test also verified refusal to execute when isolation setup was denied.
 
 The rebuilt loopback preview retained the original database container. The existing product schema and sample row matched the pre-update digest. HTTP and read-only MCP returned identical function recovery instructions.
 
 [Observed results](worker-recovery.json) · [Reproduce](../tests/README.md#function-worker-loss-and-recovery) · [Function diagnostics](../docs/worker.md#function-diagnostics)
+
+## Project function invocation through HTTP and MCP
+
+A client installed the documented price function, froze the project and invoked it with a key scoped to `function:quote`. Both HTTP and MCP returned 375 for three units and `422 function_precondition` for zero. The key received HTTP 403 when calling another function or listing project keys. A direct schema edit on the frozen project returned HTTP 409.
+
+[Observed results](function-quote.json) · [Reproduce](../tests/README.md#function-policies-and-pricing-quotes) · [Function guide](../docs/worker.md)

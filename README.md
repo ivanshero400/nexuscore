@@ -48,6 +48,20 @@ A minimal first definition submitted to the plan and apply endpoints:
 
 The response error object has a stable `code`, a safe `message` and, for validation errors, a `field` where available. Exact decimal values travel as strings. Use an `Idempotency-Key` for retried record writes and business operations.
 
+## Call a server-side project function
+
+Declare the function in the project's versioned definition, plan and apply it in development, and enable the isolated worker on the core host. An editor can issue a grant such as `function:quote` for a trusted application server. The application sends only the function's arguments.
+
+```http
+POST /v1/projects/{id}/functions/quote
+Authorization: Bearer <function-scoped credential>
+Content-Type: application/json
+
+{"args":["3"]}
+```
+
+With the [example pricing definition](examples/price-function/spec.json), this request returns `{"result":"375"}`. Zero or negative quantities return HTTP 422 with `function_precondition`. The Python SDK call is `NexusClient.from_env().function("quote", ["3"])`. Fetch `GET /v1/guides/functions` for the runtime contract, or see the [setup and execution limits](docs/worker.md).
+
 ## Development, staging and production
 
 Use the root-only `GET/POST /v1/projects/{id}/environments` endpoints for isolated deployment targets. POST accepts `{"environment":"staging"}` or `{"environment":"production"}`. A new environment starts empty with its own credentials. Apply the desired definition or import a portable project, then call `POST /freeze` with its editor. Freezing changes schema admission while application writes continue. Read the target's ID, `release_target`, version and digest before preparing a signed update. Approval state and deployment receipts are target-specific. Protect the signing private key on the operator machine.
@@ -66,7 +80,7 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 | Configure passwordless login and social providers | [Identity](docs/auth.md) |
 | Deploy signed changes and rotate trusted signers | [Releases](docs/releases.md) |
 | Back up the dedicated cluster or move one project | [Backup and restoration](docs/backup.md) · [Transfer](docs/transfer.md) |
-| Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [Guarded formulas and WebAssembly](docs/worker.md) · [Telegram command adapter](integrations/telegram/README.md) · [Jobs and webhooks](docs/jobs.md) |
+| Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [Guarded formulas and WebAssembly](docs/worker.md) · [Jobs and webhooks](docs/jobs.md) |
 | Store attachments, cache values and integration credentials | [Files](docs/files.md) · [Project cache](docs/cache.md) · [Vault](docs/vault.md) |
 | Notify a signed-in user or send transactional email | [Notifications and SMTP](docs/notifications.md) |
 | Verify payment status and refunds | [Payment integrations](docs/integrations.md) |

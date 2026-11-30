@@ -2,9 +2,9 @@
 
 Enable the Linux worker by building `go build -o /absolute/path/nexus-worker ./cmd/nexus-worker` and setting `NEXUS_WORKER_BINARY=/absolute/path/nexus-worker` on the API process. The executable path is operator configuration. Without this setting, invocation returns `503 worker_disabled`. Each invocation starts a new interpreter process. With the standard Compose image, set `NEXUS_WORKER_BINARY=/usr/local/bin/nexus-worker` in the private `.env` beside `compose.yaml` and run `docker compose up -d --no-build core` to apply the setting.
 
-## Publish a pricing rule
+## Declare and call a server-side function
 
-An operator can define a per-project calculation as an integer expression. For example, a shop can publish a unit price of **125 minor currency units**. Its backend bot supplies a quantity of three and receives a total of 375. The unit price and the positive-quantity requirement live in the project definition. The bot sends one argument. A zero or negative quantity returns HTTP 422 with `function_precondition`.
+A project can declare a pure calculation in its versioned definition. For example, a shop defines a price of **125 minor currency units** and requires a positive quantity. The calling application sends the quantity. A zero or negative value returns HTTP 422 with `function_precondition`.
 
 ```json
 {
@@ -18,29 +18,30 @@ An operator can define a per-project calculation as an integer expression. For e
 The [complete example](../examples/price-function/spec.json) targets a fresh development project. On an existing project, merge `functions.quote` into its current complete definition before planning. Schema updates replace the complete definition.
 
 1. With an editor credential, run `nexusctl plan examples/price-function/spec.json`. Review the changes and the returned `base_version`. Apply the reviewed file with `nexusctl apply -base N examples/price-function/spec.json`, substituting that revision for `N`.
-2. Issue a **project-scoped** key through `POST /v1/projects/{id}/keys` with `{"role":"function:quote"}`. Put the resulting key in the trusted bot backend's secret store. Configure that process with `NEXUS_URL`, `NEXUS_PROJECT_ID` and `NEXUS_PROJECT_KEY`. Reserve the editor credential for project maintenance.
-3. The backend validates the customer's quantity under the shop's rules and calls `POST /v1/projects/{id}/functions/quote` with the bot's bearer credential and JSON body `{"args":["3"]}`. The response is `{"result":"375"}`. The function grant permits this named calculation in this project. The HTTP arguments and result use signed decimal integer strings so JavaScript and other runtimes preserve precision.
+2. Issue a **project-scoped** key through `POST /v1/projects/{id}/keys` with `{"role":"function:quote"}`. Keep the resulting key in the application server's secret store. Configure that process with `NEXUS_URL`, `NEXUS_PROJECT_ID` and `NEXUS_PROJECT_KEY`. Reserve the editor credential for project maintenance.
+3. Call the function with the scoped credential. Arguments and results use signed decimal integer strings to preserve precision across runtimes.
 
-A trusted bot handler can use the Python SDK for the same call:
+```sh
+curl --fail-with-body "$NEXUS_URL/v1/projects/$NEXUS_PROJECT_ID/functions/quote" \
+  -H "Authorization: Bearer $NEXUS_PROJECT_KEY" -H 'Content-Type: application/json' \
+  -d '{"args":["3"]}'
+```
+
+The response is `{"result":"375"}`. The Python SDK sends the same request:
 
 ```python
 from nexuscore import NexusClient
 
-core = NexusClient.from_env()  # Project credential with role function:quote.
-
-def quote_order(quantity: int) -> int:
-    if type(quantity) is not int or not 1 <= quantity <= 10_000:
-        raise ValueError("Choose a quantity from 1 to 10000")
-    return int(core.function("quote", [str(quantity)])["result"])
+client = NexusClient.from_env()
+quote = client.function("quote", ["3"])
+total_minor = int(quote["result"])
 ```
 
-This handler can be called from a chat bot or an ordinary application backend. Customer identity, quantity limits, currency, rounding, tax and discount rules belong to the project. The example enforces a positive quantity inside the worker and performs exact integer multiplication. The handler additionally caps each request at 10,000 units. A pure function computes a result. To reserve stock, create orders or update balances consistently, use an authorized [transactional workflow](workflows.md). Keep pricing arguments authoritative when a result affects money or stock.
-
-An optional [Telegram adapter](../integrations/telegram/README.md) connects an external bot process to the same function API. Keep the Telegram provider token in that adapter's environment and give it only the project's `function:quote` credential. The kernel requires no Telegram provider token to calculate a quote.
+Define the currency, quantity limits, rounding and discount rules appropriate to the project. Pure functions calculate a result. Use a [transactional workflow](workflows.md) for actions such as reserving stock or recording orders.
 
 ### HTTP and MCP discovery
 
-Fetch `GET /v1/guides/functions` for the declaration, invocation, security rules and diagnostic codes. In an MCP client, call `guide` with `{"topic":"functions"}`. A project editor can read `schema`, then use `plan_schema` and `apply_schema` with a complete definition and its current version. Configure a separate MCP session with the bot's narrow credential if it should invoke the calculation.
+Fetch `GET /v1/guides/functions` for the declaration, invocation, security rules and diagnostic codes. In an MCP client, call `guide` with `{"topic":"functions"}`. A project editor can read `schema`, then use `plan_schema` and `apply_schema` with a complete definition and its current version. Configure a separate MCP session with a function-scoped credential if it should invoke the calculation.
 
 ```json
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_function","arguments":{"name":"quote","args":["3"]}}}
