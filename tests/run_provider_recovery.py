@@ -17,6 +17,7 @@ from run_queue_recovery import FixtureError, interrupt, local_docker, wait_datab
 
 SCENARIOS = {
     "paypal": ("TestPayPalOrderRecovery", "payment_recovery", "local HTTPS PayPal contract fixture"),
+    "stripe": ("TestStripeRefundRecovery", "stripe_recovery", "local HTTPS Stripe contract fixture"),
     "sms": ("TestSMSProviderRecovery", "sms_recovery", "local HTTPS Twilio Verify contract fixture"),
 }
 

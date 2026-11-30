@@ -30,9 +30,12 @@ type paypalRefund struct {
 	Owner  string `json:"custom_id"`
 }
 
-func (r paypalRefund) result(owner string) (any, error) {
+func (r paypalRefund) result(owner, expectedID string) (any, error) {
 	if r.Owner != owner {
 		return nil, ErrOwnership
+	}
+	if expectedID != "" && r.ID != expectedID {
+		return nil, ErrUnknownOutcome
 	}
 	if !orderRE.MatchString(r.ID) || r.Status == "" {
 		return nil, ErrUnknownOutcome
@@ -51,9 +54,12 @@ type stripeRefund struct {
 	} `json:"metadata"`
 }
 
-func (r stripeRefund) result(owner string) (any, error) {
+func (r stripeRefund) result(owner, expectedID, expectedSession string) (any, error) {
 	if r.Metadata.Owner != owner {
 		return nil, ErrOwnership
+	}
+	if (expectedID != "" && r.ID != expectedID) || (expectedSession != "" && r.Metadata.Session != expectedSession) {
+		return nil, ErrUnknownOutcome
 	}
 	if !refundID.MatchString(r.ID) || r.Status == "" || !sessionRE.MatchString(r.Metadata.Session) {
 		return nil, ErrUnknownOutcome

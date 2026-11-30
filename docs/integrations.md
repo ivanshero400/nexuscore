@@ -62,6 +62,8 @@ During PayPal order creation the core compares the provider’s amount and curre
 
 The two refund operations refund the remaining refundable balance to the original payment method. On Stripe, supply the existing paid Checkout Session. NexusCore retrieves it and obtains its PaymentIntent directly from Stripe. On PayPal supply the order and capture IDs. NexusCore verifies that the capture belongs to the project's provider order. Each refund carries a provider-side project marker that NexusCore checks again on lookup. Reconcile pending results with `get_refund`. Use transactional authorization in the merchant's own order system before requesting a refund.
 
+Keep the Checkout Session ID and idempotency key with the refund request. If the call returns `502 outcome_unknown`, keep the refund pending. Within the provider’s retention window, retry with the original inputs and key. Match the returned `session_id` to the original order. The core checks that retrieved provider IDs match the IDs requested, and that a Stripe refund creation response refers to the original Checkout Session. A callback whose provider lookup returns a different object receives `502 provider_unavailable`. It can be redelivered after the provider returns the matching object. Complete local accounting only after reconciling the refund ID, amount, currency and status.
+
 ## Verified payment callbacks
 
 The selected provider's instruction response includes its exact callback path, event subscription list and signing configuration. Register only those event subscriptions with your merchant provider. Register a separate callback for each project or environment. Use the project's endpoint-specific signing credentials. Keep the callback URL under the control of your HTTPS deployment.

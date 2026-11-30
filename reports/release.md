@@ -205,3 +205,20 @@ A device signed a login challenge, the process that started it stopped, and a re
 An initial full-suite run also saw an HTTP 403 while the SMS fixture froze a new project. Its diagnostic had omitted the specific error code, so the cause of that individual response is unconfirmed. The fixture now retains the relevant safe error codes. An independent database-backed regression confirmed that the HTTP router treated a valid 43-character project key starting with `nu_` as an end-user session. The original router returned 403 for the editor's project key listing and 401 for the reader's own schema. The corrected router checks the full session token format before dispatch. The same issued-format credentials then succeeded on their authorized routes, with role and project isolation preserved. [Reproducible regression](../internal/server/project_key_format_test.go)
 
 The final PostgreSQL-backed Go suite passed 127 tests and subtests. The identity and server packages passed with the race detector, and `go vet ./...` passed. The rebuilt private preview retained the original database container. Its store schema projection and sample product matched the pre-update digest, and the HTTP and read-only MCP passkey guides agreed.
+
+## Stripe refund recovery and webhook redelivery
+
+Two frozen projects shared a simulated Stripe merchant over local HTTPS. Each project had its own webhook signing secret. The drill used the normal core HTTP routes, a disposable PostgreSQL 17 instance and the public job claim and acknowledgement routes. Two runs against fresh databases produced identical counts.
+
+| Scenario | Observed result |
+| --- | --- |
+| A checkout lookup returned a different checkout belonging to the same project | The previous adapter sent a refund POST and the fixture recorded an effect against the other checkout. The corrected adapter returned HTTP 502 with `outcome_unknown` before any refund POST. |
+| The merchant applied a USD 24.05 refund and the response was lost | The core returned HTTP 502. Retrying the original key with a receipt tagged to another checkout also returned 502. The next exact replay returned HTTP 200. Across three POST attempts the merchant recorded one refund. |
+| A signed event named one refund, but the merchant lookup returned another | The core returned HTTP 502 with `provider_unavailable` and stored no receipt or job. Redelivery with the correct lookup stored one receipt. Repeating the event returned `duplicate` with no additional provider read. A queue consumer claimed and acknowledged exactly one job. |
+| The other project attempted to read the checkout and refund | Both requests returned HTTP 404. The mismatched webhook signature returned HTTP 400. The other project had zero receipts after recovery. |
+
+Five PayPal adapter cases also check exact order or refund identity during lookup, capture and refund preparation. The recovery logic can query a provider and retry an existing idempotency key. An already executed provider refund cannot be undone by reverting the core. Merchant sandbox validation with the deployment's registered callback remains open.
+
+All 134 Go tests and subtests passed with a disposable PostgreSQL instance. The server and integration packages also passed the Go race detector, and `go vet ./...` passed. The PayPal HTTP recovery drill still recorded one capture after a lost reply. The rebuilt loopback preview returned identical Stripe instructions over HTTP and MCP. Its database container and the digest of the existing product schema and sample response matched their pre-update values.
+
+[Raw results](stripe-recovery.json) · [Reproduce](../tests/README.md#stripe-refund-recovery-and-webhook-redelivery) · [Refund instructions](../docs/integrations.md#full-refunds)

@@ -69,6 +69,7 @@ func Describe(id string) (any, bool) {
 		guide.Callback = Callback{"POST /v1/projects/{id}/payment-webhooks/paypal", []string{"CHECKOUT.ORDER.APPROVED", "CHECKOUT.ORDER.COMPLETED", "PAYMENT.CAPTURE.COMPLETED", "PAYMENT.CAPTURE.PENDING", "PAYMENT.CAPTURE.DENIED", "PAYMENT.CAPTURE.REFUNDED"}, "payment_events", "PAYPAL_WEBHOOK_ID"}
 		guide.Reference = "https://developer.paypal.com/api/orders/v2"
 	case "stripe":
+		guide.Rules = append(guide.Rules, "For refund_checkout, keep the original session_id and Idempotency-Key across retries. A mismatched provider object returns outcome_unknown. Verify the refund using get_refund or an authenticated payment_events delivery before updating your local order.")
 		result := []string{"id", "status", "payment_status", "amount_total", "currency", "checkout_url (when available)"}
 		guide.Operations = []Operation{
 			{"create_checkout", map[string]string{"price_id": "preconfigured one-time Stripe price ID", "quantity": "integer 1–99"}, map[string]any{"price_id": "price_Example", "quantity": 1}, result},

@@ -183,3 +183,45 @@ func TestProjectVaultSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestPayPalResourceIDsDuringReconciliation(t *testing.T) {
+	const approved = `{"id":"ORDER1","status":"APPROVED","purchase_units":[{"reference_id":"owner"}]}`
+	const different = `{"id":"ORDER2","status":"COMPLETED","purchase_units":[{"reference_id":"owner","payments":{"captures":[{"id":"CAP1"}]}}]}`
+	for _, tc := range []struct {
+		name, operation string
+		input           map[string]any
+		lookup          string
+		expectedWrites  int
+	}{
+		{"read order", "get_order", map[string]any{"order_id": "ORDER1"}, different, 0},
+		{"preflight capture", "capture_order", map[string]any{"order_id": "ORDER1"}, different, 0},
+		{"preflight refund", "refund_capture", map[string]any{"order_id": "ORDER1", "capture_id": "CAP1"}, different, 0},
+		{"capture receipt", "capture_order", map[string]any{"order_id": "ORDER1"}, approved, 1},
+		{"read refund", "get_refund", map[string]any{"refund_id": "REFUND1"}, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writes := 0
+			g := mockGateway(t, map[string]string{"PAYPAL_CLIENT_ID": "fixture", "PAYPAL_CLIENT_SECRET": "fixture"},
+				"api-m.sandbox.paypal.com", func(w http.ResponseWriter, r *http.Request) {
+					switch r.URL.Path {
+					case "/v1/oauth2/token":
+						fmt.Fprint(w, `{"access_token":"fixture"}`)
+					case "/v2/checkout/orders/ORDER1":
+						fmt.Fprint(w, tc.lookup)
+					case "/v2/payments/refunds/REFUND1":
+						fmt.Fprint(w, `{"id":"REFUND2","status":"COMPLETED","custom_id":"owner","amount":{"currency_code":"USD","value":"3.00"}}`)
+					case "/v2/checkout/orders/ORDER1/capture", "/v2/payments/captures/CAP1/refund":
+						writes++
+						fmt.Fprint(w, different)
+					default:
+						t.Errorf("unexpected fixture route")
+						http.NotFound(w, r)
+					}
+				})
+			_, err := g.paypal(context.Background(), tc.operation, tc.input, "fixture")
+			if err != ErrUnknownOutcome || writes != tc.expectedWrites {
+				t.Fatalf("got error %v and %d writes; expected unknown outcome and %d writes", err, writes, tc.expectedWrites)
+			}
+		})
+	}
+}

@@ -224,7 +224,7 @@ func (g gateway) stripe(ctx context.Context, op string, input map[string]any, ke
 		if err := g.request(ctx, "GET", "https://api.stripe.com/v1/refunds/"+ref, "", nil, headers, &refund); err != nil {
 			return nil, err
 		}
-		return refund.result(g.owner)
+		return refund.result(g.owner, ref, "")
 	}
 	method, target, typ := http.MethodGet, "https://api.stripe.com/v1/checkout/sessions", ""
 	var body []byte
@@ -267,7 +267,10 @@ func (g gateway) stripe(ctx context.Context, op string, input map[string]any, ke
 	if s.Owner != g.owner {
 		return nil, ErrOwnership
 	}
-	if !sessionRE.MatchString(s.ID) || s.Status == "" {
+	if method == http.MethodGet && s.ID != input["session_id"] {
+		return nil, ErrUnknownOutcome
+	}
+	if !sessionRE.MatchString(s.ID) || !strings.HasPrefix(s.ID, "cs_"+mode+"_") || s.Status == "" {
 		return nil, ErrUnknownOutcome
 	}
 	if op == "refund_checkout" {
@@ -280,7 +283,7 @@ func (g gateway) stripe(ctx context.Context, op string, input map[string]any, ke
 		if err := g.request(ctx, "POST", "https://api.stripe.com/v1/refunds", "application/x-www-form-urlencoded", []byte(form.Encode()), headers, &refund); err != nil {
 			return nil, err
 		}
-		return refund.result(g.owner)
+		return refund.result(g.owner, "", s.ID)
 	}
 	out := map[string]any{"id": s.ID, "status": s.Status, "payment_status": s.PaymentStatus, "amount_total": s.AmountTotal, "currency": s.Currency}
 	if link := approvalURL(s.URL, "checkout.stripe.com"); link != "" {
@@ -350,7 +353,7 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 		if err = g.request(ctx, "GET", host+"/v2/payments/refunds/"+ref, "", nil, h, &out); err != nil {
 			return nil, err
 		}
-		return out.result(g.owner)
+		return out.result(g.owner, ref)
 	}
 	var expectedMinor int
 	var expectedCurrency string
@@ -404,6 +407,9 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 	if len(o.Units) != 1 || o.Units[0].Reference != g.owner {
 		return nil, ErrOwnership
 	}
+	if method == http.MethodGet && o.ID != input["order_id"] {
+		return nil, ErrUnknownOutcome
+	}
 	if op == "create_order" {
 		actual := o.Units[0].Amount
 		minor, err := parseMinor(actual.Value)
@@ -431,7 +437,7 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 		if err := g.request(ctx, "POST", host+"/v2/payments/captures/"+targetID+"/refund", "application/json", body, headers, &refund); err != nil {
 			return nil, err
 		}
-		return refund.result(g.owner)
+		return refund.result(g.owner, "")
 	}
 	if op == "capture_order" && o.Status != "COMPLETED" {
 		headers.Set("PayPal-Request-Id", key)
@@ -441,6 +447,9 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 		}
 		if len(o.Units) != 1 || o.Units[0].Reference != g.owner {
 			return nil, ErrOwnership
+		}
+		if o.ID != input["order_id"] {
+			return nil, ErrUnknownOutcome
 		}
 	}
 	if !orderRE.MatchString(o.ID) || o.Status == "" {

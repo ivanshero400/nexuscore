@@ -268,3 +268,14 @@ python3 tests/run_passkey_recovery.py --core .nexus/passkey-core --chromium "$(c
 ```
 
 The runner provisions two frozen projects. Chromium performs WebAuthn registration and authentication with virtual CTAP2 devices and the browser's JSON conversion APIs. A local browser route supplies the HTTPS document origin. The test driver sends the resulting credentials to the native core over loopback HTTP. This covers browser credential serialization, server-side enrollment limits, revocation and restart. Physical authenticators and the deployment's HTTPS ingress require separate validation.
+
+### Stripe refund recovery and webhook redelivery
+
+Run with Go, Python 3, local Docker and a cached `postgres:17-alpine` image.
+
+```sh
+mkdir -p .nexus
+python3 tests/run_provider_recovery.py stripe --output .nexus/stripe-recovery.json
+```
+
+Two frozen projects share a synthetic Stripe merchant and have separate callback signing secrets. The loopback HTTPS provider can return a stale object or truncate the reply after committing a refund. The drill follows the refund through the project's integration API, signed webhook and payment-event queue. The report records public statuses and merchant effects. Each run removes its disposable database.
