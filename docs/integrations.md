@@ -52,6 +52,12 @@ PayPal accepts USD, EUR or GBP with an integer amount in cents or pence. Stripe 
 
 The adapter tags provider objects with their originating project and checks this tag before lookup results or PayPal capture. The application's own order-to-buyer check is still required. Credentials, provider OAuth tokens, and unrestricted provider response bodies are excluded from results. Restrict checkout and approval links to the intended buyer and redact them from logs.
 
+### Recover an interrupted request
+
+On HTTP `502 outcome_unknown`, keep the payment pending. A timed-out request can have created an order or captured funds. If you know the provider order ID, use `get_order` to reconcile. For an unknown order ID, a retry within the provider’s retention window must use the same operation, payload, project and idempotency key. PayPal capture retries first retrieve the order. A completed order is returned without a second capture request.
+
+During PayPal order creation the core compares the provider’s amount and currency with the submitted total. On `409 payment_mismatch`, stop checkout and reconcile the original merchant order before capturing or fulfilling it. The same rule applies when the merchant returns an earlier order for a reused key. Use a new key for each distinct logical write. The merchant’s retention policy limits deduplication.
+
 ## Full refunds
 
 The two refund operations refund the remaining refundable balance to the original payment method. On Stripe, supply the existing paid Checkout Session. NexusCore retrieves it and obtains its PaymentIntent directly from Stripe. On PayPal supply the order and capture IDs. NexusCore verifies that the capture belongs to the project's provider order. Each refund carries a provider-side project marker that NexusCore checks again on lookup. Reconcile pending results with `get_refund`. Use transactional authorization in the merchant's own order system before requesting a refund.

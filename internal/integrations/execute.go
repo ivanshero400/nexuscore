@@ -19,15 +19,16 @@ import (
 )
 
 var (
-	ErrInvalid        = errors.New("invalid payment operation input")
-	ErrConfig         = errors.New("payment integration is not configured")
-	ErrProvider       = errors.New("payment provider did not complete the operation")
-	ErrUnknownOutcome = errors.New("payment outcome unknown; reconcile or retry with the original idempotency key")
-	ErrOwnership      = errors.New("payment resource unavailable in this project")
-	idempotencyRE     = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
-	priceRE           = regexp.MustCompile(`^price_[a-zA-Z0-9]{1,100}$`)
-	sessionRE         = regexp.MustCompile(`^cs_(test|live)_[a-zA-Z0-9]{1,190}$`)
-	orderRE           = regexp.MustCompile(`^[A-Z0-9]{1,32}$`)
+	ErrInvalid         = errors.New("invalid payment operation input")
+	ErrConfig          = errors.New("payment integration is not configured")
+	ErrProvider        = errors.New("payment provider did not complete the operation")
+	ErrUnknownOutcome  = errors.New("payment outcome unknown; reconcile or retry with the original idempotency key")
+	ErrPaymentMismatch = errors.New("provider order amount or currency differs from the request")
+	ErrOwnership       = errors.New("payment resource unavailable in this project")
+	idempotencyRE      = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+	priceRE            = regexp.MustCompile(`^price_[a-zA-Z0-9]{1,100}$`)
+	sessionRE          = regexp.MustCompile(`^cs_(test|live)_[a-zA-Z0-9]{1,190}$`)
+	orderRE            = regexp.MustCompile(`^[A-Z0-9]{1,32}$`)
 )
 
 var providerClient = &http.Client{
@@ -175,7 +176,7 @@ func (g gateway) request(ctx context.Context, method, target, contentType string
 		return ErrUnknownOutcome
 	}
 	defer res.Body.Close()
-	if res.StatusCode >= 500 || res.StatusCode == 429 {
+	if res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusRequestTimeout {
 		return ErrUnknownOutcome
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
@@ -292,6 +293,20 @@ type money struct {
 	Currency string `json:"currency_code"`
 	Value    string `json:"value"`
 }
+
+// parseMinor reads the provider's decimal amount in hundredths without floating-point rounding.
+func parseMinor(value string) (uint64, error) {
+	whole, fraction, hasPoint := strings.Cut(value, ".")
+	if len(value) > 32 || whole == "" || (hasPoint && (fraction == "" || len(fraction) > 2)) {
+		return 0, ErrUnknownOutcome
+	}
+	cents, err := strconv.ParseUint(whole+(fraction + "00")[:2], 10, 64)
+	if err != nil {
+		return 0, ErrUnknownOutcome
+	}
+	return cents, nil
+}
+
 type capture struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
@@ -337,6 +352,8 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 		}
 		return out.result(g.owner)
 	}
+	var expectedMinor int
+	var expectedCurrency string
 	target := host + "/v2/checkout/orders"
 	method := http.MethodGet
 	var body []byte
@@ -351,6 +368,7 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 		if err != nil {
 			return nil, err
 		}
+		expectedMinor, expectedCurrency = amount, curr
 		unit := map[string]any{"reference_id": g.owner, "amount": money{curr, fmt.Sprintf("%d.%02d", amount/100, amount%100)}}
 		experience := map[string]string{"return_url": success, "cancel_url": cancel, "user_action": "PAY_NOW"}
 		body, _ = json.Marshal(map[string]any{"intent": "CAPTURE", "purchase_units": []any{unit}, "payment_source": map[string]any{"paypal": map[string]any{"experience_context": experience}}})
@@ -385,6 +403,16 @@ func (g gateway) paypal(ctx context.Context, op string, input map[string]any, ke
 	}
 	if len(o.Units) != 1 || o.Units[0].Reference != g.owner {
 		return nil, ErrOwnership
+	}
+	if op == "create_order" {
+		actual := o.Units[0].Amount
+		minor, err := parseMinor(actual.Value)
+		if err != nil || actual.Currency == "" {
+			return nil, ErrUnknownOutcome
+		}
+		if minor != uint64(expectedMinor) || actual.Currency != expectedCurrency {
+			return nil, ErrPaymentMismatch
+		}
 	}
 	if op == "refund_capture" {
 		targetID := input["capture_id"].(string)

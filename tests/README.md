@@ -222,3 +222,14 @@ python3 tests/run_oidc_recovery.py --core .nexus/oidc-core --output .nexus/oidc-
 ```
 
 The runner creates two frozen projects in a disposable PostgreSQL container. A local HTTPS issuer uses separate client registrations and callbacks, PKCE, a temporary CA and two RS256 signing keys. The test follows the registered HTTPS redirects, rotates the signing key, interrupts token exchange, rejects an invalid grant and verifies account continuity and project isolation through the public API. The JSON records response codes, counts and public certificate and binary digests. All network listeners bind to loopback.
+
+### Interrupted PayPal order creation and capture
+
+Run the following from the repository with Go, Python 3 and local Docker. The fixture uses the locally cached `postgres:17-alpine` image, generates its own merchant credentials and serves the PayPal contract over loopback HTTPS.
+
+```sh
+mkdir -p .nexus
+python3 tests/run_payment_recovery.py --output .nexus/paypal-recovery.json
+```
+
+Two frozen projects use the normal editor HTTP routes and share one test merchant. The merchant records an order before returning HTTP 408 and records a capture before truncating its response. The test checks stable provider keys on retry, independent tenant orders, the actual ledger after reconciliation and refusal of a mismatched amount. The JSON contains effect counts and public response codes. The runner removes its PostgreSQL container and volume on exit.

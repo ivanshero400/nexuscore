@@ -1,0 +1,30 @@
+{
+  "started_utc": "2026-11-30T09:47:45.583367+00:00",
+  "database_image": "postgres:17-alpine",
+  "provider": "local HTTPS PayPal contract fixture",
+  "observed": {
+    "captured_amount": "24.05",
+    "changed_amount_code": "payment_mismatch",
+    "changed_amount_http": 409,
+    "currency": "USD",
+    "distinct_order_ids": true,
+    "foreign_capture_http": 404,
+    "frozen_tenants": 2,
+    "lost_capture_code": "outcome_unknown",
+    "lost_capture_http": 502,
+    "lost_capture_responses": 1,
+    "lost_create_code": "outcome_unknown",
+    "lost_create_http": 502,
+    "lost_create_responses": 1,
+    "provider_capture_attempts": 1,
+    "provider_capture_effects": 1,
+    "provider_create_attempts": 4,
+    "provider_create_effects": 2,
+    "provider_order_reads": 6,
+    "reconciliation_state": "COMPLETED",
+    "replay_state": "COMPLETED",
+    "same_tenant_retry_same_provider_key": true,
+    "second_tenant_distinct_provider_key": true,
+    "token_attempts": 10
+  }
+}

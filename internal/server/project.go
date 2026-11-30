@@ -492,6 +492,8 @@ func (a *API) integration(r *http.Request, c store.Credential) (any, error) {
 		return nil, invalid
 	case errors.Is(e, integrations.ErrOwnership):
 		return nil, absent
+	case errors.Is(e, integrations.ErrPaymentMismatch):
+		return nil, fail(409, "payment_mismatch", "The provider order amount or currency differs from the request. Reconcile the original order before proceeding.")
 	case errors.Is(e, integrations.ErrUnknownOutcome):
 		return nil, fail(502, "outcome_unknown", "Reconcile or retry using the original idempotency key.")
 	default:

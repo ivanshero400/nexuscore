@@ -210,3 +210,32 @@ func TestDiscoveryAndOperatorURLs(t *testing.T) {
 		}
 	}
 }
+
+func TestPayPalCreateRepresentation(t *testing.T) {
+	for _, tc := range []struct {
+		value, currency string
+		want            error
+	}{
+		{"24.5", "USD", nil}, {"24.50", "USD", nil}, {"024.50", "USD", nil},
+		{"24", "USD", ErrPaymentMismatch}, {"24.50", "EUR", ErrPaymentMismatch},
+		{"", "USD", ErrUnknownOutcome}, {"24.50", "", ErrUnknownOutcome},
+		{"24.501", "USD", ErrUnknownOutcome}, {"-24.50", "USD", ErrUnknownOutcome},
+		{"25e0", "USD", ErrUnknownOutcome}, {"18446744073709551616", "USD", ErrUnknownOutcome},
+	} {
+		t.Run(tc.currency+"_"+tc.value, func(t *testing.T) {
+			settings := map[string]string{"PAYPAL_CLIENT_ID": "fixture", "PAYPAL_CLIENT_SECRET": "fixture",
+				"RETURN_URL": "https://merchant.test/return", "CANCEL_URL": "https://merchant.test/cancel"}
+			g := mockGateway(t, settings, "api-m.sandbox.paypal.com", func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/v1/oauth2/token" {
+					fmt.Fprint(w, `{"access_token":"fixture-token"}`)
+					return
+				}
+				fmt.Fprintf(w, `{"id":"ORDER","status":"CREATED","purchase_units":[{"reference_id":"owner","amount":{"currency_code":%q,"value":%q}}]}`, tc.currency, tc.value)
+			})
+			_, err := g.paypal(context.Background(), "create_order", map[string]any{"amount_minor": 2450, "currency": "USD"}, "fixture-key")
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("unexpected create result: got %v, want %v", err, tc.want)
+			}
+		})
+	}
+}

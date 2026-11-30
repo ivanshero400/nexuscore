@@ -53,10 +53,11 @@ func Describe(id string) (any, bool) {
 	guide := Guide{
 		ID: id, Request: "POST /v1/projects/{id}/integrations/" + id + "/{operation}",
 		Headers: []string{"Authorization: Bearer <project editor credential>", "Content-Type: application/json", "Idempotency-Key: <unique stable value>"},
-		Rules:   []string{"Call from a trusted backend. Keep operator credentials off browsers and out of model prompts.", "Use one stable key per logical write and repeat the original payload after a timeout. Providers retain keys for a limited period.", "Derive price and currency from server-owned order data. Persist the local order to provider object association before fulfillment.", "A redirect alone does not prove payment. Retrieve and match the provider status, amount and currency."},
+		Rules:   []string{"Call from a trusted backend. Keep operator credentials off browsers and out of model prompts.", "On HTTP 502 outcome_unknown, keep the order pending. Retrieve its provider status if the ID is known. Within the provider retention window, retry with the original Idempotency-Key and identical input. After expiry reconcile before issuing a new write.", "Derive price and currency from server-owned order data. Persist the local order to provider object association before fulfillment.", "A redirect alone does not prove payment. Retrieve and match the provider status, amount and currency."},
 	}
 	switch id {
 	case "paypal":
+		guide.Rules = append(guide.Rules, "On HTTP 409 payment_mismatch from create_order, stop checkout and reconcile the original order amount and currency. Only give the buyer a link after the amounts match.")
 		result := []string{"id", "status", "currency", "amount", "approval_url (when available)", "captures (when available)"}
 		guide.Operations = []Operation{
 			{"create_order", map[string]string{"currency": "USD, EUR, or GBP", "amount_minor": "integer 1–99999999 in hundredths of the currency"}, map[string]any{"currency": "USD", "amount_minor": 2450}, result},
