@@ -162,6 +162,8 @@ func workerRequest(ctx context.Context, exe, selector string, timeout time.Durat
 	cmd.Stdin = bytes.NewReader(payload)
 	var out output
 	cmd.Stdout = &out
+	releaseThread := bindWorkerLifetime(cmd)
+	defer releaseThread()
 	if err := cmd.Start(); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

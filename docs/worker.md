@@ -92,6 +92,14 @@ The workflow compiler also reports `400 workflow_conflict` when two adjacent upd
 
 A valid invocation can fail if the host stops its worker process. Schema and data access can remain healthy throughout the interruption. After restoring the worker at its configured path, repeat the same call using the original project credential. Each admitted attempt can create a separate invocation audit event. The API process can start a replacement worker on the next call.
 
+### Stopping an API instance
+
+On Linux the API binds each isolated execution and validation process to the API process that started it. If that API process dies, the kernel sends its direct worker `SIGKILL`. Use the unprivileged worker executable supplied with the release. Another healthy API instance connected to the same project database can accept a new call with the existing project credential.
+
+For a planned stop, send the API `SIGTERM`. It closes its listener and gives admitted HTTP requests up to 15 seconds to finish before closing remaining connections. The reference Compose service allows 20 seconds before the container is forcibly stopped. An executing function retains its own one-second deadline during this period.
+
+A client whose connection was lost can retry a pure calculation on a healthy instance. The first attempt may already have an admission audit entry. The retry selects the definition installed at the time of the new request. Read `Nexus-Definition-Version` on its successful response if the revision matters.
+
 ## Publish a WebAssembly module
 
 Add this fragment to the project definition in development. The example exports `run(i64) -> i64` and doubles its argument.

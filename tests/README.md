@@ -387,3 +387,18 @@ python3 tests/run_function_rollout.py --core .nexus/function-core --worker .nexu
 The test starts two loopback API processes connected to one disposable PostgreSQL instance. Its temporary launcher holds one admitted call per process at worker startup. After the signed formula update is acknowledged, the test releases the workers and compares their results and `Nexus-Definition-Version` headers to fresh requests. It also checks a busy WebAssembly update, a replayed deployment receipt, the project's row and its version history.
 
 A second project applies six signed changes under traffic with one client per replica. In each window, the runner measures invocation latency and records calls completed before release dispatch, calls overlapping the HTTP release request, and calls started after acknowledgement. All timings use the local client's monotonic clock. The workload measures revision consistency during publication.
+
+### Worker lifetime after API process loss
+
+Run this on Linux with procfs, Python support for pidfds and `waitid(P_PIDFD)`, and a local Docker daemon with the `postgres:17-alpine` image already present. From the repository root run
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/function-core ./cmd/nexus
+go build -o .nexus/function-worker ./cmd/nexus-worker
+python3 tests/run_function_parent_loss.py --core .nexus/function-core --worker .nexus/function-worker --output .nexus/function-parent-loss.json
+```
+
+The runner starts a private database, creates two frozen projects and invokes an isolated function with a one-second deadline. It confirms that the child is active, signals only its own issuing API process and records the outcome for that exact child using a pidfd. The elapsed time to observed worker exit is an upper bound. Requests to the surviving replica use its loopback address directly.
+
+The graceful shutdown checks cover both a connected call reaching its normal deadline and a successful short calculation. For the latter the client waits for HTTP `100 Continue`, signals the API, and sends the body over the admitted connection after the listener has started refusing new connections. The fixture also compares the frozen schemas, seed rows and audit counts and verifies that the other project's key is denied.

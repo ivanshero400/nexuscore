@@ -37,6 +37,7 @@
 - Closing an active function request released its worker slot before the original one-second deadline. A neighbour continued calculating. Project editors can distinguish request cancellations from worker timeouts through the metrics API, and TypeScript callers can cancel an invocation with an `AbortSignal`. [Disconnect drill](reports/release.md#client-disconnect-during-function-execution)
 - Online schema plans, applies, portable imports and signed updates check changed WebAssembly in the isolated worker before publication. First freeze also checks modules already present in development. A project created by the previous core could correct a mismatched declaration and promote with its row and module bytes intact. [Publication and upgrade results](reports/release.md#webassembly-signature-checks-before-publication)
 - A completed HTTP function call identifies the project definition it used through `Nexus-Definition-Version`. Across two API replicas, requests admitted before a signed change kept their original behavior. All 144 calls started after acknowledgement used the new revision during a six-update run. [Rollout drill](reports/release.md#function-calls-during-a-signed-rollout)
+- After a Linux API process was killed, its active worker received `SIGKILL` and a surviving replica completed scoped calls for both frozen projects. During a planned stop, clients received the expected timeout or successful calculation on the already admitted connection. [Worker lifetime and shutdown measurements](reports/release.md#worker-lifetime-after-api-process-loss)
 
 ## Deployment-specific validation
 
@@ -50,4 +51,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-A remaining local recovery check is to stop the API process that owns an active isolated function and measure when its child exits and when a surviving replica handles another scoped call.
+A remaining local recovery check is to interrupt an API process during worker validation of a signed WebAssembly update. Inspect the release receipt and revision on a surviving replica before retrying the same signed file, then verify that the new revision is recorded once.

@@ -29,6 +29,7 @@ services:
     volumes:
       - ./.nexus/release.pub:/run/nexus/release.pub:ro
     read_only: true
+    stop_grace_period: 20s
     tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=16m"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

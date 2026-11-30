@@ -1,0 +1,138 @@
+{
+  "started_utc": "2026-11-30T17:11:47.872914+00:00",
+  "core_sha256": "49ae62322c7211c8a6e51d47316cd6b9ea53710d405fa397913124c79be9f6cd",
+  "worker_sha256": "33bbdf1bf27bd194b0ce3af477835e6c9bac6e6507b7cdea4fe4d7c6e914c72e",
+  "module_sha256": "ec952fa5185d0f480d4dc8ede2f496999f11e37f3531e752a1d7e7b82bc619ec",
+  "worker_deadline_ms": 1000,
+  "connected_peer_deadline_control": {
+    "http": 422,
+    "code": "function_timeout",
+    "elapsed_ms": 1006.423
+  },
+  "issuer_loss": {
+    "core_signal": "SIGKILL",
+    "core_signal_via": "verified direct-child pidfd",
+    "core_exit_status": -9,
+    "worker_cpu_ticks_before_signal": 3,
+    "clock_ticks_per_second": 100,
+    "worker_age_at_observation_ms": 30.488,
+    "worker_reaped_by_runner": true,
+    "worker_waitid_code": 2,
+    "worker_waitid_status": 9,
+    "worker_signal": "SIGKILL",
+    "worker_exit_code": null,
+    "peer_calls_after_confirmed_issuer_exit": [
+      {
+        "http": 200,
+        "elapsed_ms": 7.393,
+        "signal_to_completion_ms": 10.205,
+        "observed_core_exit_to_completion_ms": 8.045
+      },
+      {
+        "http": 200,
+        "elapsed_ms": 5.621,
+        "signal_to_completion_ms": 15.925,
+        "observed_core_exit_to_completion_ms": 13.765
+      }
+    ],
+    "signal_to_same_project_http_success_ms": 10.205,
+    "signal_to_both_projects_http_success_ms": 15.925,
+    "observed_core_exit_to_both_projects_http_success_ms": 13.765,
+    "worker_exit_timing": "Upper bound from pidfd observation after the issuing core exited",
+    "dispatch_to_signal_ms": 52.744,
+    "signal_to_observed_core_exit_ms": 2.16,
+    "signal_to_observed_worker_exit_ms": 3.487,
+    "observed_core_exit_to_observed_worker_exit_ms": 1.327,
+    "dispatch_to_observed_worker_exit_ms": 56.231,
+    "remaining_original_worker_budget_ms": 943.769,
+    "client_transport_exception": "RemoteDisconnected",
+    "client_response": null,
+    "survivor_completed_while_original_worker_live": [
+      {
+        "http": 200,
+        "elapsed_ms": 13.115
+      },
+      {
+        "http": 200,
+        "elapsed_ms": 9.0
+      }
+    ]
+  },
+  "graceful_shutdown": {
+    "core_signal": "SIGTERM",
+    "core_signal_via": "verified direct-child pidfd",
+    "core_exit_status": 0,
+    "worker_cpu_ticks_before_signal": 3,
+    "clock_ticks_per_second": 100,
+    "worker_age_at_observation_ms": 27.194,
+    "worker_reaped_by_runner": false,
+    "worker_waitid_code": null,
+    "worker_waitid_status": null,
+    "worker_signal": null,
+    "worker_exit_code": null,
+    "peer_calls_after_confirmed_issuer_exit": [
+      {
+        "http": 200,
+        "elapsed_ms": 8.37,
+        "signal_to_completion_ms": 1060.442,
+        "observed_core_exit_to_completion_ms": 10.237
+      },
+      {
+        "http": 200,
+        "elapsed_ms": 3.907,
+        "signal_to_completion_ms": 1064.585,
+        "observed_core_exit_to_completion_ms": 14.381
+      }
+    ],
+    "signal_to_same_project_http_success_ms": 1060.442,
+    "signal_to_both_projects_http_success_ms": 1064.585,
+    "observed_core_exit_to_both_projects_http_success_ms": 14.381,
+    "worker_exit_timing": "Upper bound from pidfd observation after the issuing core exited",
+    "dispatch_to_signal_ms": 46.343,
+    "signal_to_observed_core_exit_ms": 1050.205,
+    "signal_to_observed_worker_exit_ms": 1050.683,
+    "observed_core_exit_to_observed_worker_exit_ms": 0.478,
+    "dispatch_to_observed_worker_exit_ms": 1097.026,
+    "remaining_original_worker_budget_ms": -97.026,
+    "client_transport_exception": null,
+    "client_response": {
+      "http": 422,
+      "code": "function_timeout",
+      "elapsed_ms": 1013.681
+    },
+    "survivor_completed_while_original_worker_live": [
+      {
+        "http": 200,
+        "elapsed_ms": 5.659
+      },
+      {
+        "http": 200,
+        "elapsed_ms": 6.273
+      }
+    ]
+  },
+  "graceful_success_after_listener_closed": {
+    "confirmed_interim_http": 100,
+    "new_connection_refused_before_body": true,
+    "signal_to_listener_refusal_ms": 5.281,
+    "body_send_to_client_outcome_ms": 11.119,
+    "http": 200,
+    "definition_version_header": "1",
+    "matched_result_42": true,
+    "transport_exception": null,
+    "core_exit_status": 0
+  },
+  "foreign_scoped_http": 403,
+  "admission_audit_deltas_in_tenant_order": [
+    {
+      "deadline": 3,
+      "double": 5
+    },
+    {
+      "deadline": 0,
+      "double": 4
+    }
+  ],
+  "unchanged_rows_and_schemas": 2,
+  "peer_health": "ok"
+}

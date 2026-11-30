@@ -7,13 +7,13 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"nexuscore/internal/release"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
 
+	"nexuscore/internal/release"
 	"nexuscore/internal/server"
 	"nexuscore/internal/store"
 	"nexuscore/internal/vault"
@@ -57,15 +57,24 @@ func main() {
 	srv := &http.Server{Addr: addr, Handler: api.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16 << 10}
 	stop, done := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer done()
+	drained := make(chan error, 1)
 	go func() {
 		<-stop.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		srv.Shutdown(ctx)
+		drained <- srv.Shutdown(ctx)
 	}()
 	log.Printf("NexusCore listening on %s", addr)
 	if e = srv.ListenAndServe(); e != nil && !errors.Is(e, http.ErrServerClosed) {
 		log.Fatal(e)
+	}
+	// ListenAndServe returns as soon as Shutdown closes the listeners.
+	// Keep the database and the process alive for admitted HTTP handlers.
+	if err := <-drained; err != nil {
+		log.Printf("HTTP shutdown did not finish within the grace period: %v", err)
+		if err := srv.Close(); err != nil {
+			log.Printf("closing active HTTP connections: %v", err)
+		}
 	}
 }
 

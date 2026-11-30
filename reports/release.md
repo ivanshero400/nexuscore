@@ -343,3 +343,24 @@ In a second frozen project, one client per replica called the function through s
 The PostgreSQL-backed Go suite passed 249 tests and subtests. The server, worker supervisor, formula, workflow and worker executable packages passed race testing. `go vet ./...` passed. The existing HTTP and MCP pricing clients still returned 375 for a quantity of three. The loopback preview retained its original database container, product schema and sample row. HTTP and MCP both served the updated function guide.
 
 [Recorded results](function-rollout.json) · [Reproduction commands](../tests/README.md#function-calls-during-a-signed-rollout) · [HTTP header semantics](../docs/worker.md#identify-the-revision-used-for-a-calculation)
+
+## Worker lifetime after API process loss
+
+On revision `38c4d1f`, killing an API process disconnected its caller. Its Linux worker continued until its own deadline, with exit status 1 observed 971.941 ms after the signal. A planned stop also disconnected a caller already waiting for a function result. The API exited with status 0 while its worker was still alive. A separate admitted short request lost its connection before receiving its result.
+
+The supervisor now requests a Linux parent-death signal for its unprivileged direct child. It keeps the thread that starts the worker alive through the wait. For planned stops, the HTTP server stops accepting new connections and waits up to 15 seconds for active handlers before closing its remaining connections. Compose grants it 20 seconds to stop.
+
+The recorded run used the core and worker executables from the rebuilt Docker image, running them against disposable PostgreSQL. The fixture observed CPU use in the specific child before signaling its issuing core. It checked the child's actual exit status through a pidfd. The elapsed time to observing exit is an upper bound.
+
+| Condition | Client and worker observations |
+| --- | --- |
+| Issuer killed during an invocation | The connection closed. The exact worker received `SIGKILL` and exit was observed within 3.487 ms of signaling the issuer. |
+| Call to the surviving replica | A new scoped call for the same project returned HTTP 200 within 10.205 ms of the signal. By 15.925 ms the second project's call had also succeeded. The client addressed the surviving replica directly. |
+| Planned stop during a long invocation | The client received the ordinary `422 function_timeout` after 1,013.681 ms. The API reaped the worker and exited with status 0. An uninterrupted control call on the peer reached the same timeout after 1,006.423 ms. |
+| Planned stop during a short invocation | The client received HTTP 100, sent the request body after the listener refused new connections, and received HTTP 200 with result 42 and definition revision 1. |
+
+Both frozen schemas and their original rows were intact. The surviving replica denied cross-project use of a scoped credential with HTTP 403. Its audit entries matched the admitted calls for each tenant. The PostgreSQL-backed Go suite passed 249 tests and subtests. Race checks passed for the server, worker supervisor, formula, workflow and worker executable packages. Separate client-disconnect, module preflight and HTTP/MCP pricing regressions passed. Both pricing clients returned 375 for three units.
+
+The loopback preview was updated in place. The database container retained its identity, the canonical product schema and sample row matched their pre-update digest, and HTTP and MCP served the same shutdown guidance.
+
+[Recorded results](function-parent-loss.json) · [Reproduction commands](../tests/README.md#worker-lifetime-after-api-process-loss) · [Operator guide](../docs/worker.md#stopping-an-api-instance)
