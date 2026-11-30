@@ -29,6 +29,9 @@ PASSWORDLESS_USER = "90e00151-f17a-4ec5-86bb-3860a30a7687"
 EMAIL = "fixture@example.test"
 PENDING_EMAIL = "pending@example.test"
 PASSWORDLESS_EMAIL = "passwordless@example.test"
+# Distinct enrollment records let the inventory detect a credential moved between accounts.
+ENROLLMENTS = (("0101", USER, 4), ("0102", USER, 8),
+               ("0201", PASSWORD_ONLY_USER, 1), ("0301", PASSWORDLESS_USER, 0))
 # Public IDs and distinct synthetic database digests. No fixture key authenticates a real service.
 SERVICE_KEYS = [(ACTIVE, "a" * 24, "editor"), (ACTIVE, "b" * 24, "reader"),
                 (ARCHIVED, "c" * 24, "role:seller"), (ARCHIVED, "d" * 24, "deploy"),
@@ -56,14 +59,12 @@ INSERT INTO nexus.auth_oauth_state VALUES ('state','binding','oidc','fixture','n
 INSERT INTO nexus.auth_phone(digest,phone,realm,expires_at)
 VALUES ('handle','+12025550123','fixture',now()+interval '10 minutes');
 INSERT INTO nexus.auth_passkey_flow VALUES ('flow','register','session','{{}}',now()+interval '10 minutes');
-INSERT INTO nexus.auth_passkeys(id,user_id,credential) VALUES ('passkey','{USER}','{{"fixture":true}}');
 INSERT INTO nexus.auth_federated VALUES ('fixture','subject','{USER}');
 INSERT INTO nexus.auth_phone_usage VALUES ('2025-01-01 00:00Z',7);
 """
 
 DURABLE = f"""
 EXISTS (SELECT 1 FROM nexus.auth_users WHERE id='{USER}'),
-EXISTS (SELECT 1 FROM nexus.auth_passkeys WHERE id='passkey' AND user_id='{USER}' AND credential='{{"fixture":true}}'::jsonb),
 EXISTS (SELECT 1 FROM nexus.auth_federated WHERE realm='fixture' AND subject='subject' AND user_id='{USER}'),
 EXISTS (SELECT 1 FROM nexus.auth_phone_usage WHERE hour='2025-01-01 00:00Z' AND messages=7)
 """
@@ -114,6 +115,9 @@ def snapshot(fault=None, *, large_keys=False):
                       f"CREATE DATABASE {database} OWNER inventory_observer;", rf"\connect {database}",
                       "SET ROLE inventory_observer;", project_schema, identity, SEED,
                       f"GRANT USAGE ON SCHEMA nexus TO {runtime}, {migrator};"])
+        for credential_id, user, counter in ENROLLMENTS:
+            lines.append("INSERT INTO nexus.auth_passkeys(id,user_id,credential) VALUES "
+                         f"(decode('{credential_id}','hex'),'{user}',jsonb_build_object('fixture_count',{counter}));")
         if project in (ACTIVE, LEGACY):
             # Snapshots from before the review table was introduced.
             lines.append("DROP TABLE nexus.auth_role_reviews, nexus.auth_email_reviews;")
@@ -146,6 +150,8 @@ def snapshot(fault=None, *, large_keys=False):
             """)
         if project == ARCHIVED and fault == "missing_flow_table":
             lines.append("DROP TABLE nexus.auth_passkey_flow;")
+        if project == ARCHIVED and fault == "missing_passkey_table":
+            lines.append("DROP TABLE nexus.auth_passkeys;")
         if project == ACTIVE and fault == "tagged_missing_membership_table":
             lines.append("DROP TABLE nexus.auth_user_roles;")
         lines.append("RESET ROLE;")
@@ -389,8 +395,9 @@ def run(ops):
 
     output("image", "inspect", "--format", "{{.Id}}", "postgres:17-alpine")
     cases = {}
-    for fault in (None, "missing_database", "missing_flow_table", "tagged_missing_membership_table",
-                  "invalid_registry_status", "email_review_account_conflict", "email_review_address_conflict"):
+    for fault in (None, "missing_database", "missing_flow_table", "missing_passkey_table",
+                  "tagged_missing_membership_table", "invalid_registry_status",
+                  "email_review_account_conflict", "email_review_address_conflict"):
         with isolated_restore(docker, env, ops, snapshot(fault)) as (project, status, restore_log):
             require(project, "Restore did not allocate a dedicated recovery project")
             name = project + "-db-1"
@@ -406,6 +413,7 @@ def run(ops):
                 expected_error = {
                     "missing_database": f'database "nx_{ARCHIVED}" does not exist',
                     "missing_flow_table": 'relation "nexus.auth_passkey_flow" does not exist',
+                    "missing_passkey_table": 'relation "nexus.auth_passkeys" does not exist',
                     "tagged_missing_membership_table": "missing its account role table",
                     "invalid_registry_status": "restored project registry contains an invalid entry",
                     "email_review_account_conflict": "The restored accounts have conflicting email bindings",
@@ -421,6 +429,8 @@ def run(ops):
             observed = {}
             observed_roles = {}
             observed_email = {}
+            observed_passkeys = {}
+            seeded_passkeys = {key: [account, {"fixture_count": count}] for key, account, count in ENROLLMENTS}
             for project_id, label, expected in ((ACTIVE, "active", 0), (ARCHIVED, "archived", 0),
                                                 (LEGACY, "legacy_pre_membership", 0),
                                                 (UNREGISTERED, "outside_registry", 1),
@@ -434,8 +444,14 @@ def run(ops):
                 observed[label] = dict(zip(TRANSIENT, values[:len(TRANSIENT)]))
                 observed_roles[label] = role_state(query, project_id)
                 observed_email[label] = email_state(query, project_id)
-            cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 4,
+                enrollments = query("""SELECT coalesce(jsonb_object_agg(encode(id,'hex'),
+                                        jsonb_build_array(user_id,credential)),'{}') FROM nexus.auth_passkeys""")
+                expected_enrollments = seeded_passkeys if project_id in OUTSIDE else {}
+                require(enrollments == expected_enrollments, f"{label} enrolled passkeys differ")
+                observed_passkeys[label] = len(enrollments)
+            cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 3,
                                         "role_inventory": observed_roles, "email_inventory": observed_email,
+                                        "enrolled_passkeys": observed_passkeys,
                                         "default_service_keys": key_state(output, project, []),
                                         "unallocated_provisioning_accepted": True, "published_ports": 0}
     cases.update(verify_key_inputs(docker, env, output, ops))

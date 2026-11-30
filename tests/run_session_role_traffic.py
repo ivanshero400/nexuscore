@@ -22,8 +22,6 @@ from run_database_recovery import executable, interrupt, private_database_core
 from run_session_roles import definition, member
 
 
-STAGES = ((250, 2), (600, 2), (1000, 3))  # Total offered reads/s, duration in seconds.
-LANES = 16
 SECOND = 1_000_000_000
 
 
@@ -74,17 +72,17 @@ class TargetReaders:
                 self.changed.notify_all()
 
 
-def read_lane(index, base, tenant, token, path, title, origin, target_readers):
+def read_lane(index, base, tenant, token, path, title, origin, target_readers, workload, lanes):
     replica = "A" if index % 2 == 0 else "B"
     samples = []
     stage_start = origin
     with closing(Api(base, token)) as client:
-        for rate, seconds in STAGES:
-            for arrival in range(index, rate * seconds, LANES):
+        for rate, seconds in workload:
+            for arrival in range(index, rate * seconds, lanes):
                 due = stage_start + arrival * SECOND // rate
                 wait_until(due)
                 # No catch-up queue when this connection cannot keep pace.
-                if time.monotonic_ns() >= due + LANES * SECOND // rate:
+                if time.monotonic_ns() >= due + lanes * SECOND // rate:
                     continue
                 sent = target_readers.begin() if tenant == "target" else time.monotonic_ns()
                 try:
@@ -146,7 +144,8 @@ def views(samples, thresholds):
     return breakdown
 
 
-def run(core):
+def run(core, peak_rate=1000, lanes=16):
+    workload = ((250, 2), (600, 2), (peak_rate, 3))  # Offered reads per second and stage duration.
     started = datetime.now(timezone.utc).isoformat()
     with private_database_core(core) as fixture, TemporaryDirectory() as mailbox, ExitStack() as stack:
         projects = {}
@@ -176,12 +175,12 @@ def run(core):
         guard = TargetReaders()
         before = [proc_usage(process.pid) for process in (fixture.process, peer_process)]
         origin = time.monotonic_ns() + SECOND // 8
-        with ThreadPoolExecutor(max_workers=LANES) as pool:
+        with ThreadPoolExecutor(max_workers=lanes) as pool:
             workers = []
-            for lane in range(LANES):
+            for lane in range(lanes):
                 tenant = "target" if lane % 4 < 2 else "neighbour"
                 _, token, path = actors[tenant]
-                workers.append(pool.submit(read_lane, lane, bases[lane % 2], tenant, token, path, tenant, origin, guard))
+                workers.append(pool.submit(read_lane, lane, bases[lane % 2], tenant, token, path, tenant, origin, guard, workload, lanes))
             wait_until(origin + 5 * SECOND // 2)
             revoke_start = time.monotonic_ns()
             change_role(target.editor, target.path, actors["target"][0], False)
@@ -193,14 +192,14 @@ def run(core):
             grant_ack = time.monotonic_ns()
             samples = [s for future in workers for s in future.result()]
         after = [proc_usage(process.pid) for process in (fixture.process, peer_process)]
-        end = max(max(s.received for s in samples), origin + sum(seconds for _, seconds in STAGES) * SECOND)
+        end = max(max(s.received for s in samples), origin + sum(seconds for _, seconds in workload) * SECOND)
         phases = views(samples, (revoke_start, revoke_ack, grant_start, grant_ack))
         for tenant, (_, token, path) in actors.items():
             for base in bases:
                 with closing(Api(base, token)) as client:
                     verify(client.call("GET", path) == [{"title": tenant}], "Final scoped read failed")
         stages = []
-        for rate, seconds in STAGES:
+        for rate, seconds in workload:
             subset = [s for s in samples if s.stage == rate]
             stages.append({"offered_per_second": rate, "seconds": seconds, "scheduled": rate * seconds,
                            "completed": len(subset), "skipped_arrivals": rate * seconds - len(subset),
@@ -209,7 +208,7 @@ def run(core):
         elapsed = (end - origin) / SECOND
         return fixture.serialize_report({
             "result": "passed", "started_utc": started, "core_sha256": hashlib.sha256(Path(core).read_bytes()).hexdigest(),
-            "frozen_projects": 2, "api_replicas": 2, "verified_accounts": 4, "client_lanes": LANES,
+            "frozen_projects": 2, "api_replicas": 2, "verified_accounts": 4, "client_lanes": lanes,
             "elapsed_seconds": round(elapsed, 3), "completed_reads": len(samples),
             "completed_per_second": round(len(samples) / elapsed, 2), "unexpected_responses": 0,
             "http": dict(Counter(s.status for s in samples)), "phases_by_replica_and_project": phases,
@@ -227,10 +226,14 @@ def run(core):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", required=True, type=executable)
+    parser.add_argument("--peak-rate", type=int, choices=(1000, 2000), default=1000,
+                        help="Offered reads per second during the final three-second stage")
+    parser.add_argument("--lanes", type=int, choices=(16, 32, 64), default=16,
+                        help="Number of concurrent local client connections")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, interrupt)
-    report = run(args.core)
+    report = run(args.core, args.peak_rate, args.lanes)
     if args.output:
         args.output.write_text(report, encoding="utf-8")
     print(report, end="")

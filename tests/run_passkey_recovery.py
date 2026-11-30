@@ -34,19 +34,34 @@ def expect(reply, status, phase, code=None):
     return body
 
 
-def run(core, chromium):
+def run(core, chromium, previous=None):
     from passkey_browser import passkey_browser
 
     started = datetime.now(timezone.utc).isoformat()
-    with (private_database_core(core) as fixture, tempfile.TemporaryDirectory(prefix="nexus-passkeys-") as private,
-          passkey_browser(chromium) as browser, ExitStack() as cleanup):
-        mailbox = Path(private)
+    current_digest = hashlib.sha256(Path(core).read_bytes()).hexdigest()
+    upgrade = {}
+    with tempfile.TemporaryDirectory(prefix="nexus-passkeys-") as private, ExitStack() as cleanup:
+        mailbox = Path(private) / "mail"
+        mailbox.mkdir(mode=0o700)
+        binary = Path(core)
+        if previous:
+            previous_digest = hashlib.sha256(Path(previous).read_bytes()).hexdigest()
+            if previous_digest == current_digest:
+                raise ValueError("The upgrade drill requires two distinct core builds")
+            # Every replica uses this fixture-owned path. Switch it only after all old processes stop.
+            binary = Path(private) / "nexus"
+            binary.symlink_to(Path(previous).resolve())
+        fixture = cleanup.enter_context(private_database_core(binary))
+        browser = cleanup.enter_context(passkey_browser(chromium))
         projects = []
         for name in ("passkey-owner", "passkey-neighbour"):
             project = Project(fixture.base, fixture.admin, name)
             projects.append(project)
             for client in (project.editor, project.deploy):
                 cleanup.callback(client.close)
+            if previous and name == "passkey-owner":
+                from run_restored_passwords import SCHEMA
+                project.provision(SCHEMA)
             project.editor.call("POST", project.path + "/freeze", {})
             if project.editor.call("GET", project.path + "/schema")["mode"] != "production":
                 raise AssertionError("The passkey drill requires frozen projects")
@@ -143,6 +158,31 @@ def run(core, chromium):
         if inventory(peer, 0) != known:
             raise AssertionError("Initial 15 registrations disagree with tenant inventory")
 
+        if previous:
+            device, credential_id = devices[0]
+            original = signed_session(peer, 0, assertion(issuer, 0, device, credential_id))
+            with closing(Api(issuer, original["access_token"])) as owner:
+                receipt = owner.call("POST", projects[0].data("receipts"), {"title": "private-book"})
+            record = projects[0].data("receipts", receipt["id"])
+            for process in (issuer_process, peer_process, fixture.process):
+                stop(process)
+            binary.unlink()
+            binary.symlink_to(Path(core).resolve())
+            issuer, issuer_process = replica()
+            peer, peer_process = replica()
+            if inventory(issuer, 0) != known or inventory(peer, 1):
+                raise AssertionError("In-place upgrade changed the registered credentials")
+            renewed = signed_session(peer, 0, assertion(issuer, 0, device, credential_id))
+            for session in (original, renewed):
+                with closing(Api(peer, session["access_token"])) as owner:
+                    if owner.call("GET", record) != receipt:
+                        raise AssertionError("Passkey session did not retain its owner's receipt")
+            with closing(Api(peer, sessions[1]["access_token"])) as neighbor:
+                neighbor.call("GET", record, expect=(401,))
+            upgrade = {"previous_core_sha256": previous_digest, "in_place_upgrade": {
+                "credentials_preserved": len(known), "fresh_signed_login_verified": True,
+                "old_and_new_sessions_read_original_receipt": True, "foreign_session_receipt_http": 401}}
+
         pending = [prepare(base, 0, known) for base in (issuer, peer)]
         if pending[0][1]["challenge"] == pending[1][1]["challenge"]:
             raise AssertionError("Expected two independent enrollment ceremonies")
@@ -211,7 +251,7 @@ def run(core, chromium):
                 if process.poll() is not None or client.call("GET", "/healthz") != {"status": "ok"}:
                     raise AssertionError("Core replica unavailable at end of passkey drill")
         return fixture.serialize_report({
-            "started_utc": started, "core_sha256": hashlib.sha256(Path(core).read_bytes()).hexdigest(),
+            "started_utc": started, "core_sha256": current_digest, **upgrade,
             "chromium_version": browser.version, "origin": browser.origin, "frozen_projects": len(projects),
             "browser_counts": browser.counts(), "auth_http_status_counts": dict(sorted(http_counts.items())),
             "enrollment_boundary": {"existing": 15, "valid_enrollment_finishes_http": [s[0] for s in summaries],
@@ -228,10 +268,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", required=True, type=executable)
     parser.add_argument("--chromium", required=True, type=executable)
+    parser.add_argument("--previous-core", type=executable, help="Enroll with an earlier binary before upgrading the same DB")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, interrupt)
-    report = run(args.core, args.chromium)
+    report = run(args.core, args.chromium, args.previous_core)
     if args.output:
         args.output.write_text(report, encoding="utf-8")
     print(report, end="")

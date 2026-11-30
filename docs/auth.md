@@ -56,6 +56,8 @@ Set `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_PASSKEY_ORIGIN` to the exact HTTPS ori
 2. POST `passkey_login_start`, convert `options.publicKey` using `PublicKeyCredential.parseRequestOptionsFromJSON()`, and call `navigator.credentials.get({publicKey})`. POST `passkey_login_finish` with `challenge` and `credential`. A verified assertion issues a project session. On browsers lacking these conversion helpers use an equivalent WebAuthn client library.
 3. GET `passkeys` to list the current user's credential IDs. POST `passkey_remove` with `id` to remove one. Each user can register up to sixteen credentials.
 
+A scripted logical restore clears all server-side passkey registrations in active and archived projects. The credential may remain on the user’s device. To enroll again, independently reauthenticate the original account with a currently approved method and use its fresh session for step 1. Ordinary core restarts and upgrades preserve registrations. [Passkeys after logical restore](backup.md#enroll-a-new-passkey-after-logical-restore)
+
 Registration checks the sixteen-key limit at both start and finish. Two enrollment flows can start while one slot remains. The first successful finish takes the slot and the other returns `409 passkey_limit`. Display the registered keys and let the user select one to remove. After a slot is free, begin a new registration. A failed finish at the limit consumes its challenge. Show enrollment as complete only after the API confirms registration.
 
 ### Using a session with project data

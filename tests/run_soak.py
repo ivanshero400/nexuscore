@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure five consecutive minutes of mixed traffic against an isolated frozen project."""
+"""Measure mixed HTTP traffic and reconcile stored rows with acknowledged inserts on an isolated frozen project."""
 
 import argparse
 from contextlib import ExitStack
@@ -42,7 +42,9 @@ def verify_rows(project, client, seed_id, expected):
     return {"unique_rows": len(labels), "pages": pages, "seed_verified": found_seed}
 
 
-def run(core):
+def run(core, *, ramp=False):
+    rates = (500, 1500, 3000) if ramp else (800,) * 5
+    seconds, workers = (20, 64) if ramp else (60, 48)
     with private_database_core(core) as fixture, ExitStack() as stack:
         start = time.monotonic()
         project = Project(fixture.base, fixture.admin, "sustained-load")
@@ -58,22 +60,26 @@ def run(core):
         writer = project.issue("writer")
         stack.callback(writer.close)
         seed_id = writer.call("POST", project.data("items"), {"label": "seed"})["id"]
-        # Load clients open their own sockets. Release the setup connection before the five-minute run.
+        # Load clients open their own sockets. Release the setup connection before measuring traffic.
         writer.close()
         report = {
             "started_utc": datetime.now(timezone.utc).isoformat(),
             "core_sha256": hashlib.sha256(Path(core).read_bytes()).hexdigest(),
-            "host_limits": host_limits(), "workers": 48, "project_mode": "production",
-            "seconds_per_window": 60, "target_rps": 800,
+            "host_limits": host_limits(), "workers": workers, "project_mode": "production",
+            "seconds_per_window": seconds,
             "mix_percent": {"read_by_id": 70, "list_ten": 20, "insert": 10},
             "project_creation_ms": round(1000 * (created - start), 3),
             "schema_plan_apply_verify_ms": round(1000 * (provisioned - created), 3),
             "windows": [],
         }
-        for i in range(5):
-            sample = stage(project, writer.token, seed_id, 800, 60, 48, fixture.process.pid, fixture.container)
+        if ramp:
+            report["target_rps_per_window"] = list(rates)
+        else:
+            report["target_rps"] = rates[0]
+        for i, rate in enumerate(rates, start=1):
+            sample = stage(project, writer.token, seed_id, rate, seconds, workers, fixture.process.pid, fixture.container)
             report["windows"].append(sample)
-            print(f"Window {i+1}/5: {sample['dispatched']} dispatched, "
+            print(f"Window {i}/{len(rates)}: {sample['dispatched']} dispatched, "
                   f"{sample['status_counts']} responses", file=sys.stderr, flush=True)
 
         expected = 1 + sum(sample["successful_insert_count"] for sample in report["windows"])
@@ -101,10 +107,11 @@ def run(core):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", required=True, type=executable)
+    parser.add_argument("--ramp", action="store_true", help="Run 20 seconds each at 500, 1500 and 3000 offered requests/s")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, interrupt)
-    result, stages_ok = run(args.core)
+    result, stages_ok = run(args.core, ramp=args.ramp)
     if args.output:
         args.output.write_text(result, encoding="utf-8")
     print(result, end="")

@@ -44,8 +44,10 @@
 - Frozen projects can assign and revoke named data roles on verified accounts. Session CRUD, relationship queries and client schemas enforce ownership, selected fields and row predicates. Account assignments work through HTTP, MCP and both SDKs. [Bookstore and signed-policy checks](reports/release.md#named-roles-for-verified-accounts)
 - A logical restore holds named account roles for editor review across active and archived projects. Fresh user sessions regain only the grants confirmed against a current authority. [Recovery rehearsal](reports/recovery.md#named-account-roles-after-logical-restore)
 - Logical restore clears snapshot project service keys by default. An operator can keep specifically approved IDs from a current inventory and recover a fresh editor for a project with no editor. [Recovery comparison](reports/recovery.md#service-keys-revoked-or-rotated-after-backup)
-
 - Restoring an older backup holds the email binding and clears saved password verifiers for every completed tenant. Three bookstore accounts retained their original UUIDs and private receipts after the operator independently reconfirmed their mailboxes and the owners set fresh passwords. [Password recovery evidence](reports/recovery.md#bookstore-password-changed-after-backup)
+- A real browser signed fresh challenges with pre-backup passkeys. Logical recovery refused the historical credentials in an active bookstore and a passwordless account from an archived neighbor. Independently verified users enrolled fresh keys and read their original receipts. [Passkey recovery](reports/recovery.md#restored-bookstore-passkeys)
+
+- The updated core served 2,282.39 successful mixed requests/s in a 20-second stage at 3,000 offered/s. A separate role-revocation workload at 2,000 offered reads/s compared 16, 32 and 64 connections across two replicas. [Measured rates, latency and skipped requests](reports/release.md#mixed-reads-and-inserts-on-the-updated-release)
 
 ## Deployment-specific validation
 
@@ -61,4 +63,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, enroll a passkey on a bookstore account, take a backup, and reset the account password on the source. Verify signed assertions and private receipt access on both sides using a virtual authenticator. The logical restore currently retains enrolled passkeys, including ones removed on the source after backup. Reconcile credentials with current authority before opening a recovered deployment. Check passwordless accounts, an archived tenant and effects on other sign-in methods.
+Next, test the current-hour SMS issuance budget after a logical restore. With a local verification gateway and a two-send limit, back up after the first send, spend the second on the live source and verify the third is refused. Restore during the same database hour and compare admissions against the independent gateway’s delivery count for both the target and neighboring project. The historical usage counter is copied from the snapshot; the effect on actual post-restore sends is unverified.

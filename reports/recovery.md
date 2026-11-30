@@ -105,7 +105,7 @@ A separate inventory drill seeded the five transient identity tables and four du
 
 Running the updated operator scripts against the exact previous core executable also rejected both historical sessions and links while preserving fresh logins and private records. Operators performing a restore should use the new scripts even when retaining the previous API binary. [Previous binary with current scripts](restored-sessions-previous-core.json)
 
-The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. That rehearsal covered sessions. Later logical restore changes cover [project keys](#service-keys-revoked-or-rotated-after-backup) and [passwords](#bookstore-password-changed-after-backup). Physical restores and enrolled passkeys require independent cutover checks.
+The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. That rehearsal covered sessions. Later logical restore changes cover [project keys](#service-keys-revoked-or-rotated-after-backup) and [passwords](#bookstore-password-changed-after-backup). The subsequent [passkey rehearsal](#restored-bookstore-passkeys) covers enrolled WebAuthn credentials in logical recovery. Physical restores require independent cutover checks.
 
 [Historical result](restored-sessions-baseline.json) · [Updated result](restored-sessions.json) · [Inventory and failure cases](restored-sessions-inventory.json) · [Reproduction](../tests/README.md#logical-restore-of-sessions-and-pending-sign-ins)
 
@@ -180,6 +180,28 @@ The previous binary on a database recovered by the new scripts sent a registrati
 
 A separate inventory rehearsal checked 4,099 accounts alongside 8,192 service keys. Both the first and second logical restores retained the exact 4,098 UUID and address pairs and zero live password verifiers. The first restore took 5.051 seconds with 4,096 keys approved. Conflicting bindings in either direction left the partial recovery database stopped. Provisioning and unregistered databases were outside the restore’s tenant scope.
 
-These steps reconcile password and email sign-in. Saved passkeys and phone or federated bindings need their own current authority. A physical recovery replays identity data from WAL. Keep a recovered deployment private until its configured sign-in methods have been reconciled.
+The password rehearsal used a release that still preserved registered passkeys. The subsequent rehearsal below updates that behavior. Phone and federated bindings need their own current authority. A physical recovery replays identity data from WAL. Keep a recovered deployment private until its configured sign-in methods have been reconciled.
 
 [Historical result](restored-passwords-baseline.json) · [Updated result](restored-passwords.json) · [Older API on the updated database](restored-passwords-prior-api.json) · [Inventory results](restored-passwords-inventory.json) · [Reproduction](../tests/README.md#restore-a-bookstore-account-after-a-password-change)
+
+## Restored bookstore passkeys
+
+A Chromium virtual authenticator signed in to a bookstore and read the buyer’s private receipt. After backup the buyer changed their password, which revoked their original passkey on the live source. A neighboring passwordless account had a separate authenticator in a project archived at backup time. The email bindings were held on both restores. All database and API containers in the paired restore tests had zero published ports.
+
+| Ordinary assertion or read | Previous logical restore (`ab12be4`) | Updated logical restore |
+|---|---|---|
+| Old buyer device signs a fresh challenge on the restored store | 200, then read the private receipt | 401 |
+| Old neighbor device signs a fresh challenge after reactivation | 200, then read its own receipt | 401 |
+| Previously opened ceremony or device enrolled only on the source after backup | 401 | 401 |
+| Newly enrolled device signs in after independent mailbox confirmation and reads the original receipt | 200 in each store | 200 in each store |
+| Newly enrolled device attempts to sign in to the other store or to the source | 401 | 401 |
+
+Both runs exercised five distinct credentials in Chromium 156.0.8078.79. On the updated restore the browser produced 21 signed assertions. The passwordless neighbor redeemed a fresh magic link after mailbox confirmation. The link opened the original UUID and receipt and could be used once. That session enrolled a replacement passkey without setting a password. The original source retained the expected current credentials and receipts. The earlier restore took 6.351 seconds for 96,772 bytes. The updated script took 6.738 seconds for 96,625 bytes. Each timing is one local run.
+
+The PostgreSQL inventory test checked exact credential contents on the excluded databases. The active, archived and legacy tenants had zero registered keys after logical restore. The unregistered and incomplete provisioning databases each retained their four test credentials. When an eligible tenant lacked its registration table, the private recovery database stopped.
+
+An in-place core upgrade on the original database retained all 15 previously enrolled devices. A fresh browser signature and both the pre-upgrade and post-upgrade sessions opened the same receipt. A session from the other project returned 401. [Upgrade and enrollment checks](restored-passkeys-upgrade.json)
+
+Restore removes the server’s enrollment record. It does not erase the authenticator on a user’s device. Re-enrollment needs an independently authenticated session on the original UUID. If the account holder has no separately verified sign-in method, leave access on hold. Phone and federated bindings still require an operator to check current authority. Physical database recovery replays the enrollment state at the target WAL position.
+
+[Previous behavior](restored-passkeys-baseline.json) · [Updated behavior](restored-passkeys.json) · [Inventory and failure cases](restored-passkeys-inventory.json) · [Reproduction](../tests/README.md#restore-a-bookstore-after-a-passkey-has-been-revoked)

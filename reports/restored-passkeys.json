@@ -1,0 +1,44 @@
+{
+  "started_utc": "2026-11-30T22:03:30.977364+00:00",
+  "core_sha256": "50c111e9bb2558e1b943e29c8f399e3855035020a25bc4a30f40d9c33421b68c",
+  "source_core_sha256": "9cf85fff4362ceef10a245ef74fb4b0c78fcd04a55c244be06c319cdb7cf4203",
+  "restore_script_sha256": "8c9c6cd6a7daa23ab160d4a4ccf1a3ad73f158f693b7d5ed468230319920479e",
+  "cluster_dump_bytes": 96625,
+  "restore_elapsed_seconds": 6.738,
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "acceptance",
+  "frozen_bookstores": 2,
+  "passwordless_neighbor_archived_at_backup": true,
+  "passwordless_neighbor_recovery": {
+    "method": "confirmed_email_magic_link",
+    "link_replay_http": 401,
+    "original_account_and_receipt": true,
+    "historical_credential_removed": false,
+    "new_passkey_read_original_receipt": true
+  },
+  "source_reset_revoked_historical_key_http": 401,
+  "historical_password_on_restore_http": 401,
+  "saved_ceremony_after_restore_http": 401,
+  "post_snapshot_source_key_on_restore_http": 401,
+  "historical_signed_login_on_restore_http": {
+    "reset_buyer": 401,
+    "neighbor": 401
+  },
+  "historical_signed_session_read_receipt_while_email_held": false,
+  "held_email_reset_mail_deliveries": 0,
+  "verified_current_accounts_reenrolled": 2,
+  "historical_key_after_reenrollment_http": 401,
+  "fresh_signature_read_own_receipt": true,
+  "distinct_browser_credential_ids": 5,
+  "foreign_project_signed_login_http": 401,
+  "restored_keys_on_source_http": 401,
+  "source_credential_inventories_preserved": true,
+  "origin": "https://localhost:9443",
+  "chromium_version": "156.0.8078.79",
+  "browser_counts": {
+    "devices": 5,
+    "created": 5,
+    "assertions": 21
+  }
+}

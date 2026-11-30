@@ -6,6 +6,7 @@
 |---|---|
 | Build and source checks | Six static Linux executables built for AMD64 and ARM64. The full Go suite ran with the race detector and disposable PostgreSQL DSNs. Go vet, module checksum verification and govulncheck passed. AMD64 was executed. ARM64 was cross-compiled. |
 | External clients | A real Chromium browser tested the independent console at desktop and mobile sizes. Standard-input/output MCP and Python and TypeScript clients read the same live record. The generated client and read-contract test were exercised. A read-only MCP regression rejected a stored tool-shaped instruction as an executable action. |
+| Restored bookstore passkeys | A browser signed fresh challenges with the pre-backup devices. The recovered projects refused both. Newly enrolled keys read their owners’ original receipts. [WebAuthn and restore data](recovery.md#restored-bookstore-passkeys) |
 | Restored bookstore accounts | On a logical restore of two frozen bookstores, historical passwords and sessions returned 401. An approved buyer set a fresh password and recovered the original private receipt. Two old-API links issued against a held address produced zero sessions. [Recovery drill](recovery.md#bookstore-password-changed-after-backup) |
 | First installation and persistence | Clean Compose installation, project creation, data writes, vault metadata and persistence after container recreation passed. [Install drill](install.md) |
 | Development and release | JSON/YAML CLI validation, dry-run, native schema application, stable-ID renames, freeze, correct target signature, independent approval for removals, and replay without a second mutation passed. A signed staging release was accepted by its own target; a package signed for the production environment was refused there. |
@@ -458,3 +459,28 @@ A recovery operator could issue an editor for a project left without one. Two co
 The candidate also passed the session and account-role restore drills, whole-instance recovery with a 1 MiB attachment, vault-key pinning, and signed release trust reconciliation. The independent ebook marketplace registered six accounts and verified both purchased EPUBs using its local payment simulator. On disposable PostgreSQL, 272 Go tests and subtests passed. The race detector passed across eight packages. Go vet, three MCP protocol checks and seven host-side inventory and receipt tests passed. The receipt tests covered interruption by a full disk before publication. The loopback preview served the same store product and schema as before the rollout. Its HTTP and MCP copies of the `restore-keys` instructions matched.
 
 Deploy the operator scripts from the source archive with the runtime image. Physical recovery and nonstandard global PostgreSQL memberships have separate operational requirements. [Operator instructions](../docs/backup.md)
+
+## Marketplace permissions under load during a role change
+
+Two API replicas served two frozen tenants. Each response with HTTP 200 had to contain the authorized seller’s title and no other fields or rows. One tenant revoked and regranted its seller role during the ramp. Requests dispatched after the revocation acknowledgement and before the regrant returned 403 in that tenant. The neighboring tenant continued to return its own title. No unexpected authorization results occurred in these four independent runs.
+
+| Offered reads/s in final stage | Client connections | Completed out of scheduled | Skipped before dispatch | HTTP 200 / expected 403 | P50 / P95 / P99 of dispatched reads (ms) |
+|---:|---:|---:|---:|---:|---:|
+| 1,000 | 16 | 2,832 / 3,000 | 168 | 2,570 / 262 | 5.730 / 11.933 / 55.857 |
+| 2,000 | 16 | 4,183 / 6,000 | 1,817 | 3,912 / 271 | 10.020 / 17.578 / 26.467 |
+| 2,000 | 32 | 5,338 / 6,000 | 662 | 4,820 / 518 | 14.739 / 28.183 / 43.848 |
+| 2,000 | 64 | 5,389 / 6,000 | 611 | 4,861 / 528 | 30.423 / 55.820 / 70.206 |
+
+Stages lasted three seconds after two short warm-up stages. Moving from 32 to 64 connections dispatched 51 additional reads at the highest offered rate and increased measured P95 from 28.183 to 55.820 ms. These single-host measurements include concurrent project permission checks. The report also records process CPU, RSS, results per replica and requests in flight during each permission change. [Traffic measurements](restored-passkeys-role-load.json) · [Reproduction](../tests/README.md#named-roles-on-verified-account-sessions)
+
+## Mixed reads and inserts on the updated release
+
+One frozen project served 70% point reads, 20% ten-row lists and 10% inserts over 64 local connections. Three 20-second windows shared the same data and process. The host CPU quota was four cores. Latency includes time spent in the client queue, and throughput includes drain time.
+
+| Offered/s | Successful/s | HTTP 200 | Skipped before dispatch | P50 / P95 / P99 (ms) | Peak sampled project DB connections |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 499.88 | 10,000 | 0 | 1.678 / 7.040 / 36.731 | 9 |
+| 1,500 | 1,495.36 | 29,917 | 83 | 3.350 / 48.025 / 126.282 | 9 |
+| 3,000 | 2,282.39 | 45,830 | 14,170 | 76.413 / 137.141 / 176.246 | 8 |
+
+All 85,747 dispatched requests returned HTTP 200. The highest stage offered 60,000 operations and the generator skipped 14,170 of them. A subsequent HTTP scan across 86 pages found 8,560 unique rows, matching the count of 8,559 acknowledged inserts plus the verified seed row. After 40 seconds idle the process still served the seed, and the project had zero sampled database connections. Project creation took 176.715 ms and schema planning, application and verification took 31.861 ms. File, payment and WebAuthn operations were outside this workload. [Process, connection and latency measurements](restored-passkeys-mixed-load.json) · [Reproduction](../tests/README.md#restore-a-bookstore-after-a-passkey-has-been-revoked)

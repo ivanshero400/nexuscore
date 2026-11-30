@@ -452,7 +452,7 @@ python3 tests/run_restore_inventory.py --output .nexus/restore-inventory.json
 
 The first drill freezes two projects, verifies a password account in each and takes an instance backup with the source API stopped. It performs logout and consumes a magic link on the original installation after that backup, then restores privately through the shipped `ops/restore.sh`. It checks both the profile and a private note, including after reactivating the archived project. After the host verifies the current mailbox, the user sets a new password and recovers the original account and note. To reproduce historical behavior, supply `--baseline` and `--ops-dir` pointing to a trusted previous checkout's `ops` directory, and select a separate result file.
 
-The inventory drill uses the repository's real SQL schemas with synthetic authentication rows. It checks that each transient table was cleared, confirms the saved account, enrolled credentials and SMS accounting, and verifies that an incomplete recovery stays stopped. Both runners allocate their own internal Docker networks and remove only their fixture resources.
+The inventory drill uses the repository's real SQL schemas with synthetic authentication rows. It checks that each transient table was cleared, confirms the saved account and SMS accounting, checks the removal of registered passkeys, and verifies that an incomplete recovery stays stopped. Both runners allocate their own internal Docker networks and remove only their fixture resources.
 
 ### Named roles on verified account sessions
 
@@ -470,7 +470,7 @@ python3 tests/run_session_role_traffic.py --core .nexus/roles-core --output .nex
 
 The first runner compares two marketplaces from verified account sessions, then changes and revokes assignments on frozen projects while the clients keep their tokens. To include the compatibility check on the same database, pass `--previous-core /absolute/path/to/previous/nexus` to that runner. To record the legacy baseline separately, use the previous executable as `--core` with `--baseline` and a separate output file. The signed-update runner checks policy narrowing, alias retirement, restart, mode changes and project transfer. Each runner allocates and removes its own private PostgreSQL fixture.
 
-The traffic drill offers 250, 600 and 1,000 reads/s in three short stages while a project editor revokes and restores one assignment. It compares both replicas using per-request dispatch timestamps and reports in-flight responses and skipped arrivals separately.
+The traffic drill offers 250, 600 and 1,000 reads/s in three short stages while a project editor revokes and restores one assignment. Use `--peak-rate 2000` for a three-second final stage of 2,000 offered reads/s. Repeat with `--lanes 16`, `32` or `64` to measure client concurrency under the same role changes. Each run uses a fresh fixture. It compares both replicas using per-request dispatch timestamps and reports in-flight responses and skipped arrivals separately.
 
 ## Restore a named account role after revocation
 
@@ -527,3 +527,18 @@ The in-place upgrade runner uses the same disposable database and a local TLS SM
 The compatibility runner uses the previous core with the current restore scripts. It checks delivery and redemption separately and counts accounts and sessions in the recovered database. To run the historical control, pass `--baseline --core /path/to/7c431fd/nexus --ops-dir /path/to/7c431fd/ops` to the main runner. Keep baseline and acceptance outputs separate.
 
 A disposable PostgreSQL database also exercises the shared per-address quota and verification during an operator decision. Set `NEXUS_TEST_DSN` to that database and run `go test -count=1 ./internal/identity -run '^(TestHeldEmailAdmissions|TestVerifyWaitsForRestoredEmailDecision)$'`. The inventory runner checks both directions of an inconsistent UUID and email mapping, empty password verifiers and preservation of the exact reservation set through two successive restores. [Operator instructions](../docs/backup.md)
+
+## Restore a bookstore after a passkey has been revoked
+
+Use the recovery prerequisites above, a local Chromium with WebAuthn JSON support and Python Playwright. The browser fixture intercepts its HTTPS localhost page locally. The source and recovery HTTP clients run inside their isolated Docker networks.
+
+```sh
+python3 tests/run_restored_passkeys.py --source-core /path/to/ab12be4/nexus --core .nexus/recovery-core --chromium /usr/bin/chromium --output .nexus/restored-passkeys.json
+python3 tests/run_restored_passkeys.py --baseline --core /path/to/ab12be4/nexus --ops-dir /path/to/ab12be4/ops --chromium /usr/bin/chromium --output .nexus/restored-passkeys-baseline.json
+python3 tests/run_passkey_recovery.py --previous-core /path/to/ab12be4/nexus --core .nexus/recovery-core --chromium /usr/bin/chromium --output .nexus/passkeys-in-place-upgrade.json
+python3 tests/run_restore_inventory.py --output .nexus/passkey-inventory.json
+```
+
+The restore runner signs fresh WebAuthn challenges with the original devices after a post-backup password reset and checks owner-scoped receipts. Its second account is passwordless at backup time in an archived project. It verifies fresh device enrollment, original account IDs and cross-project rejection. The upgrade runner keeps the existing database and credentials while replacing the core processes. The inventory runner also checks that a missing passkey table stops recovery.
+
+For a separate mixed data workload, run `python3 tests/run_soak.py --ramp --core .nexus/recovery-core --output .nexus/mixed-ramp.json`. It offers 500, 1,500 and 3,000 requests/s in successive 20-second windows on one frozen project. It reads back every page and checks the unique row count against acknowledged inserts, then checks readiness after 40 seconds idle.

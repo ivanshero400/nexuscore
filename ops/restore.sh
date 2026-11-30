@@ -130,7 +130,7 @@ for id in $project_ids; do
 BEGIN;
 SET LOCAL search_path TO pg_catalog;
 TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
-         nexus.auth_phone, nexus.auth_passkey_flow RESTRICT;
+         nexus.auth_phone, nexus.auth_passkey_flow, nexus.auth_passkeys RESTRICT;
 DO $emails$
 DECLARE
     source_owner name;
@@ -228,7 +228,7 @@ done
 psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -q --set "generation=$suffix" < "$key_script"
 psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
-printf 'Invalidated restored sessions and pending sign-ins in %s projects.\n' "$project_count"
+printf 'Invalidated restored sessions, enrolled passkeys and pending sign-ins in %s projects.\n' "$project_count"
 printf 'Cleared restored passwords and held historical email addresses for identity review.\n'
 printf 'Restored account role assignments require editor review before use.\n'
 printf 'Snapshot project keys outside the supplied current inventory were revoked.\n'

@@ -141,7 +141,7 @@ def restore_failure(log, returncode):
     return f"Private restore exited {returncode} ({', '.join(classes) or 'unclassified error'})"
 
 
-def run_private_restore(core, ops, go, scenario, source_core=None):
+def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_origin=None):
     """Run one scenario with private HTTP clients and quiesced logical backup/restore callbacks."""
     local_docker()
     template = ops / "restore.compose.yaml"
@@ -172,14 +172,16 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
             "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
         (folder / "trust").chmod(0o444)
 
-        def start_core(project, label):
+        passkey_args = []
+
+        def start_core(project, label, instance=None):
             network = project + "_isolated"
             require(cmd(["docker", "network", "inspect", "--format", "{{.Internal}}", network]).stdout.strip() == b"true",
                     "Expected an internal disposable network")
-            name = "nexus-session-api-" + label + "-" + suffix
+            name = "nexus-session-api-" + (instance or label) + "-" + suffix
             settings = {**env, "NEXUS_ADMIN_TOKEN": admin,
                         "NEXUS_DATABASE_URL": f"postgres://postgres:{password}@db:5432/{CONTROL_DB}?sslmode=disable"}
-            cidfile = folder / (label + ".cid")
+            cidfile = folder / ((instance or label) + ".cid")
             cleanup.callback(remove_database, ["docker"], cidfile)
             cmd(["docker", "run", "--cidfile", str(cidfile), "--name", name, "--pull=never", "--network", network, "-d", "--read-only",
                  "--user", "65532:65532", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -187,7 +189,7 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
                  "-v", str(folder / "client") + ":/run/test-client:ro", "-v", str(folder / label) + ":/run/nexus:ro",
                  "-v", str(folder / "trust") + ":/run/trust:ro", "-e", "NEXUS_ADMIN_TOKEN", "-e", "NEXUS_DATABASE_URL",
                  "-e", "NEXUS_LISTEN=127.0.0.1:8080", "-e", "NEXUS_AUTH_DEV_MAILBOX=/run/mail",
-                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/trust", "--entrypoint", "/run/nexus", "alpine:3.23"],
+                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/trust", *passkey_args, "--entrypoint", "/run/nexus", "alpine:3.23"],
                 env=settings)
             api = Client(name)
             await_http(api)
@@ -199,6 +201,20 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
         wait_database(["docker"], source_db)
         cmd(["docker", "exec", "--user", "postgres", source_db, "createdb", "-U", "postgres", CONTROL_DB])
         src = start_core(source, "source")
+        if passkey_origin is not None:
+            # Browser credentials stay local. Projects have random IDs, so only
+            # after provisioning can the initial source be replaced with its RP settings.
+            require(passkey_origin == "https://localhost:9443", "Expected the private browser's HTTPS origin")
+
+            def enable_passkeys(projects):
+                require(not passkey_args and projects and all(re.fullmatch("[0-9a-f]{24}", p) for p in projects),
+                        "Configure the private passkey projects once after provisioning")
+                for project in projects:
+                    passkey_args.extend(["-e", f"NEXUS_AUTH_{project.upper()}_PASSKEY_ORIGIN={passkey_origin}"])
+                cmd(["docker", "stop", src.container])
+                src.container = start_core(source, "source", "source-passkeys").container
+
+            src.enable_passkeys = enable_passkeys
         dump = folder / "cluster.sql"
 
         def backup():

@@ -1,0 +1,52 @@
+{
+  "started_utc": "2026-11-30T21:59:47.592290+00:00",
+  "core_sha256": "50c111e9bb2558e1b943e29c8f399e3855035020a25bc4a30f40d9c33421b68c",
+  "previous_core_sha256": "9cf85fff4362ceef10a245ef74fb4b0c78fcd04a55c244be06c319cdb7cf4203",
+  "in_place_upgrade": {
+    "credentials_preserved": 15,
+    "fresh_signed_login_verified": true,
+    "old_and_new_sessions_read_original_receipt": true,
+    "foreign_session_receipt_http": 401
+  },
+  "chromium_version": "156.0.8078.79",
+  "origin": "https://localhost:9443",
+  "frozen_projects": 2,
+  "browser_counts": {
+    "devices": 19,
+    "created": 19,
+    "assertions": 7
+  },
+  "auth_http_status_counts": {
+    "200": 71,
+    "401": 5,
+    "409": 2
+  },
+  "enrollment_boundary": {
+    "existing": 15,
+    "valid_enrollment_finishes_http": [
+      200,
+      409
+    ],
+    "rejection_code": "passkey_limit",
+    "retained": 16,
+    "start_at_cap_http": 409
+  },
+  "login_across_restart": {
+    "issuer_exited": true,
+    "fresh_session_verified": true,
+    "replay_http": 401
+  },
+  "foreign_signed_assertion_http": 401,
+  "foreign_session_http": 401,
+  "removal_and_replacement": {
+    "freed_slots": 1,
+    "rejected_finish_replay_http": 401,
+    "revoked_credential_signed_login_http": 401,
+    "replacement_signed_login_verified": true
+  },
+  "final_credentials": {
+    "a": 16,
+    "b": 1
+  },
+  "healthy_api_replicas": 2
+}
