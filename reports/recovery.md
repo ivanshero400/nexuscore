@@ -13,3 +13,13 @@
 | Freeze | The restored editor's direct schema update returned HTTP 409 with `production_frozen`. |
 
 Reproduce locally with `python3 tests/recovery.py --go /path/to/go`. The check requires Docker Compose, OpenSSL, cached Go module dependencies and local `alpine:3.23` and `postgres:17-alpine` images. It creates isolated disposable clusters and supplies the public release key, database password and instance admin credential from the test deployment configuration. The fixture's private signing key stays outside both application containers and the SQL dump. The production recovery procedure also requires restoring separately managed configuration and secrets. [Operator guide](../docs/backup.md)
+
+## PostgreSQL crash with the core online
+
+The release-candidate binary returned `500 internal_error` for valid project-key writes during a database outage. One run also returned 500 on the first tenant read after readiness had recovered. PostgreSQL readiness uses the control database, while a tenant request can reuse a separate pooled connection.
+
+The post-RC core maps transient database connection failures during project-key authentication or transaction setup to `503 database_unavailable`. When a pooled connection has closed, the core retries the credential lookup or transaction setup once. The application operation and its commit execute outside that retry.
+
+The fixture used Linux AMD64, PostgreSQL 17 on a fresh Docker volume, and two frozen projects with 12 acknowledged writes each. It sent SIGKILL to PostgreSQL, checked that readiness and both project writes returned 503, then restarted the same database container. The same core process and project keys continued serving. Both definitions and all 24 original records survived, with their IDs, payloads and replay receipts intact. Resubmitting each outage request twice created one row in each project. Changing the request under the same key returned 409. A project key still received 403 when reading the other project.
+
+In the recorded run, the first healthy response arrived 708.446 ms after issuing the Docker start command. The first subsequent successful project list arrived at 723.054 ms. These measurements cover a single local database with its original volume. Multi-node failover and volume loss require separate drills. [Recorded JSON](database-recovery.json) · [Reproduce the test](../tests/README.md#postgresql-crash-with-the-core-still-serving)

@@ -129,6 +129,8 @@ func errResponse(w http.ResponseWriter, e error) {
 		respond(w, v.Status, map[string]any{"error": map[string]any{"code": v.Code, "message": v.Message, "field": v.Field}})
 	case errors.As(e, &op):
 		respond(w, op.Status, map[string]any{"error": map[string]any{"code": op.Code, "message": op.Message}})
+	case errors.Is(e, store.ErrDatabaseUnavailable):
+		errResponse(w, fail(503, "database_unavailable", "Database is unavailable."))
 	case errors.Is(e, store.ErrProvisionBusy):
 		errResponse(w, fail(409, "provision_busy", "Retry project provisioning shortly."))
 	case errors.Is(e, sql.ErrNoRows):
@@ -163,7 +165,7 @@ func (a *API) Handler() http.Handler {
 	add("GET /v1/guides/{topic}", a.guides)
 	add("GET /healthz", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		if e := a.DB.Ping(r.Context()); e != nil {
-			return nil, fail(503, "database_unavailable", "Database is unavailable.")
+			return nil, store.ErrDatabaseUnavailable
 		}
 		return map[string]string{"status": "ok"}, nil
 	})

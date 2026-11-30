@@ -1,0 +1,17 @@
+{
+  "measured_at_utc": "2026-11-30T01:47:44.562956+00:00",
+  "postgres_stop": "SIGKILL",
+  "core_restarts": 0,
+  "frozen_projects": 2,
+  "acknowledged_records_recovered": 24,
+  "original_idempotent_replays_verified": 24,
+  "outage_health_status": 503,
+  "outage_write_statuses": [
+    503,
+    503
+  ],
+  "outage_write_error": "database_unavailable",
+  "rejected_writes_retried_once_per_project": 2,
+  "restart_command_to_health_ms": 708.446,
+  "restart_command_to_first_verified_project_list_ms": 723.054
+}

@@ -66,3 +66,15 @@ python3 tests/run_queue_recovery.py --core "$bin_dir/nexus" --worker "$bin_dir/n
 ```
 
 The runner starts its own PostgreSQL container and core on ephemeral loopback ports. The test receiver commits a delivery ID in SQLite, then withholds the HTTP acknowledgment while the test kills the worker. A replacement processes a backlog of 64 immediately eligible jobs and 32 delayed by two seconds. The test checks each signed payload and the final queue status through HTTP. It verifies that the interrupted job reaches the receiver twice and commits one effect. The JSON reports elapsed time between those two arrivals and nearest-rank dispatch percentiles for each cohort. Dispatch delay includes backlog, worker polling and local HTTP transit. Use `--output PATH` to save the JSON.
+
+### PostgreSQL crash with the core still serving
+
+On Linux with Docker and a locally cached `postgres:17-alpine` image, build the native core and run:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_database_recovery.py --core "$bin_dir/nexus"
+```
+
+The runner owns a fresh database container and anonymous volume. It sends SIGKILL to that database after recording successful writes in two frozen projects, observes the HTTP readiness and write responses while the database is down, and starts the same container. It keeps the original API process running. The scenario verifies record IDs and payloads, schema digests, project isolation and idempotency receipts using the original credentials. Use `--output PATH` to save the result. Recovery timing begins just before the Docker start command and includes 50 ms polling intervals.

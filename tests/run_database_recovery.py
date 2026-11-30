@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Exercise a PostgreSQL crash against a private local cluster and one native API process."""
+
+import argparse
+import base64
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+
+from local_client import Api
+from restart import stop, wait_ready
+from run_queue_recovery import FixtureError, executable, interrupt, local_docker, wait_database
+
+
+def loopback_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def remove_database(docker, cidfile):
+    if cidfile.is_file():
+        cid = cidfile.read_text().strip()
+        if cid:
+            # --volumes removes only the anonymous storage attached to this container.
+            subprocess.run([*docker, "rm", "--force", "--volumes", cid], check=True, timeout=25,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def run(core):
+    from database_recovery import exercise
+
+    docker = local_docker()
+    password = secrets.token_hex(32)
+    admin = secrets.token_hex(32)
+    db_port = loopback_port()
+    with tempfile.TemporaryDirectory(prefix="nexus-db-recovery-") as tmp, ExitStack() as cleanup:
+        cidfile = Path(tmp) / "postgres.cid"
+        cleanup.callback(remove_database, docker, cidfile)
+        try:
+            subprocess.run(
+                [*docker, "create", "--pull=never", "--cidfile", str(cidfile), "--restart=no",
+                 "--name", "nexus-db-recovery-" + secrets.token_hex(8),
+                 "--publish", f"127.0.0.1:{db_port}:5432",
+                 "--mount", "type=volume,destination=/var/lib/postgresql/data,volume-nocopy",
+                 "--env", "POSTGRES_DB=nexus", "--env", "POSTGRES_PASSWORD", "postgres:17-alpine"],
+                env={**os.environ, "POSTGRES_PASSWORD":password}, check=True, timeout=45,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise FixtureError("Could not create a disposable DB from the local postgres:17-alpine image") from exc
+        cid = cidfile.read_text().strip()
+
+        def start_database():
+            # Do not wait for pg_isready here; exercise measures time to API recovery.
+            subprocess.run([*docker, "start", cid], check=True, timeout=30,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def crash():
+            subprocess.run([*docker, "kill", "--signal=KILL", cid], check=True, timeout=20,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            status = subprocess.check_output([*docker, "wait", cid], text=True, timeout=20,
+                                             stderr=subprocess.DEVNULL).strip()
+            if status != "137":
+                raise FixtureError("The disposable PostgreSQL container did not exit on SIGKILL")
+
+        start_database()
+        wait_database(docker, cid)
+        bound = subprocess.check_output([*docker, "port", cid, "5432/tcp"], text=True, timeout=10).strip()
+        if bound != f"127.0.0.1:{db_port}":
+            raise FixtureError("The database port does not match the fixture's reserved loopback address")
+        api_port = loopback_port()
+        base = f"http://127.0.0.1:{api_port}"
+        env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "SYSTEMROOT") if k in os.environ}
+        # The fixture only freezes projects. RFC 8032 section 7.1 supplies a public test key.
+        trust = Path(tmp) / "fixture.pub"
+        trust.write_bytes(base64.b64encode(bytes.fromhex(
+            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
+        env.update({
+            "TMPDIR":tmp,
+            "NEXUS_ADMIN_TOKEN":admin,
+            "NEXUS_RELEASE_PUBLIC_KEY_FILE":str(trust),
+            "NEXUS_LISTEN":f"127.0.0.1:{api_port}",
+            "NEXUS_DATABASE_URL":f"postgres://postgres:{password}@127.0.0.1:{db_port}/nexus?sslmode=disable",
+        })
+        process = subprocess.Popen([core], env=env, cwd=tmp, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cleanup.callback(stop, process)
+        wait_ready(process, base)
+        probe = Api(base, admin)
+        try:
+            if probe.call("GET", "/v1/projects") != []:
+                raise FixtureError("The private database must start without existing projects")
+        finally:
+            probe.close()
+
+        report = exercise(base, admin, crash, start_database, lambda: process.poll() is None)
+        if not isinstance(report, dict):
+            raise FixtureError("The database recovery scenario must return a JSON object")
+        result = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        if password in result or admin in result:
+            raise FixtureError("The recovery report contains a fixture credential")
+        return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core", type=executable, required=True)
+    parser.add_argument("--output", type=Path, help="Also write the JSON report to this path")
+    args = parser.parse_args()
+    signal.signal(signal.SIGTERM, interrupt)
+    try:
+        output = run(args.core)
+        if args.output:
+            args.output.write_text(output, encoding="utf-8")
+        sys.stdout.write(output)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except FixtureError as exc:
+        print(f"Database recovery fixture failed: {exc}.", file=sys.stderr)
+        sys.exit(1)
+    except (ImportError, OSError, RuntimeError, AssertionError, ValueError, subprocess.SubprocessError) as exc:
+        # Exception payloads can include provider output or private environment details.
+        print(f"Database recovery fixture failed ({type(exc).__name__}).", file=sys.stderr)
+        sys.exit(1)

@@ -36,6 +36,10 @@ A second run on another fresh cluster repeated the 98 signed deliveries and 97 u
 
 Times run from the database's recorded eligibility time to arrival at the HTTP handler. They include the worker's polling interval, queue backlog and loopback transport. This single-worker recovery measurement covers one burst on a shared host. [Measured JSON](queue-recovery.json) · [Reproduce the experiment](../tests/README.md#webhook-worker-recovery-and-dispatch-delay)
 
+### Post-RC database recovery fix
+
+During a PostgreSQL crash the tagged binary returned a generic 500 for project-key writes. The maintenance build returns `503 database_unavailable` on the tested outage path and reconnects to tenant databases after readiness returns. The drill replayed 24 committed writes and checked both project boundaries. [Measurements and reproduction](recovery.md#postgresql-crash-with-the-core-online)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

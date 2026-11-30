@@ -297,22 +297,26 @@ func (s *Store) Auth(ctx context.Context, project, key string) (Credential, erro
 		return c, sql.ErrNoRows
 	}
 	h := sha256.Sum256([]byte(key))
-	e := s.Control.QueryRowContext(ctx, `SELECT k.id,k.role,k.created_at,p.rate_limit FROM nexus_control.keys k JOIN nexus_control.projects p ON p.id=k.project
+	return retryStaleConnection(ctx, func() (Credential, error) {
+		e := s.Control.QueryRowContext(ctx, `SELECT k.id,k.role,k.created_at,p.rate_limit FROM nexus_control.keys k JOIN nexus_control.projects p ON p.id=k.project
  WHERE k.project=$1 AND digest=$2 AND p.status='active'`, project, h[:]).Scan(&c.ID, &c.Role, &c.Created, &c.Budget)
-	return c, e
+		return c, e
+	})
 }
 func (s *Store) Begin(ctx context.Context, id string, migrate bool) (*sql.Tx, error) {
 	db, e := s.DB(id, migrate)
 	if e != nil {
 		return nil, e
 	}
-	t, e := db.BeginTx(ctx, nil)
-	if e != nil {
-		return nil, e
-	}
-	if _, e = t.ExecContext(ctx, "SET LOCAL search_path=app; SET LOCAL statement_timeout='8s'; SET LOCAL lock_timeout='5s'"); e != nil {
-		t.Rollback()
-		return nil, e
-	}
-	return t, nil
+	return retryStaleConnection(ctx, func() (*sql.Tx, error) {
+		t, e := db.BeginTx(ctx, nil)
+		if e != nil {
+			return nil, e
+		}
+		if _, e = t.ExecContext(ctx, "SET LOCAL search_path=app; SET LOCAL statement_timeout='8s'; SET LOCAL lock_timeout='5s'"); e != nil {
+			t.Rollback()
+			return nil, e
+		}
+		return t, nil
+	})
 }

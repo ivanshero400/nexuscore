@@ -13,6 +13,9 @@
         "request": {},
         "response": {
           "status": "ok"
+        },
+        "on_error": {
+          "503 database_unavailable": "Wait for readiness, then read a known project record with its project credential. For an interrupted record write, replay the original request with the same credential and Idempotency-Key."
         }
       },
       {
