@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -91,14 +92,41 @@ func (p *provider) discover(ctx context.Context) error {
 		return unavailable
 	}
 	var claims struct {
-		JWKS string `json:"jwks_uri"`
+		JWKS             string   `json:"jwks_uri"`
+		TokenAuthMethods []string `json:"token_endpoint_auth_methods_supported"`
 	}
 	p.config.Endpoint = metadata.Endpoint()
 	if e = metadata.Claims(&claims); e != nil || !validTLS(claims.JWKS) || !validTLS(p.config.Endpoint.AuthURL) || !validTLS(p.config.Endpoint.TokenURL) {
 		return unavailable
 	}
+	// Discovery defaults to client_secret_basic when the metadata member is omitted.
+	// Pinning the method also prevents retrying a one-use grant using another client authentication method.
+	switch {
+	case claims.TokenAuthMethods == nil || slices.Contains(claims.TokenAuthMethods, "client_secret_basic"):
+		p.config.Endpoint.AuthStyle = oauth2.AuthStyleInHeader
+	case slices.Contains(claims.TokenAuthMethods, "client_secret_post"):
+		p.config.Endpoint.AuthStyle = oauth2.AuthStyleInParams
+	default:
+		return unavailable
+	}
 	p.oidc = metadata
 	return nil
+}
+
+func exchangeFailure(err error) error {
+	var response *oauth2.RetrieveError
+	if !errors.As(err, &response) || response.Response == nil {
+		return unavailable
+	}
+	status := response.Response.StatusCode
+	if status < 400 || status >= 500 || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests {
+		return unavailable
+	}
+	switch response.ErrorCode {
+	case "server_error", "temporarily_unavailable", "invalid_client", "unauthorized_client":
+		return unavailable
+	}
+	return denied
 }
 
 type oauthInput struct {
@@ -166,7 +194,7 @@ func (s *Service) oauth(r *http.Request, project, action string) (any, error) {
 	}
 	t, e := p.config.Exchange(ctx, in.Code, oauth2.VerifierOption(in.Binding))
 	if e != nil {
-		return nil, denied
+		return nil, exchangeFailure(e)
 	}
 	sub, e := p.subject(ctx, s.client, t, nonce)
 	if e != nil {

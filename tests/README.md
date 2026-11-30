@@ -210,3 +210,15 @@ The report separates offered requests, generator drops, HTTP outcomes and latenc
 
 
 With Chromium and Python Playwright installed, run `python3 tests/browser_quota.py --core "$bin_dir/nexus" --chromium "$(command -v chromium)"` for the browser check. An allowlisted browser origin reads the retry header on an actual quota rejection. A second origin is denied access, and the local operator console displays the matching rejection count.
+
+### OIDC issuer rollover and outage
+
+Build the core, then run the following with Python 3.10+, the Python `cryptography` package, local Docker and a locally available `postgres:17-alpine` image.
+
+```sh
+mkdir -p .nexus
+go build -trimpath -o .nexus/oidc-core ./cmd/nexus
+python3 tests/run_oidc_recovery.py --core .nexus/oidc-core --output .nexus/oidc-result.json
+```
+
+The runner creates two frozen projects in a disposable PostgreSQL container. A local HTTPS issuer uses separate client registrations and callbacks, PKCE, a temporary CA and two RS256 signing keys. The test follows the registered HTTPS redirects, rotates the signing key, interrupts token exchange, rejects an invalid grant and verifies account continuity and project isolation through the public API. The JSON records response codes, counts and public certificate and binary digests. All network listeners bind to loopback.

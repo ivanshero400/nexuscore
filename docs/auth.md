@@ -26,6 +26,10 @@ Project settings use `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_<PROVIDER>_` as a pre
 2. In the application's registered callback, compare the returned state against that stored value. POST `oauth_finish` with `provider`, `code`, `state` and the original binding. Remove the query from history and clear the transient values. The response contains a project session.
 3. Google and custom OIDC use signed identity tokens. Facebook and X use the provider's authenticated current-user endpoint. Accounts are identified by immutable provider subject within the provider app and project. Linking existing password and social identities requires an additional explicit account-linking feature.
 
+The core consumes a matching state before exchanging its authorization code. Clear the stored callback values after each finish attempt. A refused or expired grant returns `401 invalid_credentials`. A temporary token service outage, rate limit or rejected client configuration returns `503 identity_unavailable`. Preserve valid local sessions during an issuer outage. Once the provider or its configuration recovers, begin a new `oauth_start` flow.
+
+OIDC discovery uses `client_secret_basic` when the issuer omits its authentication methods or advertises Basic. An issuer requiring credentials in the POST body must advertise `client_secret_post` without Basic. Discovery rejects an explicit list containing no supported method. Each finish submits the grant at most once.
+
 [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) · [Facebook Login](https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/) · [X authorization code flow](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code)
 
 ### Phone

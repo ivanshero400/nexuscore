@@ -6,15 +6,18 @@ import base64
 from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
+import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import signal
 import socket
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 from local_client import Api, local_address
 from restart import stop, wait_ready
@@ -32,6 +35,7 @@ class PrivateDatabaseCore:
     start_replica: Callable[[], tuple[str, subprocess.Popen]]
     _contains_credential: Callable[[str], bool] = field(repr=False)
     start_core_on_port: Callable[[int], tuple[str, subprocess.Popen]]
+    start_oidc_replica: Callable[[dict], tuple[str, subprocess.Popen]]
 
     def serialize_report(self, report):
         if not isinstance(report, dict):
@@ -123,14 +127,14 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
             "NEXUS_RELEASE_PUBLIC_KEY_FILE":str(trust),
         })
 
-        def start_core_on_port(port):
+        def launch_core(port, extra_env):
             if type(port) is not int or not 1 <= port <= 65535:
                 raise ValueError("Specify a loopback PostgreSQL port from 1 to 65535")
             database_url = f"postgres://postgres:{password}@127.0.0.1:{port}/nexus?sslmode=disable"
             address = f"127.0.0.1:{loopback_port()}"
             base = f"http://{address}"
             process = subprocess.Popen(
-                [core], env={**env, "NEXUS_LISTEN":address, "NEXUS_DATABASE_URL":database_url}, cwd=tmp,
+                [core], env={**env, **extra_env, "NEXUS_LISTEN":address, "NEXUS_DATABASE_URL":database_url}, cwd=tmp,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             cleanup.callback(stop, process)
@@ -140,6 +144,33 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
                 stop(process)
                 raise
             return base, process
+
+        def start_core_on_port(port):
+            return launch_core(port, {})
+
+        def start_oidc_replica(settings):
+            groups = {}
+            for key, value in settings.items():
+                if key == "SSL_CERT_FILE":
+                    continue
+                match = re.fullmatch(r"NEXUS_AUTH_([0-9A-F]{24})_OIDC_(CLIENT_SECRET|CLIENT_ID|REDIRECT_URL|ISSUER)", key)
+                if not match or not value:
+                    raise ValueError("Expected project-scoped OIDC test settings")
+                group, option = match.groups()
+                groups.setdefault(group, set()).add(option)
+                if option in ("ISSUER", "REDIRECT_URL"):
+                    uri = urlsplit(value)
+                    if (uri.scheme != "https" or uri.username is not None or uri.fragment
+                            or not ipaddress.ip_address(uri.hostname).is_loopback):
+                        raise ValueError("OIDC test endpoints must use loopback HTTPS")
+                if option == "CLIENT_SECRET":
+                    credentials.append(value)
+            expected = {"CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URL", "ISSUER"}
+            if not groups or any(options != expected for options in groups.values()):
+                raise ValueError("Incomplete local OIDC settings")
+            if not Path(settings.get("SSL_CERT_FILE", "")).is_file():
+                raise ValueError("Missing local OIDC test CA")
+            return launch_core(db_port, settings)
 
         def start_replica():
             return start_core_on_port(db_port)
@@ -154,7 +185,8 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
 
         yield PrivateDatabaseCore(
             base=base, admin=admin, container=cid, process=process,
-            crash=crash, start_database=start_database, start_replica=start_replica, start_core_on_port=start_core_on_port,
+            crash=crash, start_database=start_database, start_replica=start_replica,
+            start_core_on_port=start_core_on_port, start_oidc_replica=start_oidc_replica,
             _contains_credential=lambda text: any(value in text for value in credentials),
         )
 

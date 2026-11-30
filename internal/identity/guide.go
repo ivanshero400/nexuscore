@@ -10,9 +10,13 @@ func guide(method string) (any, error) {
 		g["example"] = map[string]string{"email": "person@example.test", "password": "<user chosen passphrase>"}
 		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_LINK_URL to that project’s HTTPS frontend, or NEXUS_AUTH_LINK_URL for the operator-managed default. Configure NEXUS_SMTP_ADDR, NEXUS_SMTP_FROM and optionally NEXUS_SMTP_USER / NEXUS_SMTP_PASSWORD. For local development use NEXUS_AUTH_DEV_MAILBOX with a private absolute directory."}
 	case "oauth":
-		g["steps"] = []string{"GET providers. Choose one enabled provider: google, facebook, x, or oidc.", "POST oauth_start with provider. Keep state and binding in the originating tab's session storage or trusted backend session. Navigate to authorization_url.", "At the registered redirect URL compare state with the stored value. POST oauth_finish with provider, returned code, stored state and binding. Clear stored values after exchange."}
+		g["steps"] = []string{"GET providers. Choose one enabled provider: google, facebook, x, or oidc.", "POST oauth_start with provider. Keep state and binding in the originating tab's session storage or trusted backend session. Navigate to authorization_url.", "At the registered redirect URL compare state with the stored value. POST oauth_finish with provider, returned code, stored state and binding. Clear the stored values after the finish attempt."}
 		g["example"] = map[string]string{"provider": "google"}
-		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_<PROVIDER_UPPER>_CLIENT_ID, CLIENT_SECRET, REDIRECT_URL using that same prefix. Use a distinct HTTPS redirect per provider. For custom OIDC also set ISSUER."}
+		g["finish_errors"] = map[string]string{
+			"identity_unavailable": "HTTP 503. A token service outage or provider configuration can prevent new sign-ins. Keep valid local sessions. After service recovers start a fresh oauth_start flow.",
+			"invalid_credentials":  "HTTP 401. Discard the callback. Ask the user to start a fresh sign-in.",
+		}
+		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_<PROVIDER_UPPER>_CLIENT_ID, CLIENT_SECRET, REDIRECT_URL using that same prefix. Use a distinct HTTPS redirect per provider. For custom OIDC also set ISSUER. Discovery defaults to client_secret_basic. An issuer requiring client_secret_post must advertise it."}
 		g["identity"] = "Provider subjects are scoped to issuer, app and project. Matching email addresses across methods remain separate accounts."
 	case "phone":
 		g["steps"] = []string{"POST phone_start with phone in E.164 format; retain returned challenge.", "After SMS receipt POST phone_finish with challenge and code. A successful confirmation returns a project session."}

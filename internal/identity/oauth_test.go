@@ -167,3 +167,58 @@ func TestSocialProfileAdapters(t *testing.T) {
 		}
 	}
 }
+
+func TestOIDCTokenAuthDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		methods []string
+		want    oauth2.AuthStyle
+		err     error
+	}{
+		{"omitted", nil, oauth2.AuthStyleInHeader, nil},
+		{"basic", []string{"client_secret_basic"}, oauth2.AuthStyleInHeader, nil},
+		{"post", []string{"client_secret_post"}, oauth2.AuthStyleInParams, nil},
+		{"both", []string{"client_secret_post", "client_secret_basic"}, oauth2.AuthStyleInHeader, nil},
+		{"unsupported", []string{"private_key_jwt"}, 0, unavailable},
+		{"empty", []string{}, 0, unavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				issuer := "https://" + r.Host
+				doc := map[string]any{"issuer": issuer, "authorization_endpoint": issuer + "/authorize", "token_endpoint": issuer + "/token", "jwks_uri": issuer + "/jwks"}
+				if tc.methods != nil {
+					doc["token_endpoint_auth_methods_supported"] = tc.methods
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(doc)
+			}))
+			defer server.Close()
+			p := provider{issuer: server.URL}
+			ctx := context.WithValue(context.Background(), oauth2.HTTPClient, server.Client())
+			if err := p.discover(ctx); err != tc.err || p.config.Endpoint.AuthStyle != tc.want {
+				t.Fatalf("discovery returned style %d, error %v", p.config.Endpoint.AuthStyle, err)
+			}
+		})
+	}
+}
+
+func TestOAuthExchangeFailure(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+		want   error
+	}{
+		{400, "invalid_grant", denied}, {401, "invalid_client", unavailable},
+		{400, "unauthorized_client", unavailable}, {400, "temporarily_unavailable", unavailable},
+		{400, "server_error", unavailable}, {408, "", unavailable}, {429, "", unavailable},
+		{503, "", unavailable}, {302, "", unavailable}, {200, "", unavailable},
+	} {
+		err := &oauth2.RetrieveError{Response: &http.Response{StatusCode: tc.status}, ErrorCode: tc.code}
+		if got := exchangeFailure(err); got != tc.want {
+			t.Errorf("status %d, code %q: got %v", tc.status, tc.code, got)
+		}
+	}
+	if got := exchangeFailure(context.DeadlineExceeded); got != unavailable {
+		t.Errorf("timeout: got %v", got)
+	}
+}

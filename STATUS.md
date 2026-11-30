@@ -24,6 +24,7 @@
 - A live HAProxy certificate renewal preserved authenticated access for two frozen projects. An invalid key pair was rejected and the valid renewal also survived proxy restart. [Certificate validation and measurements](reports/release.md#live-https-certificate-rotation)
 - A restored database predating signer revocation continued to serve tenant reads. A replica with the external signed checkpoint refused all releases until the administrator reconciled trust, then accepted only the authorized signer. [Signer-trust recovery](reports/recovery.md#restore-a-cluster-predating-a-signer-revocation)
 - Under concurrent load from a second frozen project at 1,400 offered requests/s, the steady project completed all 1,500 reads and writes in each measured window. Its quota remained isolated and its P95 latency increased. [Per-project measurements](reports/release.md#concurrent-load-across-two-frozen-projects)
+- The private OIDC drill verified signing-key rotation, existing sessions during an issuer token outage and fresh sign-in after recovery across two frozen projects. The core now distinguishes provider unavailability from an invalid authorization grant. [OIDC recovery and compatibility](reports/release.md#oidc-signing-key-rotation-and-token-service-recovery)
 
 ## Deployment-specific validation
 
