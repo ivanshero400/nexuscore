@@ -30,6 +30,7 @@
 - SMS login recovered for the same phone after three consecutive provider outages. Failed starts retained their hourly charge and released the per-number challenge slot. A second frozen project continued signing in. [SMS recovery and quota results](reports/release.md#sms-provider-recovery-and-send-limits)
 - Chromium completed passkey enrollment and sign-in across native API replicas. Concurrent devices received a consistent enrollment-limit response and a signed login survived replacement of the issuing core. [Browser and restart results](reports/release.md#browser-passkeys-across-a-core-restart)
 - Stripe refund recovery now checks the exact checkout before sending a refund and verifies the refund ID before accepting a webhook. A local merchant applied one refund across three attempts and delivered one durable job across two frozen projects. [Refund recovery results](reports/release.md#stripe-refund-recovery-and-webhook-redelivery)
+- A frozen project's schema version stays fixed when a valid signed envelope carries its installed definition. Across an API process loss, the peer returned the original deployment receipt. Two simultaneous changes bound to the same base produced one new version. [Signed release recovery](reports/release.md#signed-release-recovery-across-replicas)
 
 ## Deployment-specific validation
 

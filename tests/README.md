@@ -279,3 +279,17 @@ python3 tests/run_provider_recovery.py stripe --output .nexus/stripe-recovery.js
 ```
 
 Two frozen projects share a synthetic Stripe merchant and have separate callback signing secrets. The loopback HTTPS provider can return a stale object or truncate the reply after committing a refund. The drill follows the refund through the project's integration API, signed webhook and payment-event queue. The report records public statuses and merchant effects. Each run removes its disposable database.
+
+### Signed release recovery across replicas
+
+From the repository root, build the server and offline signer. The drill needs Python 3, local Docker and the cached `postgres:17-alpine` image.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/release-core ./cmd/nexus
+go build -o .nexus/release-signer ./cmd/nexus-sign
+python3 tests/run_release_recovery.py --core .nexus/release-core \
+  --signer .nexus/release-signer --output .nexus/release-recovery.json
+```
+
+The runner generates a temporary signing key, starts private loopback replicas and provisions two frozen projects on a fresh PostgreSQL instance. It checks an unchanged definition, drops the response to a committed update, stops the serving process and replays the original envelope on another replica. It also races two different updates signed for the same base and reads back version history and existing records. The output contains recovery observations. The runner removes its disposable database and signing material on exit.

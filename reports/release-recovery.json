@@ -1,0 +1,54 @@
+{
+  "utc_start": "2026-11-30T13:08:00.956869+00:00",
+  "topology": "Loopback API replicas sharing one disposable PostgreSQL primary",
+  "frozen_projects": 2,
+  "initial_version": 1,
+  "noop": {
+    "predicted_changes": 0,
+    "http": 200,
+    "version": 1,
+    "original_digest_retained": true,
+    "replay_version": 1,
+    "new_history_entries": 0,
+    "release_audit_increment": 1,
+    "schema_audit_increment": 0
+  },
+  "effective_release_signed_before_noop": true,
+  "ambiguous_delivery": {
+    "upstream_version": 2,
+    "downstream_response_lost": true,
+    "forward_and_drop_ms": 5.134,
+    "original_core_exit_signal": "SIGKILL",
+    "survivor_http_on_exact_replay": 200,
+    "replay_version": 2,
+    "kill_to_verified_schema_row_and_receipt_ms": 11.029
+  },
+  "competition": {
+    "http_statuses": [
+      200,
+      409
+    ],
+    "dispatch_start_difference_ms": 0.137,
+    "response_elapsed_ms": [
+      8.659,
+      12.954
+    ],
+    "winner": "category",
+    "loser_error_code": "version_conflict",
+    "loser_repeat_http": 409,
+    "winner_version": 3
+  },
+  "original_receipt_after_newer_release": {
+    "http": 200,
+    "replayed": true,
+    "version": 2,
+    "active_version": 3
+  },
+  "effective_history_entries_added": 2,
+  "schema_applied_audit_delta": 2,
+  "release_applied_audit_delta": 3,
+  "preserved_primary_rows_per_live_core": 1,
+  "foreign_envelope_http": 403,
+  "unchanged_neighbour_rows": 1,
+  "healthy_live_cores": 2
+}

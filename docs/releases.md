@@ -46,7 +46,9 @@ printf 'Authorization: Bearer %s\n' "$DEPLOY_KEY" | curl --fail-with-body -sS \
   --header @- --json @release.json "$origin/v1/projects/$PROJECT_ID/releases"
 ```
 
-Freeze once. For deployments across a network, use an HTTPS origin. After an interrupted request, read the project's current version and version history before retrying. If the destination changed since the dry run, inspect the diff and sign a newly reviewed manifest against that version. The server checks the current version under a project transaction.
+Freeze once. For deployments across a network, use an HTTPS origin. Retain the signed file until its result is known. If the response is lost, submit the same envelope again with a deployment credential while the signer is trusted and the envelope is unexpired. A committed update returns HTTP 200 with `{"version":N,"replayed":true}`, where `N` is the version recorded for that envelope. A later update may already be installed. Read `GET /v1/projects/{id}/schema` for the current version and digest, and `GET /v1/projects/{id}/versions` for version history. If the envelope has expired or its signer was revoked, use these reads to reconcile before signing again.
+
+An accepted envelope whose target definition matches the current digest records a deployment receipt and a `release.applied` audit event. It preserves the current schema version. For two different changes signed against the same base, the core serializes application. The first successful change advances the version. The competing change receives `409 version_conflict`. Review the currently installed definition and plan against its version and digest before signing a revised update.
 
 ## Verify a release implementation
 

@@ -222,3 +222,22 @@ Five PayPal adapter cases also check exact order or refund identity during looku
 All 134 Go tests and subtests passed with a disposable PostgreSQL instance. The server and integration packages also passed the Go race detector, and `go vet ./...` passed. The PayPal HTTP recovery drill still recorded one capture after a lost reply. The rebuilt loopback preview returned identical Stripe instructions over HTTP and MCP. Its database container and the digest of the existing product schema and sample response matched their pre-update values.
 
 [Raw results](stripe-recovery.json) · [Reproduce](../tests/README.md#stripe-refund-recovery-and-webhook-redelivery) · [Refund instructions](../docs/integrations.md#full-refunds)
+
+## Signed release recovery across replicas
+
+Revision `ebb2118` planned zero changes for a frozen project's installed definition, then advanced the schema from version 1 to 2 when the same definition arrived in a new signed envelope. That advance invalidated the base version of other packages signed for version 1. The corrected apply path compares canonical digests after validating the target and base. A valid unchanged release keeps the schema version and writes its own deployment receipt and audit event in the same transaction.
+
+Two independent runs used fresh PostgreSQL 17 databases, temporary offline signing keys, local core processes and two frozen projects with identical starting definitions. Both runs observed the following results through public HTTP routes.
+
+| Operation | Result |
+| --- | --- |
+| Submit a signed unchanged definition against version 1, then submit the same envelope again | Version 1 and its digest were preserved. The core added one release audit event and zero schema history entries. |
+| Apply an effective update already signed for version 1, lose the response, and kill the serving process | The surviving core read the migrated schema and original record. Resubmitting the envelope returned HTTP 200 with the original version 2 receipt. In the archived run, 11.029 ms elapsed from requesting process termination through verification of the schema, row and receipt. |
+| Submit two distinct signed changes based on version 2 through separate replicas | One became version 3. The other received HTTP 409 with `version_conflict`, including on retry. Replaying the committed version 2 envelope still returned its version 2 receipt while version 3 remained installed. |
+| Submit the first project's signed file to a second frozen project with its own deployment credential | HTTP 403. Readback confirmed that the second project's schema, history and existing row were preserved. |
+
+The PostgreSQL-backed Go suite passed all 134 tests and subtests. The HTTP server, release verifier and signing CLI also passed with the race detector. `go vet ./...`, the existing signing acceptance command and the existing record-write replica recovery drill passed. The recovery timings cover a client selecting a healthy local replica with the original database online.
+
+The rebuilt preview returned the same release recovery instructions through HTTP and read-only MCP. Its original database container, product schema and sample product readback were preserved. The core was healthy on `127.0.0.1:8080`.
+
+[Raw measurements](release-recovery.json) · [Reproduce](../tests/README.md#signed-release-recovery-across-replicas) · [Deployment and recovery instructions](../docs/releases.md#apply-the-signed-file)

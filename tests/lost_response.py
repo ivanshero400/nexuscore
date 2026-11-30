@@ -9,13 +9,15 @@ import threading
 from local_client import local_address
 
 
-def drop_committed_response(base, token, path, body, key):
+def drop_committed_response(base, token, path, body, key=None):
     """Return the upstream JSON after the downstream client observes a disconnect."""
     host, port = local_address(base)
-    if not path.startswith("/") or path.startswith("//") or not token or not key:
-        raise ValueError("Provide an origin-relative path, scoped token and idempotency key")
+    if not path.startswith("/") or path.startswith("//") or not token or key == "":
+        raise ValueError("Provide an origin-relative path, scoped token and a nonempty key when supplied")
     payload = json.dumps(body, separators=(",", ":")).encode()
-    headers = {"Authorization": "Bearer " + token, "Idempotency-Key": key, "Content-Type": "application/json"}
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    if key is not None:
+        headers["Idempotency-Key"] = key
     result = []
     failures = []
     interrupted = threading.Event()

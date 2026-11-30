@@ -541,6 +541,8 @@
     "security": [
       "Configure public trust on the host before freezing. Keep private Ed25519 signing material offline.",
       "Bind each signed release to its target project, environment, base revision and expiry. Apply through an independently issued deployment credential.",
+      "After a lost response, resend the same signed envelope while its signer is trusted and the envelope is unexpired. HTTP 200 with replayed=true returns the original receipt version. Read GET /v1/projects/{id}/schema for the current installed version. On 409 version_conflict, review and plan against the current base before signing again.",
+      "An accepted envelope targeting the already installed definition records a release receipt and keeps the schema version.",
       "A core configured with an externally retained root-signed trust checkpoint returns 409 trust_reconciliation_required when the installed signer policy is behind or conflicts at that generation. Keep the deployment private while an instance administrator reconciles the policy. See docs/releases.md."
     ],
     "requests": [

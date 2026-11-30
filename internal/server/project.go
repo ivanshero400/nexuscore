@@ -207,6 +207,9 @@ func audit(ctx context.Context, t *sql.Tx, action string) error {
 	return e
 }
 func apply(ctx context.Context, t *sql.Tx, s state, spec Definition, digest string) (state, error) {
+	if digest == s.Digest {
+		return s, nil
+	}
 	if e := engine.Apply(ctx, t, s.Spec.Spec, spec.Spec); e != nil {
 		return s, e
 	}
@@ -260,9 +263,6 @@ func (a *API) change(r *http.Request, c store.Credential) (any, error) {
 				simulated = true
 			}
 			return map[string]any{"simulated": simulated, "base_version": s.Version, "changes": diff, "digest": digest, "requires_signed_release": s.Mode != "development"}, nil
-		}
-		if digest == s.Digest {
-			return s, nil
 		}
 		return apply(r.Context(), t, s, *p.Spec, digest)
 	})

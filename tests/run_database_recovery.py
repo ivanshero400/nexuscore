@@ -64,7 +64,7 @@ def remove_database(docker, cidfile):
 
 
 @contextmanager
-def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_core=None):
+def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_core=None, release_public_key=None):
     """Provide a fresh PostgreSQL container and private API replicas until context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
@@ -119,10 +119,13 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_
             env["NEXUS_CORS_ORIGINS"] = cors_origin
         if mirror_env is not None:
             env.update(mirror_env)
-        # The fixture only freezes projects. RFC 8032 section 7.1 supplies a public test key.
-        trust = Path(tmp) / "fixture.pub"
-        trust.write_bytes(base64.b64encode(bytes.fromhex(
-            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
+        if release_public_key is None:
+            # Fixtures that only freeze projects use the RFC 8032 section 7.1 public key.
+            trust = Path(tmp) / "fixture.pub"
+            trust.write_bytes(base64.b64encode(bytes.fromhex(
+                "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
+        else:
+            trust = Path(release_public_key).resolve(strict=True)
         env.update({
             "TMPDIR":tmp,
             "NEXUS_ADMIN_TOKEN":admin,
