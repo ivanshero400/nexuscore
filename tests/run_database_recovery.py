@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 
-from local_client import Api
+from local_client import Api, local_address
 from restart import stop, wait_ready
 from run_queue_recovery import FixtureError, executable, interrupt, local_docker, wait_database
 
@@ -58,11 +58,19 @@ def remove_database(docker, cidfile):
 
 
 @contextmanager
-def private_database_core(core):
+def private_database_core(core, *, mirror_env=None):
     """Provide a fresh PostgreSQL container and private API replicas until context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
     admin = secrets.token_hex(32)
+    credentials = [password, admin]
+    if mirror_env is not None:
+        required = {"NEXUS_S3_" + name for name in (
+            "ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY", "LOCAL_TEST")}
+        if set(mirror_env) != required or mirror_env["NEXUS_S3_LOCAL_TEST"] != "true":
+            raise ValueError("Expected the disposable local mirror configuration")
+        local_address(mirror_env["NEXUS_S3_ENDPOINT"])
+        credentials.extend([mirror_env["NEXUS_S3_ACCESS_KEY_ID"], mirror_env["NEXUS_S3_SECRET_ACCESS_KEY"]])
     db_port = loopback_port()
     with tempfile.TemporaryDirectory(prefix="nexus-db-recovery-") as tmp, ExitStack() as cleanup:
         cidfile = Path(tmp) / "postgres.cid"
@@ -100,6 +108,8 @@ def private_database_core(core):
         if bound != f"127.0.0.1:{db_port}":
             raise FixtureError("The database port does not match the fixture's reserved loopback address")
         env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "SYSTEMROOT") if k in os.environ}
+        if mirror_env is not None:
+            env.update(mirror_env)
         # The fixture only freezes projects. RFC 8032 section 7.1 supplies a public test key.
         trust = Path(tmp) / "fixture.pub"
         trust.write_bytes(base64.b64encode(bytes.fromhex(
@@ -142,7 +152,7 @@ def private_database_core(core):
         yield PrivateDatabaseCore(
             base=base, admin=admin, container=cid, process=process,
             crash=crash, start_database=start_database, start_replica=start_replica, start_core_on_port=start_core_on_port,
-            _contains_credential=lambda text: password in text or admin in text,
+            _contains_credential=lambda text: any(value in text for value in credentials),
         )
 
 

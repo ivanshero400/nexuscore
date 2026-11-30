@@ -85,6 +85,19 @@ HAProxy polled `GET /healthz` every 200 ms and required two consecutive failures
 
 A second run on a fresh cluster reached the first successful backup read at 263.073 ms after API loss and 833.821 ms after database restart. Timings include polling and local connection establishment. They cover same-host API and dependency failures. Cross-host routing, production certificate lifecycle, failure of the proxy itself and deployment-specific recovery objectives require separate validation. [Raw measurements](ingress-recovery.json) · [Reproduce the drill](../tests/README.md#automatic-failover-behind-a-tls-listener)
 
+### S3 mirror outage and attachment integrity
+
+A native NexusCore build used a private MinIO `RELEASE.2025-09-07T16-13-09Z` server and an isolated PostgreSQL 17 instance. Two frozen projects uploaded the same 1 MiB payload with the same filename, which produced the same immutable file ID. Only the source project mirrored it. Independent S3 requests with rclone verified the exact bytes and original filename metadata under its project prefix. An anonymous S3 GET returned 403. A reader credential received 403 for both mirror and restore. After deleting the second project's local copy, its editor received 404 when attempting to restore from its own prefix.
+
+| Event | Observed result |
+|---|---|
+| MinIO stopped | The editor received `502 mirror_unavailable`. The reader still downloaded the complete authoritative PostgreSQL attachment. After deleting the local copy, restore returned 502 and the file stayed absent. |
+| MinIO restarted on the same directory | Restore and replay returned identical file metadata. The download matched all 1,048,576 original bytes. Time from starting MinIO to this verified readback, including readiness and two restore calls, was 334.492 ms. |
+| One remote byte replaced, size and filename preserved | Mirror returned `409 mirror_integrity` and left the conflicting remote object untouched. Restore returned the same error and inserted no local file. |
+| Original bytes paired with a different filename | Restore returned `409 mirror_integrity`. Replacing the object with its original bytes and metadata allowed a successful restore, leaving one local file. |
+
+A second run with fresh services repeated the checks and completed the restart-to-readback interval in 327.993 ms. The operator-side test client used a private regular file for replacement so rclone preserved the filename metadata. An earlier streaming fixture write omitted the metadata and was corrected before measuring. The test used generated local credentials and the explicit loopback HTTP test setting. Production bucket policies, HTTPS certificates and object-version retention remain specific to the deployed service. [Raw result](s3-recovery.json) · [Reproduce the drill](../tests/README.md#s3-attachment-recovery-with-minio)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

@@ -1,0 +1,20 @@
+{
+  "utc": "2026-11-30T05:03:58.183919+00:00",
+  "s3_service": "MinIO",
+  "version": "RELEASE.2025-09-07T16-13-09Z",
+  "frozen_projects": 2,
+  "attachment_bytes": 1048576,
+  "restored_sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+  "remote_filename_verified": true,
+  "unsigned_remote_read_http": 403,
+  "reader_mirror_and_restore_http": 403,
+  "other_project_restore_http": 404,
+  "unavailable_mirror_and_restore_http": 502,
+  "restarted_store_restore_verified": true,
+  "conflicting_remote_object_preserved": true,
+  "corrupt_restore_http": 409,
+  "corrupt_restore_inserted_rows": 0,
+  "mismatched_filename_restore_http": 409,
+  "minio_start_to_verified_readback_ms": 334.492,
+  "final_repaired_rows": 1
+}

@@ -128,3 +128,15 @@ python3 tests/run_ingress_recovery.py --core "$bin_dir/nexus" --haproxy "$(comma
 ```
 
 The test generates a private CA and a certificate for its one loopback HTTPS origin. HAProxy terminates TLS and forwards HTTP to two temporary local API processes that share a new PostgreSQL database. The client sends every measured probe to the same origin on a fresh, verified TLS connection. A response header added by the test proxy identifies the serving process. The script kills the primary API, observes the health-check state and verifies an idempotent write on the backup. It then stops the database while the backup API remains alive, waits for the proxy to withdraw the last backend, and restarts the database. The authenticated read and write must recover through the same listener. The report counts observed probe responses, and separates the observed backend state change from the first successful application read.
+
+### S3 attachment recovery with MinIO
+
+On Linux with Docker, a cached `postgres:17-alpine` image, Go, Python 3.10+, a MinIO server binary and rclone with S3 metadata support, run:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_s3_recovery.py --core "$bin_dir/nexus" --minio "$(command -v minio)" --output /tmp/s3-recovery.json
+```
+
+The test creates a private loopback MinIO instance, a temporary bucket, scoped core projects and a separate PostgreSQL volume. It uses the core's file API to mirror a 1 MiB attachment, then reads its bytes and filename metadata through an independent S3 client. It stops and restarts MinIO on the same data directory to exercise unavailable storage and recovery. The test also replaces the remote object inside the temporary bucket to check how mirror and restore handle changed content and a changed filename. The runner generates its own credentials, checks private access and removes the fixture on exit.

@@ -1,6 +1,6 @@
 # Project files
 
-Each project stores private attachments in its own PostgreSQL database alongside its schema and records. A project database backup includes the files. The physical storage backend is local PostgreSQL bytea. There is no external bucket to configure.
+Each project stores private attachments in its own PostgreSQL database alongside its schema and records. A project database backup includes the files. PostgreSQL stores the file bytes in a `bytea` column. Operators can also enable the optional private S3 mirror described below.
 
 | Method and project-relative path | Credential | Behavior |
 |---|---|---|
@@ -38,4 +38,6 @@ Both routes require an editor credential and an empty body. The object ID comes 
 
 Set `NEXUS_S3_ENDPOINT` to a trusted HTTPS origin, `NEXUS_S3_REGION` to the bucket's signing region, and `NEXUS_S3_BUCKET` to an existing private bucket. Provide `NEXUS_S3_ACCESS_KEY_ID`, `NEXUS_S3_SECRET_ACCESS_KEY` and optional temporary `NEXUS_S3_SESSION_TOKEN` through the server deployment's secret manager. Give the credential only GetObject and PutObject under the intended bucket prefix. Enable the provider's public-access block and at-rest encryption. The adapter uses path-style GET and conditional PUT with the AWS SDK's SigV4 signer. The storage service must support signed custom metadata and `If-None-Match: *`.
 
-During a local contract test only, set `NEXUS_S3_LOCAL_TEST=true` to permit a configured HTTP endpoint on a literal loopback address. Run `go test ./internal/files -run TestSignedMirrorAndIntegrity` for independent verification of the signature and body integrity against a local HTTP S3 fixture. Run `NEXUS_TEST_DATABASE_URL=... go test ./internal/server -run TestAttachmentMirrorRoutes` against a disposable PostgreSQL instance to exercise upload, mirror, local delete, restore, download and reader authorization. No remote bucket credentials are used by these tests.
+During a local contract test only, set `NEXUS_S3_LOCAL_TEST=true` to permit a configured HTTP endpoint on a literal loopback address. Run `go test ./internal/files -run TestSignedMirrorAndIntegrity` for independent verification of the signature and body integrity against a local HTTP S3 fixture. Run `NEXUS_TEST_DATABASE_URL=... go test ./internal/server -run TestAttachmentMirrorRoutes` against a disposable PostgreSQL instance to exercise upload, mirror, local delete, restore, download and reader authorization. These tests use disposable credentials.
+
+When the object store is offline, mirror and restore return HTTP 502 with `mirror_unavailable`. An existing local file remains available through the project's download endpoint. If restore returns HTTP 409 with `mirror_integrity`, recover the original bytes **and** the original `X-Amz-Meta-Nexus-Name` value using your bucket's recovery procedure before retrying. Sending another mirror request for that key preserves the existing conflicting object. [MinIO recovery results](../reports/release.md#s3-mirror-outage-and-attachment-integrity)
