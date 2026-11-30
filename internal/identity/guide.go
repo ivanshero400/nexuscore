@@ -7,6 +7,7 @@ func guide(method string) (any, error) {
 	switch method {
 	case "email":
 		g["steps"] = []string{"POST register with email and a password of at least 12 characters; POST magic with only email for passwordless sign-in; POST recover with only email for account recovery.", "Read the token from the application link fragment and remove the fragment from browser history. On explicit user action POST verify with token; include the original password for registration or a new password for recovery.", "Use POST login with email and password after verified registration."}
+		g["delivery"] = "A link can be used once delivery is confirmed and the core activates it. After mail_unavailable, request a fresh link when delivery recovers. If a request is interrupted, use a confirmed link or request a fresh one. Existing sessions continue during a delivery outage."
 		g["example"] = map[string]string{"email": "person@example.test", "password": "<user chosen passphrase>"}
 		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_LINK_URL to that project’s HTTPS frontend, or NEXUS_AUTH_LINK_URL for the operator-managed default. Configure NEXUS_SMTP_ADDR, NEXUS_SMTP_FROM and optionally NEXUS_SMTP_USER / NEXUS_SMTP_PASSWORD. For local development use NEXUS_AUTH_DEV_MAILBOX with a private absolute directory."}
 	case "oauth":

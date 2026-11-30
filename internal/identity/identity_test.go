@@ -272,3 +272,67 @@ func TestEmailAndTokens(t *testing.T) {
 		t.Fatal("invalid token encoding")
 	}
 }
+
+func TestPostgresMailDeliveryCancellation(t *testing.T) {
+	_, begin := identityDB(t)
+	s := New(begin)
+	in := input{Email: "cancel@example.test"}
+	for i := 0; i < 5; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		s.deliver = func(context.Context, string, string, string, string) error {
+			cancel()
+			return context.Canceled
+		}
+		_, err := s.request(ctx, "test", "magic", in)
+		cancel()
+		if !errors.Is(err, mailUnavailable) {
+			t.Fatalf("delivery %d: expected temporary mail failure, got %v", i+1, err)
+		}
+	}
+	s.deliver = func(context.Context, string, string, string, string) error { return nil }
+	if _, err := s.request(context.Background(), "test", "magic", in); err != nil {
+		t.Fatalf("failed deliveries exhausted the mailbox quota: %v", err)
+	}
+}
+
+func TestPostgresResetRevokesPendingMail(t *testing.T) {
+	db, begin := identityDB(t)
+	s := New(begin)
+	ctx := context.Background()
+	in := input{Email: "reset@example.test"}
+	// A link issued before upgrading retains the original active digest format.
+	legacy, err := token("nc_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO nexus.auth_challenges(digest,email,purpose,expires_at)
+		VALUES($1,$2,'magic',now()+interval '10 minutes')`, hashToken(legacy), in.Email); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.verify(ctx, "test", input{Token: legacy})
+	if err != nil {
+		t.Fatal("unexpired pre-upgrade link rejected", err)
+	}
+	var recovery, pending string
+	s.deliver = func(_ context.Context, _, _, _, value string) error { recovery = value; return nil }
+	if _, err = s.request(ctx, "test", "recover", in); err != nil {
+		t.Fatal(err)
+	}
+	s.deliver = func(_ context.Context, _, _, _, value string) error {
+		pending = value
+		_, err := s.verify(ctx, "test", input{Token: recovery, Password: "a-new-test-passphrase"})
+		if err != nil {
+			t.Fatal("password reset during delivery", err)
+		}
+		return nil
+	}
+	if _, err = s.request(ctx, "test", "magic", in); !errors.Is(err, unavailable) {
+		t.Fatalf("issuance with a revoked reservation returned %v", err)
+	}
+	if _, err = s.verify(ctx, "test", input{Token: pending}); !errors.Is(err, denied) {
+		t.Fatal("link invalidated by password reset remained usable")
+	}
+	if _, err = s.Authenticate(ctx, "test", first.(Session).Token); !errors.Is(err, denied) {
+		t.Fatal("previous session remained usable after password reset")
+	}
+}

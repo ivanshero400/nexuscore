@@ -35,6 +35,7 @@ class PrivateDatabaseCore:
     start_replica: Callable[[], tuple[str, subprocess.Popen]]
     _contains_credential: Callable[[str], bool] = field(repr=False)
     start_core_on_port: Callable[[int], tuple[str, subprocess.Popen]]
+    start_smtp_replica: Callable[[dict, str], tuple[str, subprocess.Popen]]
     start_oidc_replica: Callable[[dict], tuple[str, subprocess.Popen]]
 
     def serialize_report(self, report):
@@ -62,7 +63,7 @@ def remove_database(docker, cidfile):
 
 
 @contextmanager
-def private_database_core(core, *, mirror_env=None, cors_origin=None):
+def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_core=None):
     """Provide a fresh PostgreSQL container and private API replicas until context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
@@ -127,14 +128,14 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
             "NEXUS_RELEASE_PUBLIC_KEY_FILE":str(trust),
         })
 
-        def launch_core(port, extra_env):
+        def launch_core(port, extra_env, binary=core):
             if type(port) is not int or not 1 <= port <= 65535:
                 raise ValueError("Specify a loopback PostgreSQL port from 1 to 65535")
             database_url = f"postgres://postgres:{password}@127.0.0.1:{port}/nexus?sslmode=disable"
             address = f"127.0.0.1:{loopback_port()}"
             base = f"http://{address}"
             process = subprocess.Popen(
-                [core], env={**env, **extra_env, "NEXUS_LISTEN":address, "NEXUS_DATABASE_URL":database_url}, cwd=tmp,
+                [binary], env={**env, **extra_env, "NEXUS_LISTEN":address, "NEXUS_DATABASE_URL":database_url}, cwd=tmp,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             cleanup.callback(stop, process)
@@ -147,6 +148,19 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
 
         def start_core_on_port(port):
             return launch_core(port, {})
+
+        def start_smtp_replica(settings, binary):
+            keys = {"NEXUS_SMTP_ADDR", "NEXUS_SMTP_FROM", "NEXUS_SMTP_USER", "NEXUS_SMTP_PASSWORD",
+                    "NEXUS_AUTH_LINK_URL", "SSL_CERT_FILE"}
+            if set(settings) != keys or not all(settings.values()):
+                raise ValueError("Expected disposable SMTP relay settings")
+            host, port = settings["NEXUS_SMTP_ADDR"].rsplit(":", 1)
+            if host != "127.0.0.1" or not port.isdecimal() or not 1 <= int(port) <= 65535:
+                raise ValueError("SMTP fixture must use an IPv4 loopback relay")
+            if not Path(settings["SSL_CERT_FILE"]).is_file():
+                raise ValueError("Missing local SMTP test CA")
+            credentials.append(settings["NEXUS_SMTP_PASSWORD"])
+            return launch_core(db_port, settings, binary)
 
         def start_oidc_replica(settings):
             groups = {}
@@ -175,7 +189,7 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
         def start_replica():
             return start_core_on_port(db_port)
 
-        base, process = start_replica()
+        base, process = launch_core(db_port, {}, provision_core or core)
         probe = Api(base, admin)
         try:
             if probe.call("GET", "/v1/projects") != []:
@@ -187,6 +201,7 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None):
             base=base, admin=admin, container=cid, process=process,
             crash=crash, start_database=start_database, start_replica=start_replica,
             start_core_on_port=start_core_on_port, start_oidc_replica=start_oidc_replica,
+            start_smtp_replica=start_smtp_replica,
             _contains_credential=lambda text: any(value in text for value in credentials),
         )
 

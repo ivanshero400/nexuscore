@@ -18,6 +18,14 @@ For local testing set `NEXUS_AUTH_DEV_MAILBOX` to an absolute private directory 
 
 For delivery use implicit TLS SMTP. Set `NEXUS_SMTP_ADDR` (host and port, commonly 465), `NEXUS_SMTP_FROM`, and optionally `NEXUS_SMTP_USER` and `NEXUS_SMTP_PASSWORD`. Set `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_LINK_URL` to the HTTPS frontend that handles that project’s sign-in. An operator-controlled shared frontend can be set in `NEXUS_AUTH_LINK_URL` as the default. A configured local mailbox receives messages in preference to SMTP. Use an operator-controlled frontend when multiple projects share the installation. Its URL fragment carries `project`, `purpose` and `token`. Remove the fragment from browser history, ask the user to confirm the operation and send the token to that project's verification route. Challenges expire after ten minutes.
 
+### Delivery failures and interrupted requests
+
+Registration, magic links and password recovery reserve a challenge before sending email. The core activates the link only after the configured mail sender confirms acceptance and the database records it. When a request returns `503 mail_unavailable`, allow the user to request a fresh link after delivery recovers. A message can reach the receiver even if the relay acknowledgement is lost. If the sender stops before activation, that link stays unusable. If only the application's HTTP response is lost, activation may already have committed.
+
+Each address can have four outstanding challenges per project. Pending delivery counts toward this limit. A rejected delivery normally releases its slot immediately. A process crash can leave a reservation until its original ten-minute expiry. Existing sessions continue to work during a mail outage. Password recovery invalidates other outstanding links, including deliveries still being confirmed.
+
+During a rolling upgrade, route new `register`, `magic` and `recover` requests to upgraded replicas as soon as they are ready. Older issuers retain their previous delivery behavior until replaced. Existing unexpired links keep their original validity and ten-minute deadline.
+
 ### Social sign-in
 
 Project settings use `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_<PROVIDER>_` as a prefix. Providers are `GOOGLE`, `FACEBOOK`, `X` and `OIDC`. Supply `CLIENT_ID`, `CLIENT_SECRET` and a provider-specific HTTPS `REDIRECT_URL` registered with that provider. Custom OIDC additionally requires `ISSUER`. Inject these variables into the core service's process environment. For Compose set them in a private env file referenced by a local override's `services.core.env_file`.

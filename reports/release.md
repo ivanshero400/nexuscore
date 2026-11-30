@@ -167,3 +167,15 @@ The drill ran twice through the core's HTTP routes. Each run used a new PostgreS
 The fixture models a merchant retaining its idempotency keys for the duration of the run. Real PayPal acceptance, buyer approval, merchant retention settings and settlement still require testing with the operator's merchant account. [Measured responses and effect counts](paypal-recovery.json) · [Reproduce the drill](../tests/README.md#interrupted-paypal-order-creation-and-capture) · [Application recovery procedure](../docs/integrations.md#recover-an-interrupted-request)
 
 The PostgreSQL-backed Go suite passed 121 tests and subtests. The server and integration packages passed with the race detector, and `go vet ./...` passed. After rebuilding the private core, the Compose preview kept its existing database container. Its product projection and sample data matched the pre-update digest. HTTP and read-only MCP returned the same PayPal recovery instructions.
+
+## SMTP acknowledgement and sender loss
+
+On `b474264`, the sign-in API stored an active challenge before calling SMTP. The local relay received a message and held its final reply while the test stopped the sending API process. A surviving replica exchanged the unconfirmed link for a session (HTTP 200). The corrected core reserves a quota slot under a separate digest, sends the message outside the database transaction, and changes that digest to its active form after confirmation. The original expiry is preserved. A crash before activation leaves an unusable reservation.
+
+In both the clean-install and upgrade scenarios, the common drill issued six messages across two frozen projects. An unacknowledged link returned HTTP 401 after the sender exited. For an acknowledged link, two simultaneous exchanges returned one HTTP 200 and one HTTP 401. A temporary relay refusal (SMTP 451) returned HTTP 503 `mail_unavailable`. A fresh request succeeded and both original sessions continued to work. In the upgrade run, a separately issued link from the previous release still worked, while the older verifier refused a new pending link.
+
+The PostgreSQL-backed Go suite passed 123 tests and subtests. The identity package passed with the race detector, and `go vet ./...` passed. The tests also verified that repeated temporary failures after client cancellation release the per-address quota, and that resetting a password during mail delivery prevents subsequent activation of that pending link.
+
+The drill covers a local, authenticated TLS relay. Relay acceptance and delivery into a recipient's actual inbox are distinct events. The operator's mail domain and its delivery quality still require deployment-specific validation. [Raw measurements](smtp-recovery.json) · [Reproduction](../tests/README.md#smtp-acknowledgement-and-sender-loss) · [Application behavior](../docs/auth.md#delivery-failures-and-interrupted-requests)
+
+The rebuilt private core was healthy on loopback with the original PostgreSQL container. The projected store schema and sample product matched their pre-update digest, and read-only MCP returned the same email recovery instructions as HTTP.

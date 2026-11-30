@@ -233,3 +233,15 @@ python3 tests/run_payment_recovery.py --output .nexus/paypal-recovery.json
 ```
 
 Two frozen projects use the normal editor HTTP routes and share one test merchant. The merchant records an order before returning HTTP 408 and records a capture before truncating its response. The test checks stable provider keys on retry, independent tenant orders, the actual ledger after reconciliation and refusal of a mismatched amount. The JSON contains effect counts and public response codes. The runner removes its PostgreSQL container and volume on exit.
+
+### SMTP acknowledgement and sender loss
+
+Use Go, Python 3, OpenSSL and local Docker with a cached `postgres:17-alpine` image. The runner starts a private implicit-TLS SMTP relay, two frozen projects, and native API processes on loopback.
+
+```sh
+mkdir -p .nexus
+go build -trimpath -o .nexus/smtp-core ./cmd/nexus
+python3 tests/run_smtp_recovery.py --core .nexus/smtp-core --output .nexus/smtp-result.json
+```
+
+To exercise a rolling upgrade, append `--provision-core /absolute/path/to/previous/nexus`. The previous binary creates the projects, opens them again to install its migration checkpoint and delivers one confirmed link. The current binary verifies that link, then the previous verifier checks a pending link issued by a current replica. The runner interrupts only its own sender after the relay receives DATA. It checks session continuity, pending delivery, concurrent verification and recovery after an SMTP 451 response. Reported relay counters cover the common six-message scenario. The optional pre-upgrade delivery is measured separately.
