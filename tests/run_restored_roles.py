@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from recovery import ROOT, approved_source_keys
 from recovery_trust import require
 from run_queue_recovery import executable, interrupt
-from run_restored_sessions import dev_link, run_private_restore
+from run_restored_sessions import confirm_recovery_email, dev_link, reset_recovered_login, run_private_restore
 
 
 SPEC = {"session_access": "assigned_role", "resources": [
@@ -192,7 +192,15 @@ def scenario(source, admin, backup, restore, baseline):
     for account in accounts:
         recovered.call("GET", account.tenant.path + "/auth/me", account.token, expected=401)
         account.view(recovered, account.token, 401)
-        token = account.login(recovered)
+        if (recovered.ops / "confirm-recovery-email.py").is_file():
+            current = source.call("GET", account.tenant.path + "/auth/me", account.token)
+            require(current == account.profile, "Source role holder identity changed unexpectedly")
+            recovered.call("POST", account.tenant.path + "/auth/login", data=account.credentials, expected=401)
+            project_id = account.tenant.path.rsplit("/", 1)[1]
+            confirm_recovery_email(recovered, project_id, current["id"], current["email"])
+            token = reset_recovered_login(recovered, project_id, current)["access_token"]
+        else:
+            token = account.login(recovered)
         fresh[account.label] = token
         require(recovered.call("GET", account.tenant.path + "/auth/me", token) == account.profile,
                 "Restored session identity mismatch")

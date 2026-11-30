@@ -117,18 +117,23 @@ def persist(directory, filename, value):
         os.unlink(temporary, dir_fd=directory)
 
 
-def recover(project, project_id, path):
+def recovery_target(project, project_id):
     match = re.fullmatch("nexus-restore-([a-f0-9]{24})", project)
     if not match or not re.fullmatch("[a-f0-9]{24}", project_id):
         raise RecoveryError("Expected a dedicated restore project name and a lowercase 24-hex project ID.")
     generation = match.group(1)
-    command = database_command(project)
     # All literal substitutions below are validated fixed-length hex or a local SHA-256 digest.
     # The temporary restore login is disabled only after every tenant has finished recovery.
     eligible = f"""SELECT p.id FROM nexus_control.projects p, nexus_control.key_recovery r
         WHERE p.id='{project_id}' AND p.status IN ('active','archived')
           AND r.singleton AND r.generation='{generation}'
           AND EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname='recovery_{generation}' AND NOT rolcanlogin)"""
+    return generation, eligible
+
+
+def recover(project, project_id, path):
+    generation, eligible = recovery_target(project, project_id)
+    command = database_command(project)
     editor = f"SELECT FROM nexus_control.keys WHERE project='{project_id}' AND role='editor'"
     state = f"""SELECT CASE WHEN NOT EXISTS ({eligible}) THEN 'unavailable'
                       WHEN EXISTS ({editor}) THEN 'occupied' ELSE 'empty' END"""

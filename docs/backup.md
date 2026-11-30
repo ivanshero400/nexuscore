@@ -77,17 +77,35 @@ For a custom control database or source PostgreSQL superuser, supply `NEXUS_REST
 
 ### End-user access after logical restore
 
-Run the current `ops/restore.sh` with the recovered API offline. Before it reports success, the script invalidates restored end-user sessions and pending authentication flows and moves named account role assignments in active and archived projects into review. Users sign in again or restart email, SMS, OAuth or passkey verification. In a project using `assigned_role`, a new session can read its profile while its role grant is on hold.
+Run the current `ops/restore.sh` with the recovered API offline. Before it reports success, the script invalidates restored end-user sessions and pending authentication flows and moves named account role assignments in active and archived projects into review. The script also clears password hashes and salts and holds each snapshot email address against its original user UUID. Accounts retain their UUIDs and ownership of existing rows. In a project using `assigned_role`, a new session can read its profile while its role grant is on hold.
 
 Use a current core on every recovery replica before reviewing roles. An older restore script or a direct SQL replay can leave snapshot assignments active. An older API can lack the review endpoint or change a membership without recording the review decision. Keep the recovered API and workers private throughout reconciliation.
 
 1. Compare the recovered project registry with the current inventory held outside the backup. Include archived projects. Keep them archived until review or activate them privately with the instance administrator, review their assignments with the project editor and return them to their intended status before opening traffic.
 2. With the project editor key, request `GET /v1/projects/{id}/role-reviews?limit=25`. Each item contains a user UUID and its historical role. Pass each non-null `next_cursor` as `after` for the next page. For an individual user, `GET /v1/projects/{id}/users/{user}/role` returns `role:null` and the optional `pending_restore_role` while the grant is on hold.
 3. Check each user against an independently retained **current** authorization record, including the meaning of the installed policy. With the editor key, `PUT /v1/projects/{id}/users/{user}/role` with the currently approved alias (for example `{"role":"buyer"}`). Use `DELETE` on the same path to dismiss a historical grant or withdraw an active grant. Each decision clears that user's pending entry. An unresolved grant stays on hold. Reconcile current grants created after the snapshot separately. The queue contains only historical assignments and offers individual review. [Account role requests](account-roles.md)
-4. Reconcile password changes, enrolled passkeys and linked identities against current records. These identity credentials retain their snapshot values. Complete a new password reset or reapply later credential removals and rotations as appropriate before admitting users. Keep affected projects isolated while current account identity or credential authorization is unresolved.
+4. Follow the email recovery procedure below. Review enrolled passkeys, phone identities and linked providers against current records and reapply later removals. Those credentials may still authenticate a user while their email is held. Keep affected projects private while identity or credential authority remains unresolved.
 5. Use a dedicated private test account. A pre-backup session should receive HTTP 401 with `invalid_credentials` from both `auth/me` and a previously readable record. Sign in again with a reconciled credential and verify the user ID. For assigned-role projects, check that the new session cannot read the record until an editor grants an appropriate role, then verify the expected projection. In a legacy owner-only project, check a record owned by the account.
 
-Fetch the recovery recipe directly with `GET /v1/guides/backup-recovery` or call the MCP `guide` tool with `{"topic":"backup-recovery"}`. Physical point-in-time recovery and standby promotion recover project keys, memberships, sessions and pending authentication flows at the chosen WAL position. Validate current key and user authority independently before allowing client access. The key inventory and first-editor helper above apply to the scripted logical restore.
+Fetch the recovery recipe directly with `GET /v1/guides/backup-recovery` or call the MCP `guide` tool with `{"topic":"backup-recovery"}`. Physical point-in-time recovery and standby promotion recover project keys, memberships, passwords, email bindings, sessions and pending authentication flows at the chosen WAL position. Validate current key and user authority independently before allowing client access. The key inventory and first-editor helper above apply to the scripted logical restore.
+
+### Restore email and password access
+
+On a restored project, the snapshot password fails at `POST /v1/projects/{id}/auth/login`. On the current core, well-formed registration, magic-link and recovery requests for a held address receive the usual `{"accepted":true}` and generate no email challenge.
+
+An older API connected to the recovered database can still send registration and magic links. While the address is held, PostgreSQL rejects attempts to bind it to an account, so redeeming either link cannot grant a session. Before confirming any address, take older API replicas offline and use the current core for cutover. The confirmation helper deletes the address’s outstanding challenges in the same transaction that releases it. The account holder then requests a fresh link.
+
+1. Obtain current independent evidence of the mailbox approved for the original account. Check the 24-character project ID, the user's UUID and the exact current address together using an identity inventory maintained outside the snapshot. If there is no binding, the evidence is uncertain or the authorized mailbox changed, leave the address on hold.
+2. On the private recovery host, keep the recovered cluster and its network peers isolated. Place the approved canonical lowercase printable ASCII address on one line in an operator-only file. Run the command below from the source checkout with the recovery Compose name printed by `restore.sh`. For a custom source superuser or control database, set `NEXUS_RECOVERY_DB_USER` or `NEXUS_RESTORE_CONTROL_DB`. The command also accepts archived projects without activating them.
+
+   ```sh
+   python3 -I ops/confirm-recovery-email.py "$recovery_project" "$project_id" "$user_uuid" < approved-email.txt
+   ```
+
+3. Once the address is confirmed and the project is active, have the account holder request a fresh link via `POST /v1/projects/{id}/auth/recover` with `{"email":"<confirmed mailbox>"}`. In the trusted client, submit `{"token":"<fresh token>","password":"<new password>"}` to `POST /v1/projects/{id}/auth/verify`. The response provides a session. A successful password reset revokes the account’s earlier sessions, enrolled passkeys and other pending email challenges. Keep addresses, passwords, link tokens and session bearers out of logs, prompts and command arguments.
+4. With that session, call `GET /v1/projects/{id}/auth/me` and compare `id` with the original UUID. Check a known owned record after any required role review. Repeating the private confirmation for the same restored binding preserves the new password.
+
+Fetch request shapes and the recovery guidance with `GET /v1/guides/restore-passwords` or the MCP `guide` tool with `{"topic":"restore-passwords"}`.
 
 ## Verified recovery drill
 

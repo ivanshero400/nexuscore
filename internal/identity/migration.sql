@@ -6,6 +6,12 @@ CREATE TABLE IF NOT EXISTS nexus.auth_users (
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((password_hash IS NULL) = (password_salt IS NULL))
 );
+-- Reserved historical addresses can be reattached only by the recovery operator.
+-- Keep this definition in sync with the offline ops/restore.sh.
+CREATE TABLE IF NOT EXISTS nexus.auth_email_reviews (
+  user_id uuid PRIMARY KEY REFERENCES nexus.auth_users(id) ON DELETE CASCADE,
+  email text NOT NULL UNIQUE
+);
 CREATE TABLE IF NOT EXISTS nexus.auth_user_roles (
   user_id uuid PRIMARY KEY REFERENCES nexus.auth_users(id) ON DELETE CASCADE,
   role text NOT NULL CHECK (role COLLATE "C" ~ '^[a-z][a-z0-9_]{0,47}$')

@@ -19,16 +19,22 @@ from run_queue_recovery import interrupt, local_docker
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTROL = "inventory=control"
-ACTIVE, ARCHIVED, PENDING, UNREGISTERED, LEGACY = (digit * 24 for digit in "12345")
+ACTIVE, ARCHIVED, PENDING, UNREGISTERED, LEGACY, PROVISIONING = (digit * 24 for digit in "123456")
+OUTSIDE = (UNREGISTERED, PROVISIONING)
 TRANSIENT = ("auth_sessions", "auth_challenges", "auth_oauth_state", "auth_phone", "auth_passkey_flow")
 USER = "90e00151-f17a-4ec5-86bb-3860a30a7684"
 REVIEW_USER = "90e00151-f17a-4ec5-86bb-3860a30a7685"
+PASSWORD_ONLY_USER = "90e00151-f17a-4ec5-86bb-3860a30a7686"
+PASSWORDLESS_USER = "90e00151-f17a-4ec5-86bb-3860a30a7687"
 EMAIL = "fixture@example.test"
+PENDING_EMAIL = "pending@example.test"
+PASSWORDLESS_EMAIL = "passwordless@example.test"
 # Public IDs and distinct synthetic database digests. No fixture key authenticates a real service.
 SERVICE_KEYS = [(ACTIVE, "a" * 24, "editor"), (ACTIVE, "b" * 24, "reader"),
                 (ARCHIVED, "c" * 24, "role:seller"), (ARCHIVED, "d" * 24, "deploy"),
                 (PENDING, "e" * 24, "writer"), (LEGACY, "f" * 24, "scheduler")]
 LARGE_KEY_COUNT = 8192
+LARGE_USER_COUNT = 4096
 
 
 def inventory(keys):
@@ -40,7 +46,9 @@ def inventory(keys):
 # markers exercise transient providers without contacting an identity provider.
 SEED = f"""
 INSERT INTO nexus.auth_users(id,email,password_hash,password_salt)
-VALUES ('{USER}','{EMAIL}',decode('11','hex'),decode('22','hex'));
+VALUES ('{USER}','{EMAIL}',decode('11','hex'),decode('22','hex')),
+       ('{PASSWORD_ONLY_USER}',NULL,decode('33','hex'),decode('44','hex')),
+       ('{PASSWORDLESS_USER}','{PASSWORDLESS_EMAIL}',NULL,NULL);
 INSERT INTO nexus.auth_sessions VALUES ('session','{USER}',now()+interval '1 hour');
 INSERT INTO nexus.auth_challenges(digest,email,purpose,expires_at)
 VALUES ('challenge','{EMAIL}','magic',now()+interval '10 minutes');
@@ -54,8 +62,7 @@ INSERT INTO nexus.auth_phone_usage VALUES ('2025-01-01 00:00Z',7);
 """
 
 DURABLE = f"""
-EXISTS (SELECT 1 FROM nexus.auth_users WHERE id='{USER}' AND email='{EMAIL}'
-        AND password_hash=decode('11','hex') AND password_salt=decode('22','hex')),
+EXISTS (SELECT 1 FROM nexus.auth_users WHERE id='{USER}'),
 EXISTS (SELECT 1 FROM nexus.auth_passkeys WHERE id='passkey' AND user_id='{USER}' AND credential='{{"fixture":true}}'::jsonb),
 EXISTS (SELECT 1 FROM nexus.auth_federated WHERE realm='fixture' AND subject='subject' AND user_id='{USER}'),
 EXISTS (SELECT 1 FROM nexus.auth_phone_usage WHERE hour='2025-01-01 00:00Z' AND messages=7)
@@ -82,7 +89,8 @@ def snapshot(fault=None, *, large_keys=False):
         "INSERT INTO nexus_control.instance VALUES (true,decode(repeat('aa',32),'hex'));",
         f"""INSERT INTO nexus_control.projects(id,name,status,family) VALUES
         ('{ACTIVE}','first','active','{ACTIVE}'), ('{ARCHIVED}','second','archived','{ARCHIVED}'),
-        ('{PENDING}','third','provisioning','{PENDING}'), ('{LEGACY}','legacy','active','{LEGACY}');""",
+        ('{PENDING}','third','provisioning','{PENDING}'), ('{LEGACY}','legacy','active','{LEGACY}'),
+        ('{PROVISIONING}','allocating','provisioning','{PROVISIONING}');""",
     ]
     if fault == "invalid_registry_status":
         lines.append(f"UPDATE nexus_control.projects SET status='unknown' WHERE id='{ARCHIVED}';")
@@ -97,7 +105,7 @@ def snapshot(fault=None, *, large_keys=False):
             FROM (SELECT n, lpad(to_hex(n),24,'0') AS id
                   FROM generate_series(1,{LARGE_KEY_COUNT - len(SERVICE_KEYS)}) n) generated;
         """)
-    for project in (ACTIVE, ARCHIVED, UNREGISTERED, LEGACY):
+    for project in (ACTIVE, ARCHIVED, UNREGISTERED, LEGACY, PROVISIONING):
         if project == ARCHIVED and fault == "missing_database":
             continue
         database = "nx_" + project
@@ -108,20 +116,34 @@ def snapshot(fault=None, *, large_keys=False):
                       f"GRANT USAGE ON SCHEMA nexus TO {runtime}, {migrator};"])
         if project in (ACTIVE, LEGACY):
             # Snapshots from before the review table was introduced.
-            lines.append("DROP TABLE nexus.auth_role_reviews;")
+            lines.append("DROP TABLE nexus.auth_role_reviews, nexus.auth_email_reviews;")
         if project == LEGACY:
             # Genuine pre-membership projects used an untagged definition.
             lines.append("DROP TABLE nexus.auth_user_roles;")
         else:
             lines.extend([f"UPDATE nexus.state SET spec='{tagged}';",
                           f"INSERT INTO nexus.auth_user_roles VALUES ('{USER}','seller');"])
-        if project in (ARCHIVED, UNREGISTERED):
+        if project == ARCHIVED or project in OUTSIDE:
             # One unresolved review survives. A current assignment for another
             # account supersedes its older review in the same snapshot.
             lines.extend([f"INSERT INTO nexus.auth_users(id) VALUES ('{REVIEW_USER}');",
                           f"INSERT INTO nexus.auth_role_reviews VALUES ('{REVIEW_USER}','buyer'), ('{USER}','former');",
-                          f"GRANT SELECT ON nexus.auth_role_reviews TO {runtime};",
+                          f"INSERT INTO nexus.auth_email_reviews VALUES ('{REVIEW_USER}','{PENDING_EMAIL}');",
+                          f"GRANT SELECT ON nexus.auth_role_reviews, nexus.auth_email_reviews TO {runtime};",
                           f"GRANT SELECT,DELETE ON nexus.auth_role_reviews TO {migrator};"])
+        if project == ARCHIVED:
+            # Exact active/held duplicates can occur when ingesting a historical snapshot.
+            if fault == "email_review_address_conflict":
+                lines.append(f"UPDATE nexus.auth_email_reviews SET email='{EMAIL}' WHERE user_id='{REVIEW_USER}';")
+            else:
+                held = "different@example.test" if fault == "email_review_account_conflict" else EMAIL
+                lines.append(f"INSERT INTO nexus.auth_email_reviews VALUES ('{USER}','{held}');")
+        if large_keys and project == ACTIVE:
+            lines.append(f"""
+                INSERT INTO nexus.auth_users(id,email,password_hash,password_salt)
+                SELECT md5('inventory-user-' || n)::uuid, 'bulk-' || n || '@example.test',
+                       decode('55','hex'), decode('66','hex') FROM generate_series(1,{LARGE_USER_COUNT}) n;
+            """)
         if project == ARCHIVED and fault == "missing_flow_table":
             lines.append("DROP TABLE nexus.auth_passkey_flow;")
         if project == ACTIVE and fault == "tagged_missing_membership_table":
@@ -188,29 +210,88 @@ def role_state(query, project_id):
             'owner', (SELECT pg_get_userbyid(relowner) FROM pg_catalog.pg_class
                       WHERE oid='nexus.auth_role_reviews'::regclass))
     """)
-    outside = project_id == UNREGISTERED
+    outside = project_id in OUTSIDE
     require(roles["assigned"] == ({USER: "seller"} if outside else {}),
             "Restored account assignments differ from expected inventory")
     expected_pending = {USER: "former" if outside else "seller"}
-    if project_id in (ARCHIVED, UNREGISTERED):
+    if project_id == ARCHIVED or project_id in OUTSIDE:
         expected_pending[REVIEW_USER] = "buyer"
     require(roles["pending"] == expected_pending, "Pending restore decisions differ from expected inventory")
     require(roles["owner"] == "inventory_observer", "Restored review table lost its project table owner")
-    privileges = query(f"""
+    privileges = review_privileges(query, project_id, "auth_role_reviews")
+    require(privileges == {"runtime": ["SELECT"], "migrator": ["DELETE", "SELECT"], "unprivileged": []},
+            "Review table access differs from the intended recovery permissions")
+    return {"assigned_rows": len(roles["assigned"]), "pending_rows": len(roles["pending"]),
+            "verified_review_privileges": privileges}
+
+
+def review_privileges(query, project_id, table):
+    return query(f"""
         WITH roles(label, principal) AS (VALUES ('runtime','nr_{project_id}'), ('migrator','nm_{project_id}'),
                                                 ('unprivileged','inventory_unprivileged')),
              privileges(p) AS (VALUES ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),
                                       ('REFERENCES'),('TRIGGER'),('MAINTAIN'))
         SELECT json_object_agg(label, ARRAY(
             SELECT p FROM privileges WHERE CASE WHEN p IN ('INSERT','UPDATE','REFERENCES')
-                THEN has_any_column_privilege(principal,'nexus.auth_role_reviews',p)
-                ELSE has_table_privilege(principal,'nexus.auth_role_reviews',p) END
+                THEN has_any_column_privilege(principal,'nexus.{table}',p)
+                ELSE has_table_privilege(principal,'nexus.{table}',p) END
             ORDER BY p COLLATE "C")) FROM roles
     """)
-    require(privileges == {"runtime": ["SELECT"], "migrator": ["DELETE", "SELECT"], "unprivileged": []},
-            "Review table access differs from the intended recovery permissions")
-    return {"assigned_rows": len(roles["assigned"]), "pending_rows": len(roles["pending"]),
-            "verified_review_privileges": privileges}
+
+
+
+def email_state(query, project_id):
+    outside = project_id in OUTSIDE
+    values = query(f"""
+        SELECT json_build_object(
+            'users', (SELECT json_object_agg(id, json_build_array(email, encode(password_hash,'hex'),
+                        encode(password_salt,'hex'))) FROM nexus.auth_users),
+            'held', (SELECT coalesce(jsonb_object_agg(user_id,email),'{{}}') FROM nexus.auth_email_reviews),
+            'owner', (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='nexus.auth_email_reviews'::regclass),
+            'columns', (SELECT array_agg(attname ORDER BY attname) FROM pg_attribute
+                       WHERE attrelid='nexus.auth_email_reviews'::regclass AND attnum > 0 AND NOT attisdropped))
+    """)
+    empty = [None, None, None]
+    expected_users = {USER: [EMAIL, "11", "22"] if outside else empty,
+                      PASSWORD_ONLY_USER: [None, "33", "44"] if outside else empty,
+                      PASSWORDLESS_USER: [PASSWORDLESS_EMAIL, None, None] if outside else empty}
+    held = {} if outside else {USER: EMAIL, PASSWORDLESS_USER: PASSWORDLESS_EMAIL}
+    if project_id == ARCHIVED or outside:
+        expected_users[REVIEW_USER] = empty
+        held[REVIEW_USER] = PENDING_EMAIL
+    require(values["users"] == expected_users, "Unexpected account identity, live email or password verifier")
+    require(values["held"] == held and values["columns"] == ["email", "user_id"], "Historical email inventory differs")
+    require(values["owner"] == "inventory_observer", "Historical email table lost its project owner")
+    privileges = review_privileges(query, project_id, "auth_email_reviews")
+    require(privileges == {"runtime": ["SELECT"], "migrator": [], "unprivileged": []},
+            "Historical email table permissions differ")
+    return {"accounts": len(expected_users), "held_addresses": len(held),
+            "snapshot_passwords": 2 if outside else 0, "verified_review_privileges": privileges}
+
+
+def tenant_query(output, recovery, project_id, sql):
+    return json.loads(output("exec", "--user", "postgres", recovery + "-db-1", "psql", "-XqAtw",
+                             "-U", "inventory_observer", "-d", "nx_" + project_id, "-c", sql))
+
+
+def large_email_state(output, recovery):
+    # Bidirectional equality detects gaps, unexpected rows and swapped bindings.
+    state = tenant_query(output, recovery, ACTIVE, f"""
+        WITH expected(id,email) AS (
+            SELECT md5('inventory-user-' || n)::uuid, 'bulk-' || n || '@example.test'
+            FROM generate_series(1,{LARGE_USER_COUNT}) n
+            UNION ALL VALUES ('{USER}'::uuid,'{EMAIL}'), ('{PASSWORDLESS_USER}'::uuid,'{PASSWORDLESS_EMAIL}')
+        )
+        SELECT json_build_array(
+            (SELECT count(*) FROM expected e FULL JOIN nexus.auth_email_reviews h
+             ON e.id=h.user_id AND e.email=h.email WHERE e.id IS NULL OR h.user_id IS NULL),
+            (SELECT count(*) FROM nexus.auth_users WHERE email IS NOT NULL
+                  OR password_hash IS NOT NULL OR password_salt IS NOT NULL),
+            (SELECT count(*) FROM nexus.auth_users),
+            (SELECT count(*) FROM nexus.auth_users WHERE id='{PASSWORD_ONLY_USER}'))
+    """)
+    require(state == [0, 0, LARGE_USER_COUNT + 3, 1], "Large restore account or verifier inventory differs")
+    return {"accounts": LARGE_USER_COUNT + 3, "held_addresses": LARGE_USER_COUNT + 2, "live_passwords": 0}
 
 
 def key_state(output, recovery, expected):
@@ -247,7 +328,7 @@ def verify_key_inputs(docker, env, output, ops):
         require(first and status == 0, "Allowlisted service key restore failed")
         cases["approved_keys"] = {**key_state(output, first, approved), "snapshot_keys": LARGE_KEY_COUNT,
                                   "inventory_entries": len(approved), "inventory_bytes": len(policy.encode("utf-8")),
-                                  "restore_elapsed_seconds": elapsed}
+                                  "restore_elapsed_seconds": elapsed, "email_inventory": large_email_state(output, first)}
         # Capture the actual recovered control marker and retained key rows for another logical restore.
         dump_command = ("exec", "--user", "postgres", first + "-db-1", "pg_dumpall", "-w", "-U", "inventory_dump")
         recovered_dump = output(*dump_command)
@@ -260,7 +341,8 @@ def verify_key_inputs(docker, env, output, ops):
         grantor_dump = output(*dump_command)
     with isolated_restore(docker, env, ops, recovered_dump) as (second, status, _):
         require(second and second != first and status == 0, "Repeat logical restore failed")
-        cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True}
+        cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True,
+                                   "email_inventory": large_email_state(output, second)}
 
     with isolated_restore(docker, env, ops, grantor_dump) as (recovery, status, log):
         require(recovery and status != 0 and 'must have the ADMIN option on role "pg_read_all_data"' in log,
@@ -308,7 +390,7 @@ def run(ops):
     output("image", "inspect", "--format", "{{.Id}}", "postgres:17-alpine")
     cases = {}
     for fault in (None, "missing_database", "missing_flow_table", "tagged_missing_membership_table",
-                  "invalid_registry_status"):
+                  "invalid_registry_status", "email_review_account_conflict", "email_review_address_conflict"):
         with isolated_restore(docker, env, ops, snapshot(fault)) as (project, status, restore_log):
             require(project, "Restore did not allocate a dedicated recovery project")
             name = project + "-db-1"
@@ -326,28 +408,34 @@ def run(ops):
                     "missing_flow_table": 'relation "nexus.auth_passkey_flow" does not exist',
                     "tagged_missing_membership_table": "missing its account role table",
                     "invalid_registry_status": "restored project registry contains an invalid entry",
+                    "email_review_account_conflict": "The restored accounts have conflicting email bindings",
+                    "email_review_address_conflict": "The restored accounts have conflicting email bindings",
                 }[fault]
                 require(expected_error in restore_log, f"Restore stopped for an unexpected reason on {fault}")
+                if fault.startswith("email_review_"):
+                    require("@example.test" not in restore_log, "Rejected restore disclosed a historical address")
                 cases[fault] = {"restore_exit": status, "database_state": state}
                 continue
             require(status == 0 and state == "running", "Valid mixed-inventory restore failed")
             counts = ", ".join(f"(SELECT count(*) FROM nexus.{table})" for table in TRANSIENT)
             observed = {}
             observed_roles = {}
+            observed_email = {}
             for project_id, label, expected in ((ACTIVE, "active", 0), (ARCHIVED, "archived", 0),
                                                 (LEGACY, "legacy_pre_membership", 0),
-                                                (UNREGISTERED, "outside_registry", 1)):
+                                                (UNREGISTERED, "outside_registry", 1),
+                                                (PROVISIONING, "allocated_provisioning", 1)):
                 def query(sql):
-                    return json.loads(output("exec", "--user", "postgres", name, "psql", "-XqAtw",
-                                             "-U", "inventory_observer", "-d", "nx_" + project_id, "-c", sql))
+                    return tenant_query(output, project, project_id, sql)
 
                 values = query(f"SELECT json_build_array({counts}, {DURABLE})")
                 require(values[:len(TRANSIENT)] == [expected] * len(TRANSIENT), f"{label} transient state differs")
                 require(all(v is True for v in values[len(TRANSIENT):]), f"{label} durable state differs")
                 observed[label] = dict(zip(TRANSIENT, values[:len(TRANSIENT)]))
                 observed_roles[label] = role_state(query, project_id)
+                observed_email[label] = email_state(query, project_id)
             cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 4,
-                                        "role_inventory": observed_roles,
+                                        "role_inventory": observed_roles, "email_inventory": observed_email,
                                         "default_service_keys": key_state(output, project, []),
                                         "unallocated_provisioning_accepted": True, "published_ports": 0}
     cases.update(verify_key_inputs(docker, env, output, ops))

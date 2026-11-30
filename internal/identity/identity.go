@@ -35,7 +35,7 @@ func Grants(runtime, migrator string) string {
 		"GRANT UPDATE(digest) ON nexus.auth_challenges TO " + runtime,
 		"GRANT SELECT,INSERT,UPDATE,DELETE ON nexus.auth_phone,nexus.auth_phone_usage,nexus.auth_passkeys,nexus.auth_passkey_flow TO " + runtime,
 		"GRANT SELECT,INSERT ON nexus.auth_federated TO " + runtime,
-		"GRANT SELECT ON nexus.auth_user_roles,nexus.auth_role_reviews TO " + runtime,
+		"GRANT SELECT ON nexus.auth_user_roles,nexus.auth_role_reviews,nexus.auth_email_reviews TO " + runtime,
 		"GRANT SELECT(id) ON nexus.auth_users TO " + migrator,
 		"GRANT SELECT,INSERT,UPDATE(role),DELETE ON nexus.auth_user_roles TO " + migrator,
 		"GRANT SELECT,DELETE ON nexus.auth_role_reviews TO " + migrator,
@@ -249,6 +249,13 @@ func (s *Service) Handle(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 }
 
+// Email issuance, consumption and offline confirmation use the same address lock.
+// Acquire it before any row lock on a challenge, account or held mailbox.
+func lockEmail(ctx context.Context, tx *sql.Tx, email string) error {
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 24))", email)
+	return err
+}
+
 func (s *Service) request(ctx context.Context, project, purpose string, in input) (any, error) {
 	var hash, salt []byte
 	if purpose == "register" {
@@ -267,29 +274,41 @@ func (s *Service) request(ctx context.Context, project, purpose string, in input
 	} else if in.Password != "" {
 		return nil, bad
 	}
-	challenge, e := token("nc_")
-	if e != nil {
-		return nil, unavailable
-	}
 	tx, e := s.begin(ctx, project)
 	if e != nil {
 		return nil, e
 	}
 	defer tx.Rollback()
 	// Serialize issuance per address so distributed instances share the same budget.
-	if _, e = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 24))", in.Email); e != nil {
+	if e = lockEmail(ctx, tx, in.Email); e != nil {
 		return nil, unavailable
 	}
 	var count int
-	if e = tx.QueryRowContext(ctx, "SELECT count(*) FROM nexus.auth_challenges WHERE email=$1 AND expires_at>now()", in.Email).Scan(&count); e != nil {
+	var held bool
+	if e = tx.QueryRowContext(ctx, `SELECT
+        (SELECT count(*) FROM nexus.auth_challenges WHERE email=$1 AND expires_at>now()),
+        EXISTS (SELECT FROM nexus.auth_email_reviews WHERE email=$1)`, in.Email).Scan(&count, &held); e != nil {
 		return nil, unavailable
 	}
 	if count >= 4 {
 		return nil, congested
 	}
-	// Count in-flight sends against the same quota, but keep their digest outside
-	// the namespace accepted by verify, including on replicas running older code.
-	reservation := hashToken("pending:" + challenge)
+	var challenge string
+	var reservation []byte
+	if held {
+		// Charge the usual per-address quota. Verification only accepts 32-byte
+		// SHA-256 digests, so this marker cannot be redeemed on any replica.
+		reservation = make([]byte, sha256.Size+1)
+		_, e = rand.Read(reservation)
+		hash, salt = nil, nil
+	} else {
+		challenge, e = token("nc_")
+		// An in-flight delivery becomes verifiable only after its sender succeeds.
+		reservation = hashToken("pending:" + challenge)
+	}
+	if e != nil {
+		return nil, unavailable
+	}
 	if _, e = tx.ExecContext(ctx, `INSERT INTO nexus.auth_challenges(digest,email,purpose,pending_hash,pending_salt,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')`, reservation, in.Email, purpose, hash, salt); e != nil {
 		return nil, unavailable
 	}
@@ -301,6 +320,9 @@ func (s *Service) request(ctx context.Context, project, purpose string, in input
 	}
 	if e = tx.Commit(); e != nil {
 		return nil, unavailable
+	}
+	if held {
+		return map[string]bool{"accepted": true}, nil
 	}
 	deliveryErr := s.deliver(ctx, project, in.Email, purpose, challenge)
 	// A caller may disconnect while SMTP has the message. Finish the observed
@@ -343,7 +365,8 @@ func (s *Service) login(ctx context.Context, project string, in input) (any, err
 	defer tx.Rollback()
 	var u User
 	var hash, salt []byte
-	e = tx.QueryRowContext(ctx, `SELECT id::text,email,password_hash,password_salt FROM nexus.auth_users WHERE email=$1 FOR SHARE`, in.Email).Scan(&u.ID, &u.Email, &hash, &salt)
+	e = tx.QueryRowContext(ctx, `SELECT id::text,email,password_hash,password_salt FROM nexus.auth_users
+        WHERE email=$1 AND NOT EXISTS (SELECT FROM nexus.auth_email_reviews WHERE email=$1) FOR SHARE`, in.Email).Scan(&u.ID, &u.Email, &hash, &salt)
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		return nil, unavailable
 	}
@@ -373,14 +396,34 @@ func (s *Service) verify(ctx context.Context, project string, in input) (any, er
 		return nil, e
 	}
 	defer tx.Rollback()
-	var email, purpose string
+	digest := hashToken(in.Token)
+	var email string
+	e = tx.QueryRowContext(ctx, `SELECT email FROM nexus.auth_challenges
+        WHERE digest=$1 AND expires_at>now()`, digest).Scan(&email)
+	if errors.Is(e, sql.ErrNoRows) {
+		return nil, denied
+	}
+	if e != nil || lockEmail(ctx, tx, email) != nil {
+		return nil, unavailable
+	}
+	// Recheck after the address lock. A confirmation or reset may have removed
+	// the original challenge while this request waited.
+	var purpose string
 	var hash, salt []byte
-	e = tx.QueryRowContext(ctx, `DELETE FROM nexus.auth_challenges WHERE digest=$1 AND expires_at>now() RETURNING email,purpose,pending_hash,pending_salt`, hashToken(in.Token)).Scan(&email, &purpose, &hash, &salt)
+	var held bool
+	e = tx.QueryRowContext(ctx, `DELETE FROM nexus.auth_challenges WHERE digest=$1 AND email=$2 AND expires_at>statement_timestamp()
+        RETURNING purpose,pending_hash,pending_salt,EXISTS (SELECT FROM nexus.auth_email_reviews WHERE email=$2)`, digest, email).Scan(&purpose, &hash, &salt, &held)
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil, denied
 	}
 	if e != nil {
 		return nil, unavailable
+	}
+	if held {
+		if e = tx.Commit(); e != nil {
+			return nil, unavailable
+		}
+		return nil, denied
 	}
 	var u User
 	switch purpose {

@@ -131,6 +131,56 @@ BEGIN;
 SET LOCAL search_path TO pg_catalog;
 TRUNCATE nexus.auth_sessions, nexus.auth_challenges, nexus.auth_oauth_state,
          nexus.auth_phone, nexus.auth_passkey_flow RESTRICT;
+DO $emails$
+DECLARE
+    source_owner name;
+    runtime_role name := 'nr_' || substr(current_database(), 4);
+BEGIN
+    SELECT pg_get_userbyid(relowner) INTO STRICT source_owner
+      FROM pg_class WHERE oid = 'nexus.auth_users'::regclass;
+    IF to_regclass('nexus.auth_email_reviews') IS NULL THEN
+        CREATE TABLE nexus.auth_email_reviews (
+            user_id uuid PRIMARY KEY REFERENCES nexus.auth_users(id) ON DELETE CASCADE,
+            email text NOT NULL UNIQUE
+        );
+        EXECUTE format('ALTER TABLE nexus.auth_email_reviews OWNER TO %I', source_owner);
+        IF EXISTS (SELECT FROM pg_roles WHERE rolname = runtime_role) THEN
+            EXECUTE format('GRANT SELECT ON nexus.auth_email_reviews TO %I', runtime_role);
+        END IF;
+    END IF;
+
+    -- A repeat restore can contain held addresses. Skip only exact matches.
+    -- Either uniqueness constraint rejects conflicting evidence without merging accounts.
+    INSERT INTO nexus.auth_email_reviews (user_id, email)
+    SELECT u.id, u.email FROM nexus.auth_users u
+    WHERE u.email IS NOT NULL AND NOT EXISTS (
+        SELECT FROM nexus.auth_email_reviews h WHERE h.user_id = u.id AND h.email COLLATE "C" = u.email
+    );
+
+    -- An older core may still try to claim an address during registration or
+    -- magic-link verification. Enforce reservations on identity writes too.
+    CREATE OR REPLACE FUNCTION nexus.guard_recovery_email() RETURNS trigger
+        LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+        AS $guard$
+        BEGIN
+            IF EXISTS (SELECT FROM nexus.auth_email_reviews WHERE email = NEW.email) THEN
+                RAISE EXCEPTION 'The email binding requires recovery confirmation' USING ERRCODE = '23505';
+            END IF;
+            RETURN NEW;
+        END;
+        $guard$;
+    EXECUTE format('ALTER FUNCTION nexus.guard_recovery_email() OWNER TO %I', source_owner);
+    REVOKE ALL ON FUNCTION nexus.guard_recovery_email() FROM PUBLIC;
+    CREATE OR REPLACE TRIGGER guard_recovery_email
+        BEFORE INSERT OR UPDATE OF email ON nexus.auth_users
+        FOR EACH ROW WHEN (NEW.email IS NOT NULL)
+        EXECUTE FUNCTION nexus.guard_recovery_email();
+EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'The restored accounts have conflicting email bindings';
+END;
+$emails$;
+UPDATE nexus.auth_users SET email = NULL, password_hash = NULL, password_salt = NULL
+WHERE email IS NOT NULL OR password_hash IS NOT NULL OR password_salt IS NOT NULL;
 DO $roles$
 DECLARE
     source_owner name;
@@ -179,6 +229,7 @@ psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -q --set "generation=$suffix" 
 psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
 printf 'Invalidated restored sessions and pending sign-ins in %s projects.\n' "$project_count"
+printf 'Cleared restored passwords and held historical email addresses for identity review.\n'
 printf 'Restored account role assignments require editor review before use.\n'
 printf 'Snapshot project keys outside the supplied current inventory were revoked.\n'
 printf 'Restored into %s. The database has no published host port.\n' "$volume"

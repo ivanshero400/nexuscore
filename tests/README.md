@@ -450,7 +450,7 @@ python3 tests/run_restored_sessions.py --core .nexus/restore-session-core --outp
 python3 tests/run_restore_inventory.py --output .nexus/restore-inventory.json
 ```
 
-The first drill freezes two projects, verifies a password account in each and takes an instance backup with the source API stopped. It performs logout and consumes a magic link on the original installation after that backup, then restores privately through the shipped `ops/restore.sh`. It checks both the profile and a private note, including after reactivating the archived project. A new login must recover the original user and note. To reproduce historical behavior, supply `--baseline` and `--ops-dir` pointing to a trusted previous checkout's `ops` directory, and select a separate result file.
+The first drill freezes two projects, verifies a password account in each and takes an instance backup with the source API stopped. It performs logout and consumes a magic link on the original installation after that backup, then restores privately through the shipped `ops/restore.sh`. It checks both the profile and a private note, including after reactivating the archived project. After the host verifies the current mailbox, the user sets a new password and recovers the original account and note. To reproduce historical behavior, supply `--baseline` and `--ops-dir` pointing to a trusted previous checkout's `ops` directory, and select a separate result file.
 
 The inventory drill uses the repository's real SQL schemas with synthetic authentication rows. It checks that each transient table was cleared, confirms the saved account, enrolled credentials and SMS accounting, and verifies that an incomplete recovery stays stopped. Both runners allocate their own internal Docker networks and remove only their fixture resources.
 
@@ -504,3 +504,26 @@ python3 tests/run_restore_inventory.py --output .nexus/restore-key-inventory.jso
 The source has two frozen bookstores. After backup its editor revokes a reader and a second editor, and the instance operator rotates the deployment key. The default drill exercises a fresh recovery editor and reads using a newly issued catalog key. In the inventory drill, only five credentials selected from the source's current HTTP metadata should work on the recovered instance, including explicitly approved keys for a store archived at the time of backup. Both drills check the source again after recovery.
 
 Use `--source-core /path/to/older/nexus` when testing an upgrade. To reproduce the earlier behavior separately, run `tests/run_restored_keys.py --baseline --core /path/to/15b6bff/nexus --ops-dir /path/to/15b6bff/ops`. The inventory drill also checks large key sets, repeated recovery, malformed approvals and inconsistent snapshots. Read the [operator procedure](../docs/backup.md) for a real restore.
+
+## Restore a bookstore account after a password change
+
+Each runner creates a private Docker source and a separate recovery cluster. It needs Linux, Docker Compose, a cached `postgres:17-alpine` image, Python and the Go version in `go.mod`. Run one rehearsal at a time. Build the current binary and keep an independently identified previous binary for the upgrade case.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/recovery-core ./cmd/nexus
+python3 tests/run_restored_passwords.py --core .nexus/recovery-core --output .nexus/restored-passwords.json
+python3 tests/run_restored_passwords.py --source-core /path/to/7c431fd/nexus --core .nexus/recovery-core --output .nexus/restored-passwords-upgrade.json
+python3 tests/run_restored_password_compat.py --core /path/to/7c431fd/nexus --output .nexus/restored-passwords-previous-api.json
+python3 tests/run_email_upgrade.py --previous-core /path/to/7c431fd/nexus --core .nexus/recovery-core --output .nexus/email-upgrade.json
+python3 tests/run_restore_inventory.py --output .nexus/restored-passwords-inventory.json
+python3 -B tests/test_confirm_recovery_email.py
+```
+
+The main drill changes one buyer’s password after backup and verifies three buyers’ credentials, mail delivery and private receipts through HTTP. One store is archived in the backup. The operator obtains the current UUID and email binding from the source. Fresh password recovery must preserve the same account and order history, and must keep the neighboring project private.
+
+The in-place upgrade runner uses the same disposable database and a local TLS SMTP relay across both binaries. It checks a valid pre-upgrade session, pending link and two tenant-local accounts sharing an address.
+
+The compatibility runner uses the previous core with the current restore scripts. It checks delivery and redemption separately and counts accounts and sessions in the recovered database. To run the historical control, pass `--baseline --core /path/to/7c431fd/nexus --ops-dir /path/to/7c431fd/ops` to the main runner. Keep baseline and acceptance outputs separate.
+
+A disposable PostgreSQL database also exercises the shared per-address quota and verification during an operator decision. Set `NEXUS_TEST_DSN` to that database and run `go test -count=1 ./internal/identity -run '^(TestHeldEmailAdmissions|TestVerifyWaitsForRestoredEmailDecision)$'`. The inventory runner checks both directions of an inconsistent UUID and email mapping, empty password verifiers and preservation of the exact reservation set through two successive restores. [Operator instructions](../docs/backup.md)

@@ -15,6 +15,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -49,6 +50,30 @@ def dev_link(api, project, email, purpose):
              (msg["to"], msg["project"], msg["purpose"]) == (email, project, purpose)]
     require(len(found) == 1, "Expected one delivered challenge for this account and purpose")
     return found[0]
+
+
+def confirm_recovery_email(recovered, project_id, user_id, email, *, expected=True):
+    """Pass the current authority's email to the operator tool only through stdin."""
+    result = subprocess.run([sys.executable, "-I", recovered.ops / "confirm-recovery-email.py",
+                             recovered.recovery_project, project_id, user_id],
+                            env={**os.environ, "NEXUS_RESTORE_CONTROL_DB": recovered.control_db,
+                                 "NEXUS_RECOVERY_DB_USER": "postgres"},
+                            input=email + "\n", capture_output=True, text=True, timeout=45)
+    require((result.returncode == 0) == expected, "Unexpected restored email confirmation result")
+    require(email not in result.stdout + result.stderr, "Restored email was disclosed by the operator tool")
+    return result.returncode
+
+
+def reset_recovered_login(recovered, project_id, profile):
+    auth = "/v1/projects/" + project_id + "/auth/"
+    email = profile["email"]
+    accepted = recovered.call("POST", auth + "recover", data={"email": email})
+    require(accepted == {"accepted": True}, "Confirmed account could not request password recovery")
+    new_password = secrets.token_urlsafe(24)
+    result = recovered.call("POST", auth + "verify", data={"token": dev_link(recovered, project_id, email, "recover"),
+                                                            "password": new_password})
+    require(result["user"] == profile, "Re-enrollment changed the verified account")
+    return recovered.call("POST", auth + "login", data={"email": email, "password": new_password})
 
 
 def new_tenant(api, admin, label):
@@ -207,6 +232,7 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
             recovered = start_core(restored, "recovered")
             recovered.recovery_project = restored
             recovered.control_db = CONTROL_DB
+            recovered.ops = ops
             for name in (source_db, src.container, recovered_db, recovered.container):
                 require(not cmd(["docker", "port", name]).stdout.strip(), "Fixture unexpectedly published a port")
             return recovered
@@ -251,10 +277,20 @@ def run(core, ops, go, baseline):
             recovered_magic_session = verify_link(recovered, tenant, expected)
             if recovered_magic_session:
                 views(recovered, tenant, recovered_magic_session, 200)
-            fresh = recovered.call("POST", tenant["auth"] + "login", data=tenant["credentials"])
+            confirmed = (recovered.ops / "confirm-recovery-email.py").is_file()
+            if confirmed:
+                source_token = from_link if tenant is a else tenant["token"]
+                current = src.call("GET", tenant["auth"] + "me", source_token)
+                require(current == tenant["profile"], "Source account authority changed unexpectedly")
+                recovered.call("POST", tenant["auth"] + "login", data=tenant["credentials"], expected=401)
+                confirm_recovery_email(recovered, tenant["id"], current["id"], current["email"])
+                fresh = reset_recovered_login(recovered, tenant["id"], current)
+            else:
+                fresh = recovered.call("POST", tenant["auth"] + "login", data=tenant["credentials"])
             require(fresh["user"] == tenant["profile"], "Password login did not recover the original account")
             fresh_token = fresh["access_token"]
             historical[label] = {"snapshot_session": old_views, "snapshot_magic_link_http": expected,
+                                 "fresh_password_after_current_mailbox_confirmation": confirmed,
                                  "fresh_password_session": views(recovered, tenant, fresh_token, 200),
                                  "other_project": views(recovered, other, fresh_token, 401),
                                  "restored_session_at_original": views(src, tenant, fresh_token, 401)}

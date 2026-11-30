@@ -501,7 +501,8 @@
       "releases",
       "transfer",
       "backup-recovery",
-      "restore-keys"
+      "restore-keys",
+      "restore-passwords"
     ]
   },
   "auth": {
@@ -635,7 +636,8 @@
     ],
     "related": [
       "permissions",
-      "account-roles"
+      "account-roles",
+      "restore-passwords"
     ]
   },
   "workflows": {
@@ -1358,7 +1360,7 @@
   "backup-recovery": {
     "title": "Verify a recovered NexusCore instance",
     "setup": [
-      "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster. Set NEXUS_RESTORE_CONTROL_DB when the source control database name differs from nexus. Before success the script invalidates restored end-user sessions and pending email, SMS, OAuth and passkey flows. Users sign in again or restart verification. Snapshot account role assignments in active and archived projects are placed on hold.",
+      "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster. Set NEXUS_RESTORE_CONTROL_DB when the source control database name differs from nexus. Before success the script invalidates restored end-user sessions and pending email, SMS, OAuth and passkey flows. It also clears saved account password hashes and salts and holds email bindings by user UUID. Follow restore-passwords for email accounts. Snapshot account role assignments in active and archived projects are placed on hold.",
       "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
       "Start the recovered core privately with its independently retained instance configuration. For logical restores, use the restore-keys guide to establish approved project credentials before checking a known record.",
       "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md.",
@@ -1366,8 +1368,8 @@
       "Review every project on a private deployment with all API replicas upgraded. Use a project editor to page through role-reviews. Confirm each current entitlement with independent records, then PUT its approved alias or DELETE the membership. Leave unconfirmed grants pending. Review archived projects privately before reactivation. Check separately for current grants made after the snapshot."
     ],
     "security": [
-      "A logical restore retains accounts, password hashes, enrolled passkeys and linked identities as of the snapshot. Reconcile later identity changes against independent current records. The current ops/restore.sh clears every snapshot project bearer key by default. NEXUS_RESTORE_KEY_INVENTORY can keep exact matches approved at cutover. An older script or direct SQL replay can leave historical keys and assignments active.",
-      "Physical point-in-time recovery and standby promotion retain project keys, memberships, sessions and pending sign-ins as of the recovered WAL position. Reconcile these separately before admitting clients.",
+      "A logical restore retains account IDs, enrolled passkeys and linked identities. Held email addresses need independent current approval. Reconcile later identity changes against independent current records. The current ops/restore.sh clears every snapshot project bearer key by default. NEXUS_RESTORE_KEY_INVENTORY can keep exact matches approved at cutover. An older script or direct SQL replay can leave historical keys and assignments active.",
+      "Physical point-in-time recovery and standby promotion retain project keys, memberships, sessions, password verifiers, email bindings and pending sign-ins as of the recovered WAL position. Reconcile these separately before admitting clients.",
       "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",
       "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified.",
       "Compare each restored credential revision with the deployment inventory. Verify its use with a private integration check, and reconcile provider-side rotations since the backup before re-enabling callbacks."
@@ -1487,7 +1489,8 @@
       "releases",
       "permissions",
       "account-roles",
-      "restore-keys"
+      "restore-keys",
+      "restore-passwords"
     ]
   },
   "restore-keys": {
@@ -1549,6 +1552,67 @@
     "related": [
       "backup-recovery",
       "permissions",
+      "account-roles"
+    ]
+  },
+  "restore-passwords": {
+    "title": "Recover email and password access after a logical restore",
+    "setup": [
+      "The current ops/restore.sh clears all saved account password verifiers and holds each snapshot mailbox against its original user UUID in active and archived projects. Pre-backup sessions and email links expire. Accounts and their owned rows keep their IDs.",
+      "On the private recovery host, independently verify the project ID, original user UUID and current approved mailbox against authoritative records outside the backup. An uncertain or changed mailbox stays on hold. The helper accepts an exact historical binding.",
+      "An authorized operator runs python3 -I ops/confirm-recovery-email.py RECOVERY_COMPOSE_PROJECT PROJECT_ID USER_UUID < approved-email.txt. Supply the Compose name printed by restore.sh and one canonical lowercase printable ASCII address on stdin. Keep the input in private operator storage. Confirmation releases the email binding. Repeating that confirmation preserves a subsequently set password.",
+      "On an active project the account holder requests a fresh recovery link and chooses a new password through the authentication UI. Check the original user UUID and an expected owner-scoped record using the resulting session. Projects using assigned_role also require editor review of the data grant."
+    ],
+    "security": [
+      "Use the current core on every replica. A valid register, magic or recover request for a held address returns the generic acknowledgement and sends no challenge. Inspect eligibility only with trusted operator records.",
+      "Keep real addresses, mail-link tokens, passwords and session bearers out of prompts, logs and shell arguments. Supply secrets inside the account holder’s trusted client.",
+      "Review enrolled passkeys, phone identities and federated identities separately before exposing the recovered instance. Physical recovery and standby promotion retain credentials at their WAL position."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/recover",
+        "credential": "public",
+        "request": {
+          "email": "confirmed mailbox"
+        },
+        "response": {
+          "accepted": true
+        },
+        "purpose": "Request a fresh recovery link on the active project."
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/auth/verify",
+        "credential": "account holder with fresh email recovery token",
+        "request": {
+          "token": "token from the new recovery link",
+          "password": "new user-chosen password, at least 12 characters and at most 256 bytes"
+        },
+        "response": {
+          "user": {
+            "id": "original user UUID",
+            "email": "confirmed mailbox"
+          },
+          "access_token": "project session bearer",
+          "expires_in": 28800
+        },
+        "purpose": "Set the password and start a session. A successful password reset revokes prior sessions, passkeys and pending email challenges for this account."
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/auth/me",
+        "credential": "fresh user session",
+        "response": {
+          "id": "original user UUID",
+          "email": "confirmed mailbox"
+        },
+        "purpose": "Verify that the same account returned."
+      }
+    ],
+    "related": [
+      "backup-recovery",
+      "auth",
       "account-roles"
     ]
   }

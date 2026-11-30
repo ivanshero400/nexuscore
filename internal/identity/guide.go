@@ -13,6 +13,7 @@ func guide(method string) (any, error) {
 	}
 	switch method {
 	case "email":
+		g["logical_restore"] = "Saved passwords are cleared and snapshot mailboxes are held. A held register, magic or recover request receives the generic acknowledgement. Get /v1/guides/restore-passwords for private operator confirmation and the new-password flow."
 		g["steps"] = []string{"POST register with email and a password of at least 12 characters; POST magic with only email for passwordless sign-in; POST recover with only email for account recovery.", "Read the token from the application link fragment and remove the fragment from browser history. On explicit user action POST verify with token; include the original password for registration or a new password for recovery.", "Use POST login with email and password after verified registration."}
 		g["delivery"] = "A link can be used once delivery is confirmed and the core activates it. After mail_unavailable, request a fresh link when delivery recovers. If a request is interrupted, use a confirmed link or request a fresh one. Existing sessions continue during a delivery outage."
 		g["example"] = map[string]string{"email": "person@example.test", "password": "<user chosen passphrase>"}

@@ -105,7 +105,7 @@ A separate inventory drill seeded the five transient identity tables and four du
 
 Running the updated operator scripts against the exact previous core executable also rejected both historical sessions and links while preserving fresh logins and private records. Operators performing a restore should use the new scripts even when retaining the previous API binary. [Previous binary with current scripts](restored-sessions-previous-core.json)
 
-The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. The end-user change applies to `ops/restore.sh`. Physical recovery and credentials saved at the snapshot, including passwords, passkeys and project service keys, require their own cutover reconciliation.
+The regular logical recovery drill also reopened a frozen project with its scoped credentials and 1 MiB attachment, enforced vault key pinning and reconciled signed release trust. That rehearsal covered sessions. Later logical restore changes cover [project keys](#service-keys-revoked-or-rotated-after-backup) and [passwords](#bookstore-password-changed-after-backup). Physical restores and enrolled passkeys require independent cutover checks.
 
 [Historical result](restored-sessions-baseline.json) · [Updated result](restored-sessions.json) · [Inventory and failure cases](restored-sessions-inventory.json) · [Reproduction](../tests/README.md#logical-restore-of-sessions-and-pending-sign-ins)
 
@@ -153,6 +153,33 @@ A separate PostgreSQL inventory run loaded 8,192 synthetic keys and a 368,667-by
 
 One deployment-specific case remains. A real second-generation `pg_dumpall` recorded an operator-added membership of `pg_read_all_data` with the earlier bootstrap superuser as grantor. PostgreSQL 17 refused to recreate that grant under the fresh cluster identity, and the private recovery database stopped. The normal dedicated-cluster fixture completed its second restore. [Inventory checks and failure results](restored-project-keys-inventory.json)
 
-A snapshot cannot establish which credentials or policy definitions are currently approved. If an independent, current inventory is unavailable, leave historical keys cleared and issue the minimum verified replacements. The operator can ask the running core for `GET /v1/guides/restore-keys` or use the same topic through MCP. This flow applies to the logical restore scripts. Physical restores, passwords, passkeys and linked external identities require their own cutover checks.
+A snapshot cannot establish which credentials or policy definitions are currently approved. If an independent, current inventory is unavailable, leave historical keys cleared and issue the minimum verified replacements. The operator can ask the running core for `GET /v1/guides/restore-keys` or use the same topic through MCP. This flow applies to the logical restore scripts. For logical password recovery see the bookstore rehearsal below. Physical restores, passkeys and linked external identities require separate cutover checks.
 
 [Historical baseline](restored-project-keys-baseline.json) · [Default restore](restored-project-keys.json) · [Five-key inventory](restored-project-keys-allowlist.json) · [Reproduce the drills](../tests/README.md#restore-project-service-keys-from-a-current-inventory)
+
+## Bookstore password changed after backup
+
+Two frozen book projects contained three verified buyers and owner-scoped receipts. One project was archived at backup time. A buyer reset their password on the source after the backup. Both the previous deployment and the updated recovery used a backup produced by the shipped `7c431fd` binary. Each source and recovery pair ran on isolated Docker networks with zero published ports.
+
+| Ordinary request | Current source | Previous logical restore | Updated logical restore |
+|---|---|---|---|
+| Changed buyer signs in with the historical password | 401 | 200, then read the private receipt | 401 |
+| Changed buyer signs in with the password set on the source after backup | 200 | 401 | 401 |
+| Either unaffected buyer signs in with their snapshot password | 200 | 200 | 401 pending independent review |
+| Use the changed buyer’s snapshot session | 401 | 401 | 401 |
+| Approved buyer sets a fresh password and reads their original receipt | — | — | 200 with the same user and receipt IDs |
+| Use that new session on the source or in the other recovered project | — | — | 401 |
+
+The updated API accepted registration, magic-link and recovery requests for held addresses without delivering a message. The offline helper refused a mismatched address and an account from a different project. The host could confirm an account while its project was archived. After reactivation the buyer completed the same public reset flow as the active buyers. Confirmation can be retried while a fresh link is pending or after password setup.
+
+A rejected audit insert left the mailbox on hold, its password empty, all three challenge markers present and zero confirmation events. Two concurrent operator confirmations then both succeeded with one audit event. Retrying after a successful password reset preserved that event count and the user’s session. The previous restore took 6.265 seconds for 89,726 bytes and the updated restore took 6.936 seconds for 89,729 bytes in these individual runs.
+
+An ordinary upgrade against the same database preserved the current password, existing session, frozen definitions and private receipts in two projects. A link issued before the upgrade worked once on its original tenant. The stale password, revoked session and attempts to use either tenant’s session on its neighbor returned 401. [In-place upgrade result](restored-passwords-upgrade.json)
+
+The previous binary on a database recovered by the new scripts sent a registration link and a magic link for a held email. Redemption of each returned 503 `identity_unavailable`. The database retained one original account, zero active email bindings and zero sessions. After confirmation, both stale links returned 401. A fresh reset opened the original buyer’s receipt. Run the current core on every API replica before reopening a recovery.
+
+A separate inventory rehearsal checked 4,099 accounts alongside 8,192 service keys. Both the first and second logical restores retained the exact 4,098 UUID and address pairs and zero live password verifiers. The first restore took 5.051 seconds with 4,096 keys approved. Conflicting bindings in either direction left the partial recovery database stopped. Provisioning and unregistered databases were outside the restore’s tenant scope.
+
+These steps reconcile password and email sign-in. Saved passkeys and phone or federated bindings need their own current authority. A physical recovery replays identity data from WAL. Keep a recovered deployment private until its configured sign-in methods have been reconciled.
+
+[Historical result](restored-passwords-baseline.json) · [Updated result](restored-passwords.json) · [Older API on the updated database](restored-passwords-prior-api.json) · [Inventory results](restored-passwords-inventory.json) · [Reproduction](../tests/README.md#restore-a-bookstore-account-after-a-password-change)
