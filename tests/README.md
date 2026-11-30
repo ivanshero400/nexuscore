@@ -92,3 +92,15 @@ python3 tests/run_soak.py --core "$bin_dir/nexus" --output /tmp/nexus-soak.json
 The runner starts a private core and database on loopback. It offers 800 requests/s in five successive 60-second windows against one frozen project. Each window uses 48 HTTP clients and a mix of 70% point reads, 20% ten-record lists and 10% inserts. The queue is bounded; the report records arrivals the generator dropped separately from dispatched requests. Latency percentiles are per window. The core, database and seed row persist when the clients reconnect between windows.
 
 After the final window, a writer credential walks every cursor page to check the seed, unique labels, strictly ordered record IDs and the row count against successful inserts. The runner also measures core memory and project database connections following 40 seconds of idle time, verifies readiness and reads the seed again before removing the fixture. Allow about six minutes.
+
+### API replica loss after a committed write
+
+On Linux with Docker, Python 3.10+, Go and a local `postgres:17-alpine` image, run:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_replica_recovery.py --core "$bin_dir/nexus" --output /tmp/replica-recovery.json
+```
+
+The runner starts two separate API processes on loopback with one fresh PostgreSQL volume. Sixteen pairs of simultaneous requests submit the same logical write through both processes. A one-shot local relay then forwards another write, observes a successful upstream response and closes its downstream socket before the caller receives headers. The runner kills that API process and directs the original request to the surviving endpoint. It checks receipt identity, conflicting replay rejection, cursor continuity, the frozen definition and revocation on a replacement replica. The reported interval starts just before sending SIGKILL and ends when the surviving API acknowledges the replay on an existing client connection.

@@ -58,6 +58,14 @@ Times run from the database's recorded eligibility time to arrival at the HTTP h
 
 During a PostgreSQL crash the tagged binary returned a generic 500 for project-key writes. The maintenance build returns `503 database_unavailable` on the tested outage path and reconnects to tenant databases after readiness returns. The drill replayed 24 committed writes and checked both project boundaries. [Measurements and reproduction](recovery.md#postgresql-crash-with-the-core-online)
 
+### API replica loss after a committed write
+
+Two independent API processes shared one disposable PostgreSQL 17.12 primary on Linux AMD64. For each of 16 logical inserts in a frozen project, the client submitted a request to each process concurrently. Both responses carried the same record ID and content. A loopback relay then observed a successful response for a seventeenth insert and closed the client connection before returning any response headers.
+
+After SIGKILL stopped the first process, the client replayed the uncertain write against the surviving process using its existing connection, project key and idempotency key. The returned record matched the upstream response. Elapsed time from sending SIGKILL to receiving the replay response was 6.004 ms in the recorded run. Changing the body under that key returned 409. A cursor opened on the first process continued on the survivor and returned all 16 matching records in order across six pages.
+
+The survivor accepted a new write. A replacement process joined the same database and read the identical frozen definition. Both live processes returned all 18 records and rejected the writer key with HTTP 403 after revocation on the survivor. The client selected the surviving endpoint explicitly. Production load-balancer detection, host loss and database failover require separate tests. [Raw result](replica-recovery.json) · [Reproduce the drill](../tests/README.md#api-replica-loss-after-a-committed-write)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

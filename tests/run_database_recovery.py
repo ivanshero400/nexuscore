@@ -29,6 +29,7 @@ class PrivateDatabaseCore:
     process: subprocess.Popen
     crash: Callable[[], None]
     start_database: Callable[[], None]
+    start_replica: Callable[[], tuple[str, subprocess.Popen]]
     _contains_credential: Callable[[str], bool] = field(repr=False)
 
     def serialize_report(self, report):
@@ -57,7 +58,7 @@ def remove_database(docker, cidfile):
 
 @contextmanager
 def private_database_core(core):
-    """Provide a fresh PostgreSQL container and API; clean up both on context exit."""
+    """Provide a fresh PostgreSQL container and private API replicas until context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
     admin = secrets.token_hex(32)
@@ -97,8 +98,6 @@ def private_database_core(core):
         bound = subprocess.check_output([*docker, "port", cid, "5432/tcp"], text=True, timeout=10).strip()
         if bound != f"127.0.0.1:{db_port}":
             raise FixtureError("The database port does not match the fixture's reserved loopback address")
-        api_port = loopback_port()
-        base = f"http://127.0.0.1:{api_port}"
         env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "SYSTEMROOT") if k in os.environ}
         # The fixture only freezes projects. RFC 8032 section 7.1 supplies a public test key.
         trust = Path(tmp) / "fixture.pub"
@@ -108,13 +107,25 @@ def private_database_core(core):
             "TMPDIR":tmp,
             "NEXUS_ADMIN_TOKEN":admin,
             "NEXUS_RELEASE_PUBLIC_KEY_FILE":str(trust),
-            "NEXUS_LISTEN":f"127.0.0.1:{api_port}",
             "NEXUS_DATABASE_URL":f"postgres://postgres:{password}@127.0.0.1:{db_port}/nexus?sslmode=disable",
         })
-        process = subprocess.Popen([core], env=env, cwd=tmp, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cleanup.callback(stop, process)
-        wait_ready(process, base)
+
+        def start_replica():
+            address = f"127.0.0.1:{loopback_port()}"
+            base = f"http://{address}"
+            process = subprocess.Popen(
+                [core], env={**env, "NEXUS_LISTEN":address}, cwd=tmp,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            cleanup.callback(stop, process)
+            try:
+                wait_ready(process, base)
+            except BaseException:
+                stop(process)
+                raise
+            return base, process
+
+        base, process = start_replica()
         probe = Api(base, admin)
         try:
             if probe.call("GET", "/v1/projects") != []:
@@ -124,7 +135,7 @@ def private_database_core(core):
 
         yield PrivateDatabaseCore(
             base=base, admin=admin, container=cid, process=process,
-            crash=crash, start_database=start_database,
+            crash=crash, start_database=start_database, start_replica=start_replica,
             _contains_credential=lambda text: password in text or admin in text,
         )
 

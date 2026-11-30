@@ -1,0 +1,17 @@
+{
+  "utc": "2026-11-30T03:01:45.058786+00:00",
+  "topology": "Two loopback API processes, one PostgreSQL primary, explicit client endpoint selection",
+  "simultaneous_pairs": 16,
+  "matching_race_receipts": 16,
+  "upstream_commit_observed": true,
+  "downstream_response_lost": true,
+  "original_process_exit_signal": "SIGKILL",
+  "kill_to_acknowledged_replay_ms": 6.004,
+  "replay_returned_identical_record": true,
+  "changed_replay_http": 409,
+  "cursor_pages": 6,
+  "cursor_rows": 16,
+  "verified_rows_on_each_live_replica": 18,
+  "revoked_key_status_on_each_live_replica": 403,
+  "frozen_schema_verified_on_replacement": true
+}
