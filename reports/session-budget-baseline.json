@@ -1,0 +1,166 @@
+{
+  "started_utc": "2026-11-30T18:24:57.750499+00:00",
+  "core_sha256": "3a6f11dd5ec44aa3566c81ea3a2e796bcb703434df46bc57daeb308ed81e9d25",
+  "mode": "baseline",
+  "verified_password_accounts": 2,
+  "frozen_projects": 2,
+  "measurement": "One native API process and loopback source. Registration and session setup used a separate replica.",
+  "a_identity_reads": {
+    "attempts": 72,
+    "status_counts": {
+      "200": 60,
+      "429 auth_rate_limited": 12
+    },
+    "elapsed_ms": 102.81
+  },
+  "b_password_login_under_pressure": {
+    "http": 429,
+    "code": "auth_rate_limited"
+  },
+  "b_logout_under_pressure": {
+    "http": 429,
+    "code": "auth_rate_limited"
+  },
+  "b_immediate_session_access": {
+    "main": {
+      "row": {
+        "http": 200
+      },
+      "me": {
+        "http": 429,
+        "code": "auth_rate_limited"
+      }
+    },
+    "untouched": {
+      "row": {
+        "http": 200
+      },
+      "me": {
+        "http": 429,
+        "code": "auth_rate_limited"
+      }
+    }
+  },
+  "actual_idle_ms": 61000.818,
+  "b_session_access_after_reset": {
+    "main": {
+      "row": {
+        "http": 200
+      },
+      "me": {
+        "http": 200
+      }
+    },
+    "untouched": {
+      "row": {
+        "http": 200
+      },
+      "me": {
+        "http": 200
+      }
+    }
+  },
+  "b_fresh_password_login_after_reset": {
+    "http": 200
+  },
+  "a_configured_budget_per_minute": 3,
+  "a_identity_reads_on_fresh_budget": [
+    {
+      "http": 200
+    },
+    {
+      "http": 200
+    },
+    {
+      "http": 200
+    },
+    {
+      "http": 200
+    }
+  ],
+  "a_owned_row_reads_on_same_budget": [
+    {
+      "http": 200
+    },
+    {
+      "http": 200
+    },
+    {
+      "http": 200
+    },
+    {
+      "http": 429,
+      "code": "rate_limited",
+      "retry_after": "60"
+    }
+  ],
+  "b_while_a_at_quota": {
+    "me": {
+      "http": 200
+    },
+    "row": {
+      "http": 200
+    }
+  },
+  "a_logout_at_quota": {
+    "http": 200
+  },
+  "a_access_at_quota_after_logout": {
+    "main": {
+      "row": {
+        "http": 401,
+        "code": "invalid_credentials"
+      },
+      "me": {
+        "http": 401,
+        "code": "invalid_credentials"
+      }
+    },
+    "untouched": {
+      "row": {
+        "http": 429,
+        "code": "rate_limited",
+        "retry_after": "60"
+      },
+      "me": {
+        "http": 200
+      }
+    }
+  },
+  "a_access_after_budget_lift": {
+    "main": {
+      "row": {
+        "http": 401,
+        "code": "invalid_credentials"
+      },
+      "me": {
+        "http": 401,
+        "code": "invalid_credentials"
+      }
+    },
+    "untouched": {
+      "row": {
+        "http": 200
+      },
+      "me": {
+        "http": 200
+      }
+    }
+  },
+  "checks": {
+    "all_authenticated_reads_succeeded": false,
+    "neighbour_password_signin_during_pressure": false,
+    "neighbour_logout_during_pressure": false,
+    "immediate_neighbour_revocation_and_untouched_access": false,
+    "neighbour_revocation_persisted_through_window_reset": false,
+    "password_login_after_window_reset": true,
+    "configured_project_accepts_three_session_reads": false,
+    "session_reads_share_row_budget": false,
+    "other_tenant_unaffected_by_quota": true,
+    "logout_available_at_exhausted_project_budget": true,
+    "revoked_session_cannot_read_own_row_at_quota": true,
+    "untouched_session_subject_to_quota": false,
+    "revocation_and_untouched_access_after_budget_lift": true
+  },
+  "health": "ok"
+}

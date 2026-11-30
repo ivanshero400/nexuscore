@@ -383,3 +383,24 @@ The release drill ran the three executables extracted from the rebuilt Docker im
 The existing release-replay, function-rollout and worker-lifetime drills also passed using the rebuilt image executables. The PostgreSQL-backed Go suite passed 250 tests and subtests, with race checks passing in the server, function supervisor, formula, workflow and worker executable packages. `go vet ./...` passed. After updating the loopback preview, the database container retained its identity and the store's projected schema and sample row matched their pre-update digest. HTTP and MCP served the updated release guide. The existing preview project's deploy credential also received the structured HTTP 404 response for an unknown digest and its definition stayed unchanged.
 
 [Recorded results](signed-validation-recovery.json) · [Reproduce](../tests/README.md#signed-module-update-interrupted-before-commit) · [Read a receipt](../docs/releases.md#check-a-deployment-after-a-lost-response)
+
+## Session checks and logout behind a shared backend
+
+Two frozen projects shared the same loopback source IP on a single API process backed by disposable PostgreSQL. Each had a verified password account, two independent sessions and an owner-only note. The setup replica handled registration so that the measurement started with empty request counters. Project A sent 72 consecutive authenticated profile requests. Project B then attempted a password login and signed out one of its sessions.
+
+| Observation | Previous image (045ee66) | Updated image |
+| --- | --- | --- |
+| Project A, 72 profile reads | 60 succeeded and 12 received HTTP 429 in 102.810 ms | All 72 succeeded in 118.349 ms |
+| Project B, password sign-in and logout | Both received HTTP 429 | Both returned HTTP 200 |
+| Next private note read using the session submitted for logout | HTTP 200. The refused logout had left the session active. | HTTP 401. The other session of the same account read the note with HTTP 200. |
+| Same two sessions after 61 seconds on the same process | Both could still read the note and their profile | The revoked session still received HTTP 401 on both paths. Its sibling received HTTP 200. |
+
+On the updated image, setting A's quota to three admitted exactly three profile reads. The fourth read and subsequent ordinary record reads returned HTTP 429 with `rate_limited` and `Retry-After: 60`. B could still read its own profile and record. A could sign out at quota and its revoked credential received HTTP 401 immediately. Raising A's quota restored reads for its other session.
+
+Each API process enforces the project quota on verified profile reads and the ordinary data routes. Failed or outstanding profile lookups occupy one of 60 source-IP slots in a fixed minute. Logout has a separate 60/minute source-IP allowance. The ordinary sign-in guard and the outer IP limit still apply. These measurements exercise access and revocation under specific traffic, and do not establish sustained capacity.
+
+The independent ebook marketplace also completed its existing six-account scenario without the prior 60.2-second pause. A temporary copy removed only the unconditional delay and changed its reported value to zero. The 79 recorded gateway responses and 28 direct responses included no HTTP 429. Two buyers obtained the expected EPUB bytes, repeat settlement produced one entitlement per purchase, and a revoked session received HTTP 401 from the gateway. The merchant was a loopback simulator. The marketplace's trusted backend maps sessions to application roles and checks download entitlements. Its project definition and business code were unchanged. The distributable fixture repeated these checks with its default delay set to zero. Its timed scenario took 0.611300 s, excluding setup. The optional `--legacy-pacing` switch retains the old wait for earlier replicas. [Bookstore results](ebook-session-budget.json)
+
+All 253 PostgreSQL-backed Go tests and subtests passed. Six packages passed Go race detection, including the HTTP server and identity service, and `go vet ./...` passed. After replacing the loopback API, the database container retained its ID. The store's projected product schema and sample row matched their pre-update digest. HTTP and read-only MCP returned the same updated auth guide.
+
+[Previous measurement](session-budget-baseline.json) · [Updated image measurement](session-budget.json) · [Repeat the session drill](../tests/README.md#session-lookups-and-logout-from-a-shared-source) · [Authentication guide](../docs/auth.md)

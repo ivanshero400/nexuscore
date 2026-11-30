@@ -59,3 +59,17 @@ Registration checks the sixteen-key limit at both start and finish. Two enrollme
 ### Using a session with project data
 
 Send `Authorization: Bearer <access_token>`. Sessions last eight hours. A resource with an `owner_field` referencing a required UUID field permits end-user CRUD on that user's rows. The server assigns it from the authenticated user. Mark the owner field private to omit it from responses. References to other owned resources require matching ownership. Resources without an owner field deny application sessions. Use a confidential backend to operate service credentials. Put the exact frontend origin in the core's CORS allowlist for cross-origin browser calls.
+
+### Session checks from a shared backend
+
+The core uses the connection's source IP for its per-replica limits. Applications behind one proxy can therefore share these limits across projects. The outer IP request limit also applies to every route.
+
+| Request | Budget on an upgraded API replica |
+| --- | --- |
+| `GET /auth/me` | Verifies the bearer session on every request. Before verification, the replica allows 60 failed or outstanding lookups per source IP in a fixed minute. Successful verification releases its slot immediately, including when the project quota subsequently returns 429. Each successful read uses the project's configured data-request quota and leaves sign-in capacity available. |
+| `POST /auth/logout` | Has an independent allowance of 60 requests per source IP per minute and consumes no project data quota. An admitted repeat with the same well-formed token returns the same `{"revoked":true}` response after revocation. |
+| Other `/auth` actions | Share one allowance of 60 requests per source IP per minute on each replica, across projects. |
+
+A source authentication limit returns `429 auth_rate_limited`. Exhausting the project's shared quota returns `429 rate_limited`. Both budget responses include `Retry-After: 60`. The outer IP limit can also return `rate_limited`. Wait before retrying a session read. For a state-changing operation, reconcile its outcome and let the caller decide whether to retry.
+
+During rolling upgrades, older replicas continue counting session checks and logout against their legacy shared authentication budget until replaced.

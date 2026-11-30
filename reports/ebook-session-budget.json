@@ -1,0 +1,105 @@
+{
+  "completed_utc": "2026-11-30T18:33:50.187109+00:00",
+  "core_sha256": "b082d6d2c5df84f528170d505344ee2b11e61d9b183468e3f8737d077661101a",
+  "definition_sha256": "9873163fe40a8c1dac447237f87123dadc0e0b718ce1a18e8fd75117fea4acd1",
+  "scenario_elapsed_seconds": 0.6113,
+  "legacy_pacing": false,
+  "project_mode": "production",
+  "schema_version": 2,
+  "registered_sessions": 6,
+  "resources": [
+    "shops",
+    "shop_uploads",
+    "books",
+    "orders",
+    "entitlements",
+    "market_members",
+    "wishlist"
+  ],
+  "native_workflows": 11,
+  "policy_edit_existing_key": "same key changed from shops.name to published books.title before freeze",
+  "frozen_direct_edit_http": 409,
+  "native_oversize_attachment_http": 413,
+  "first_account": "buyer",
+  "titles_desk_public_columns": [
+    "id",
+    "title"
+  ],
+  "merchant": "private loopback simulator",
+  "status": "passed",
+  "checks": {
+    "verified_members": 6,
+    "merchant_and_reviewer_policy": {
+      "pending_upload": 403,
+      "pending_publish": 403,
+      "revoked_reviewer": 403
+    },
+    "publication": {
+      "public_books": 2,
+      "foreign_claim": 409,
+      "duplicate_claim": 409,
+      "accepted_epub_bytes": 1048576,
+      "oversized_bytes": 1048577,
+      "oversized_http": 413
+    },
+    "orders_and_entitlements": {
+      "create_attempts": 3,
+      "settle_attempts": 3,
+      "unconfirmed_settle": 409,
+      "buyers": 2,
+      "distinct_orders": 2,
+      "epub_content_verified": 2,
+      "merchant_sales_minor": [
+        1299,
+        799
+      ],
+      "units_per_book": 1
+    },
+    "native_protection": {
+      "protected_collections": 6,
+      "protected_operations": 2,
+      "financial_writes_denied": 2,
+      "native_storage_denied": true
+    },
+    "native_wishlist": {
+      "independent_owners": 2,
+      "private_owner_omitted": true,
+      "foreign_writes_denied": 2
+    },
+    "session_revocation": {
+      "gateway_http": 401,
+      "other_buyers_receipt_retained": true
+    },
+    "epub_integrity": {
+      "orchard": {
+        "bytes": 1048576,
+        "sha256": "351aa867566930bfea10801d6a3e6dafe9db8327c7c24b1628be91614cca01be"
+      },
+      "birch": {
+        "bytes": 1915,
+        "sha256": "b8498a199bc6af4321fc7e45850b795846d3a16ee4b231487b90d1782a4e4590"
+      }
+    }
+  },
+  "http_status_histogram": {
+    "gateway": {
+      "200": 41,
+      "400": 4,
+      "401": 5,
+      "403": 16,
+      "404": 9,
+      "409": 3,
+      "413": 1
+    },
+    "direct_core": {
+      "200": 6,
+      "400": 1,
+      "401": 1,
+      "403": 5,
+      "404": 14,
+      "409": 1
+    }
+  },
+  "fixture_precommerce_pacing_seconds": 0,
+  "private_database": "removed after run"
+}

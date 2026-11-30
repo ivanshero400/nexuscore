@@ -344,7 +344,9 @@
     "title": "Discover and use project sign-in providers",
     "security": [
       "Configure provider credentials in the core process environment. The public provider catalog exposes availability and action names.",
-      "Keep the OAuth binding private in the initiating client session. Verify state and complete the callback with the same provider. Prefer HttpOnly cookies at an application backend for user sessions."
+      "Keep the OAuth binding private in the initiating client session. Verify state and complete the callback with the same provider. Prefer HttpOnly cookies at an application backend for user sessions.",
+      "All other auth actions share 60 requests per connection-source IP per minute on each API replica across projects. The outer IP request limit still applies to all routes and can also return rate_limited. Older replicas continue applying their legacy shared auth budget to me and logout during rolling upgrades.",
+      "A session-read client can wait for Retry-After before trying again. Reconcile state-changing requests before an explicit retry."
     ],
     "requests": [
       {
@@ -373,7 +375,8 @@
           "base": "project auth path",
           "steps": "string[]",
           "operator": "configuration instructions",
-          "session": "session handling"
+          "session": "session handling",
+          "session_limits": "session lookup, logout, sign-in and outer IP budgets; response codes and rolling upgrade behavior"
         },
         "example": {
           "method": "passkeys"
@@ -445,6 +448,11 @@
         "request": {},
         "response": {
           "id": "user uuid"
+        },
+        "budget": "Fresh session verification. The source guard on each API allows 60 failed or outstanding lookups per connection-source IP in a fixed minute. Successful verification frees that slot even if the project quota subsequently returns 429. Admitted verified reads consume the configured project data quota shared with data requests and leave the sign-in budget available.",
+        "errors": {
+          "auth_rate_limited": "HTTP 429, Retry-After: 60. Source authentication lookup guard exhausted.",
+          "rate_limited": "HTTP 429, Retry-After: 60. Shared project quota or outer IP limit exhausted."
         }
       },
       {
@@ -454,6 +462,10 @@
         "request": {},
         "response": {
           "revoked": "boolean"
+        },
+        "budget": "Independent 60/min per connection-source IP per API replica, outside the project data quota. An admitted repeat with the same well-formed bearer token returns the same revoked=true response.",
+        "errors": {
+          "auth_rate_limited": "HTTP 429, Retry-After: 60. Source logout budget exhausted."
         }
       }
     ],

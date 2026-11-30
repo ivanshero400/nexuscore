@@ -3,7 +3,14 @@ package identity
 // guide is deliberately selective so an application generator can request a
 // single implementation recipe without retrieving credentials or unrelated APIs.
 func guide(method string) (any, error) {
-	g := map[string]any{"method": method, "base": "/v1/projects/{id}/auth/", "format": "application/json", "session": "Send access_token as Authorization: Bearer to project data routes. A session expires after 28800 seconds. GET me returns the user. POST logout revokes the session."}
+	g := map[string]any{"method": method, "base": "/v1/projects/{id}/auth/", "format": "application/json", "session": "Send access_token as Authorization: Bearer to project data routes. A session expires after 28800 seconds. GET me verifies the session on every request and returns the user. POST logout revokes it."}
+	g["session_limits"] = map[string]string{
+		"me":         "Per API replica and connection-source IP, a fixed minute allows 60 failed or outstanding lookups. Successful verification frees its slot even when the project later returns 429. An admitted verified read uses the shared project data quota and leaves sign-in capacity available.",
+		"logout":     "Separate 60/min per source IP per replica, outside the project data quota. An admitted repeat with the same well-formed token returns revoked=true.",
+		"other_auth": "All other auth actions share 60/min per source IP per replica across projects. The outer IP request limit still applies to every route.",
+		"throttling": "Source authentication limits return 429 auth_rate_limited. The project quota returns 429 rate_limited. Both budget responses carry Retry-After: 60. The outer limit can also return rate_limited. Wait before retrying a read. Reconcile state changes before an explicit retry.",
+		"upgrade":    "Older replicas continue applying their legacy shared auth budget to session checks and logout until upgraded.",
+	}
 	switch method {
 	case "email":
 		g["steps"] = []string{"POST register with email and a password of at least 12 characters; POST magic with only email for passwordless sign-in; POST recover with only email for account recovery.", "Read the token from the application link fragment and remove the fragment from browser history. On explicit user action POST verify with token; include the original password for registration or a new password for recovery.", "Use POST login with email and password after verified registration."}

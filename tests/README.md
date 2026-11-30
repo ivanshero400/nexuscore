@@ -420,3 +420,21 @@ The runner provisions two frozen projects on a fresh loopback PostgreSQL instanc
 At the second interruption, validation has finished. The fixture holds a table lock on the disposable receipt table and checks `pg_locks` and `pg_stat_activity` for the specific writer waiting on its receipt insert while holding an application table DDL lock. A surviving API reads the exact receipt while that writer is pending. After each interruption the runner checks the original function, row, revision, history and audit through HTTP.
 
 For the successful retry, two replicas receive identical copies of the original signed file. The fixture reads the receipt once while a writer is pending, then releases the table lock. It checks both responses, subsequent replay, the new column, the function result and the neighbour project. The reported retry duration includes the lock and observation time.
+
+### Session lookups and logout from a shared source
+
+From the repository root on Linux, use Python 3.10+, a Go toolchain matching `go.mod`, a local Docker daemon and a cached `postgres:17-alpine` image. Build the core from local source, or pass an existing executable with `--core`.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/session-core ./cmd/nexus
+python3 tests/run_session_budget.py --core .nexus/session-core --output .nexus/session-budget.json
+```
+
+The runner creates two frozen projects and verifies both accounts through a private mailbox on a separate setup replica. All measurements use one API process and one loopback source IP. It sends 72 authenticated session reads to one project, checks sign-in, logout and revocation in its neighbour, then idles for 61 seconds to let the fixed-minute windows expire. A three-request project quota tests that session and row reads share the budget and logout remains available. Each run includes the idle period.
+
+To record legacy behavior for comparison, point `--core` at an earlier local binary and choose a separate report file. `--baseline` records the observed outcomes without requiring the corrected budget checks to pass.
+
+```sh
+python3 tests/run_session_budget.py --core /absolute/path/to/previous/nexus --baseline --output .nexus/session-budget-baseline.json
+```

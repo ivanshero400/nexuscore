@@ -92,9 +92,9 @@ func same(a, b string) bool {
 	x, y := sha256.Sum256([]byte(a)), sha256.Sum256([]byte(b))
 	return subtle.ConstantTimeCompare(x[:], y[:]) == 1
 }
-func (a *API) allowed(key string, max int) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+
+// The caller holds a.mu while accessing the current fixed window.
+func (a *API) bucketLocked(key string) *bucket {
 	now := time.Now()
 	if a.limits == nil {
 		a.limits = map[string]*bucket{}
@@ -112,8 +112,80 @@ func (a *API) allowed(key string, max int) bool {
 		v = &bucket{start: now}
 		a.limits[key] = v
 	}
-	v.count++
-	return v.count <= max
+	return v
+}
+
+func (a *API) allowed(key string, max int) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	window := a.bucketLocked(key)
+	window.count++
+	return window.count <= max
+}
+
+func (a *API) reserveSessionLookup(ip string) *bucket {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	window := a.bucketLocked("session-lookup:" + ip)
+	if window.count >= 60 {
+		return nil
+	}
+	window.count++
+	return window
+}
+
+func (a *API) releaseSessionLookup(window *bucket) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	// A slow verification can finish after a new window has started.
+	window.count--
+}
+
+func (a *API) activeProjectBudget(ctx context.Context, id string) (int, error) {
+	var budget int
+	err := a.DB.Control.QueryRowContext(ctx, "SELECT rate_limit FROM nexus_control.projects WHERE id=$1 AND status='active'", id).Scan(&budget)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, absent
+	}
+	return budget, err
+}
+
+func (a *API) chargeProject(w http.ResponseWriter, id string, budget int) error {
+	if a.allowed("project:"+id, budget) {
+		return nil
+	}
+	a.metrics.recordRateLimit(id)
+	w.Header().Set("Retry-After", "60")
+	return fail(429, "rate_limited", "Project request budget exhausted.")
+}
+
+func authSourceLimit(w http.ResponseWriter) error {
+	w.Header().Set("Retry-After", "60")
+	return fail(429, "auth_rate_limited", "Try again later.")
+}
+
+func (a *API) sessionProfile(w http.ResponseWriter, r *http.Request, users *identity.Service, ip string) (any, error) {
+	window := a.reserveSessionLookup(ip)
+	if window == nil {
+		return nil, authSourceLimit(w)
+	}
+	start := time.Now()
+	id := r.PathValue("id")
+	budget, err := a.activeProjectBudget(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	user, err := users.Handle(w, r)
+	if err != nil {
+		return nil, err
+	}
+	// Only a session verified against this project's database frees its slot.
+	a.releaseSessionLookup(window)
+	if err = a.chargeProject(w, id, budget); err != nil {
+		return nil, err
+	}
+	a.observe(id, "GET /v1/projects/{id}/auth/me", start, nil)
+	return user, nil
 }
 func respond(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -199,20 +271,20 @@ func (a *API) Handler() http.Handler {
 	add("POST /v1/projects/{id}/approvals", root(a.approveRemoval))
 	add("POST /v1/projects/{id}/deployment-key", root(a.rotateDeploy))
 	add("POST /v1/release-trust", root(a.installTrust))
-	checkActive := func(ctx context.Context, id string) error {
-		var status string
-		e := a.DB.Control.QueryRowContext(ctx, "SELECT status FROM nexus_control.projects WHERE id=$1", id).Scan(&status)
-		if errors.Is(e, sql.ErrNoRows) || e == nil && status != "active" {
-			return absent
-		}
-		return e
-	}
 	authHandler := func(w http.ResponseWriter, r *http.Request) (any, error) {
 		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if !a.allowed("auth:"+ip, 60) {
-			return nil, fail(429, "auth_rate_limited", "Try again later.")
+		action := r.PathValue("action")
+		if r.Method == http.MethodGet && action == "me" {
+			return a.sessionProfile(w, r, users, ip)
 		}
-		if e := checkActive(r.Context(), r.PathValue("id")); e != nil {
+		source := "auth:"
+		if r.Method == http.MethodPost && action == "logout" {
+			source = "logout:"
+		}
+		if !a.allowed(source+ip, 60) {
+			return nil, authSourceLimit(w)
+		}
+		if _, e := a.activeProjectBudget(r.Context(), r.PathValue("id")); e != nil {
 			return nil, e
 		}
 		return users.Handle(w, r)
@@ -222,7 +294,7 @@ func (a *API) Handler() http.Handler {
 		if !a.allowed("payment-hook:"+ip, 120) {
 			return nil, fail(429, "rate_limited", "Provider callback rate limit exceeded.")
 		}
-		if e := checkActive(r.Context(), r.PathValue("id")); e != nil {
+		if _, e := a.activeProjectBudget(r.Context(), r.PathValue("id")); e != nil {
 			return nil, e
 		}
 		return a.paymentWebhook(r)
@@ -239,7 +311,7 @@ func (a *API) Handler() http.Handler {
 				if r.PathValue("resource") == "" && r.Pattern != "GET /v1/projects/{id}/schema" && r.Pattern != "GET /v1/projects/{id}/openapi" && r.Pattern != "POST /v1/projects/{id}/query" && r.Pattern != "GET /v1/projects/{id}/notifications" && r.Pattern != "POST /v1/projects/{id}/notifications/{notice}/read" {
 					return nil, forbidden
 				}
-				if e = checkActive(r.Context(), id); e != nil {
+				if c.Budget, e = a.activeProjectBudget(r.Context(), id); e != nil {
 					return nil, e
 				}
 				c.ID, e = users.Authenticate(r.Context(), id, token)
@@ -253,15 +325,8 @@ func (a *API) Handler() http.Handler {
 			if e != nil {
 				return nil, e
 			}
-			if c.Role == "user" {
-				if e = a.DB.Control.QueryRowContext(r.Context(), "SELECT rate_limit FROM nexus_control.projects WHERE id=$1", id).Scan(&c.Budget); e != nil {
-					return nil, e
-				}
-			}
-			if !a.allowed("project:"+id, c.Budget) {
-				a.metrics.recordRateLimit(id)
-				w.Header().Set("Retry-After", "60")
-				return nil, fail(429, "rate_limited", "Project request budget exhausted.")
+			if e = a.chargeProject(w, id, c.Budget); e != nil {
+				return nil, e
 			}
 			start := time.Now()
 			v, err := fn(r, c)
