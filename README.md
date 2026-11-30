@@ -2,7 +2,7 @@
 
 NexusCore is a self-hosted backend kernel for applications, dashboards and AI clients. One versioned project definition drives native PostgreSQL tables, authorization, HTTP APIs, OpenAPI, workflows and optional isolated functions. The core runs independently of every UI and AI provider.
 
-[دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt)
+[دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
 
 ## Start on a clean Linux host
 
@@ -22,7 +22,7 @@ PostgreSQL has no host port. Compose publishes the kernel on loopback. `docker c
 
 ## Connect an independent application
 
-1. A trusted operator uses `POST /v1/projects` with the instance's admin bearer and a JSON object such as `{"name":"Books"}`. Save the returned project ID, editor key and independent deployment key in server-side storage.
+1. A trusted operator uses `POST /v1/projects` with the instance's admin bearer and a JSON object such as `{"name":"Books"}`. Save the returned project ID, editor key and independent deployment key in server-side storage. For recoverable creation, send a unique `Idempotency-Key` and replay it with the original name after a lost response. The same active project and original credentials are returned. Changing the name gives HTTP 409. After archival, key revocation or root credential rotation, a replay returns the project ID and `credentials_available: false`.
 2. An editor retrieves `GET /v1/projects/{id}/schema` and sends the desired complete definition with its base revision to `POST /v1/projects/{id}/schema/plan`. In development the database validates the migration under a savepoint. Review the returned changes, then send the same body to `POST /v1/projects/{id}/schema`.
 3. Use `GET /v1/projects/{id}/schema?resource=products&fields=sku,title` to fetch only the selected field definitions. A record request such as `GET /v1/projects/{id}/data/products?fields=sku,title&limit=20` returns only selected values. Obtain the project's generated contract at `/openapi` under the same project prefix.
 4. Assign a limited key to a backend integration, or use the project's auth flow and a user session in a browser. An owner-scoped resource uses `owner_field` on a required UUID field. Set `NEXUS_CORS_ORIGINS` on the server to the exact trusted web origins when using a separate frontend.
@@ -59,12 +59,14 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 | Task | Guide |
 |---|---|
 | Install from a clean host in Arabic | [Installation](docs/install-ar.md) |
-| Design typed fields, keys and relations | [Schema](docs/schema.md) |
+| Design typed fields, keys and relations | [Schema](docs/schema.md) · [Scoped queries and cursor pages](docs/query.md) |
+| Compile and apply a project definition from the command line | [nexusctl](docs/cli.md) |
 | Connect a dashboard, agent or application | [Console](dashboard/README.md) · [MCP](mcp/README.md) · [SDKs](sdk/README.md) |
 | Configure passwordless login and social providers | [Identity](docs/auth.md) |
 | Deploy signed changes and rotate trusted signers | [Releases](docs/releases.md) |
 | Back up the dedicated cluster or move one project | [Backup and restoration](docs/backup.md) · [Transfer](docs/transfer.md) |
 | Run application logic and side effects | [Workflows](docs/workflows.md) · [Triggers and schedules](docs/automation.md) · [WASM](docs/worker.md) · [Jobs and webhooks](docs/jobs.md) |
-| Store attachments and integration credentials | [Files](docs/files.md) · [Vault](docs/vault.md) |
+| Store attachments, cache values and integration credentials | [Files](docs/files.md) · [Project cache](docs/cache.md) · [Vault](docs/vault.md) |
+| Notify a signed-in user or send transactional email | [Notifications and SMTP](docs/notifications.md) |
 | Verify payment status and refunds | [Payment integrations](docs/integrations.md) |
 | Reproduce acceptance and performance checks | [Tests](tests/README.md) · [Measurements](reports/verification.md) · [Installation drill](reports/install.md) |

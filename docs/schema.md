@@ -51,3 +51,15 @@ Keep surviving resources and fields unchanged in a removal revision. Use explici
 4. The approval expires after 30 minutes. It is valid only for that project, mode, base version and target definition. A successful migration consumes it inside the same transaction as native DDL and version publication. Retrying an already-applied signed release returns its original receipt. Failure preserves the prior schema and an unexpired approval can be retried.
 
 The platform administrator credential represents the operator who explicitly confirms data loss. Keep it outside client applications and routine agent sessions. Take a fresh preview after freezing, since an approval issued in development does not transfer to production. Remove or revise dependent workflows, policies and other definitions in a separate revision before requesting the removal.
+
+## Compound indexes and uniqueness
+
+Declare up to sixteen named compound indexes per resource. The following declaration on a follow resource uses a native PostgreSQL unique constraint to allow each follower/followed pair exactly once.
+
+```json
+{"indexes":[{"name":"follow_pair","fields":["follower_id","followed_id"],"unique":true}]}
+```
+
+Use two to eight distinct fields in B-tree order. For a non-unique lookup index, omit `unique`. PostgreSQL's ordinary unique semantics allow repeated null values; mark each component required when absence must be impossible. Adding a constraint to populated data checks existing rows and returns a conflict if they contain duplicate pairs. The migration then rolls back.
+
+An existing index can follow stable-ID table and field renames. Update its declared field names in the same revision and retain the index name and column order. Changing the fields or uniqueness of a retained index requires an explicit migration. When an approved removal drops a column, its preview includes the names of the dependent compound indexes PostgreSQL will drop with it.

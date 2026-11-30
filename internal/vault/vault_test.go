@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,5 +147,26 @@ func TestPostgresVault(t *testing.T) {
 	}
 	if _, ok, e := v.Lookup(ctx, a, "STRIPE_KEY"); e != nil || ok {
 		t.Fatal("deleted credential active")
+	}
+}
+
+func TestStartupDiagnosticsAreActionableAndRedacted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "private-file-name")
+	_, e := loadKey(path)
+	if !errors.Is(e, ErrMasterKey) || StartupMessage(e) != StartupMessage(errKeyPath) {
+		t.Fatal("unreadable file diagnostic missing")
+	}
+	if e = os.WriteFile(path, []byte("sensitive-test-marker"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	_, e = loadKey(path)
+	if !errors.Is(e, errKeyFormat) {
+		t.Fatal("invalid encoding diagnostic missing")
+	}
+	if msg := StartupMessage(e); strings.Contains(msg, "sensitive-test-marker") || strings.Contains(msg, path) || !strings.Contains(msg, "hexadecimal") {
+		t.Fatal("unsafe or ambiguous format error")
+	}
+	if msg := StartupMessage(errors.New("sensitive-test-marker")); strings.Contains(msg, "sensitive-test-marker") || !strings.Contains(msg, "database") {
+		t.Fatal("unsafe database error")
 	}
 }

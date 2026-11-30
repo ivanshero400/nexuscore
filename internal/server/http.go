@@ -51,7 +51,7 @@ func fail(status int, code, msg string) error { return &fault{status, code, msg}
 var forbidden = fail(403, "forbidden", "This credential does not grant the requested operation.")
 var invalid = fail(400, "invalid_request", "Check the request body and parameters.")
 var absent = fail(404, "not_found", "The requested resource is unavailable.")
-var roleName = regexp.MustCompile(`^(operation|function|queue|role):[a-z][a-z0-9_]{0,47}$`)
+var roleName = regexp.MustCompile(`^(operation|function|queue|role|cache):[a-z][a-z0-9_]{0,47}$`)
 
 func strict(r *http.Request, out any) error {
 	if r.Body == nil {
@@ -168,7 +168,7 @@ func (a *API) Handler() http.Handler {
 		return map[string]string{"status": "ok"}, nil
 	})
 	add("GET /v1/capabilities", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return map[string]any{"name": "NexusCore", "api_version": "v1", "schema": "/v1/projects/{id}/schema", "instructions": "/v1/integrations/{provider}/instructions", "guides": "/v1/guides/index", "project_features": []string{"plan", "approved_removals", "triggers", "schedules", "apply", "freeze", "signed_release", "project_transfer", "relationship_query", "records", "policies", "metrics", "events", "functions", "operations", "audit", "keys", "versions", "openapi", "batch", "files", "s3_attachment_mirror", "task_queue", "scheduled_jobs", "signed_outgoing_webhooks", "payment_event_reconciliation", "owner_scoped_sessions", "text_search"}, "integrations": integrations.List()}, nil
+		return map[string]any{"name": "NexusCore", "api_version": "v1", "schema": "/v1/projects/{id}/schema", "instructions": "/v1/integrations/{provider}/instructions", "guides": "/v1/guides/index", "project_features": []string{"plan", "approved_removals", "ttl_cache", "triggers", "schedules", "apply", "freeze", "signed_release", "project_transfer", "relationship_query", "records", "policies", "metrics", "events", "functions", "operations", "audit", "keys", "versions", "openapi", "batch", "files", "s3_attachment_mirror", "task_queue", "scheduled_jobs", "personal_notifications", "smtp_notifications", "signed_outgoing_webhooks", "payment_event_reconciliation", "owner_scoped_sessions", "text_search"}, "integrations": integrations.List()}, nil
 	})
 	add("GET /v1/integrations/{provider}/instructions", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		v, ok := integrations.Describe(r.PathValue("provider"))
@@ -230,7 +230,7 @@ func (a *API) Handler() http.Handler {
 			token := bearer(r)
 			id := r.PathValue("id")
 			if strings.HasPrefix(token, "nu_") {
-				if r.PathValue("resource") == "" && r.Pattern != "GET /v1/projects/{id}/schema" && r.Pattern != "GET /v1/projects/{id}/openapi" && r.Pattern != "POST /v1/projects/{id}/query" {
+				if r.PathValue("resource") == "" && r.Pattern != "GET /v1/projects/{id}/schema" && r.Pattern != "GET /v1/projects/{id}/openapi" && r.Pattern != "POST /v1/projects/{id}/query" && r.Pattern != "GET /v1/projects/{id}/notifications" && r.Pattern != "POST /v1/projects/{id}/notifications/{notice}/read" {
 					return nil, forbidden
 				}
 				if e = checkActive(r.Context(), id); e != nil {
@@ -266,7 +266,9 @@ func (a *API) Handler() http.Handler {
 		p string
 		h projectEndpoint
 	}{
-		{"GET /secrets", a.secrets}, {"PUT /secrets/{name}", a.secrets}, {"DELETE /secrets/{name}", a.secrets}, {"POST /schema/removals/plan", a.removalEndpoint}, {"POST /schema/removals/apply", a.removalEndpoint},
+		{"GET /secrets", a.secrets}, {"PUT /secrets/{name}", a.secrets}, {"DELETE /secrets/{name}", a.secrets}, {"GET /cache/{namespace}/{key}", a.cacheEndpoint}, {"PUT /cache/{namespace}/{key}", a.cacheEndpoint}, {"DELETE /cache/{namespace}/{key}", a.cacheEndpoint},
+		{"POST /schema/removals/plan", a.removalEndpoint}, {"POST /schema/removals/apply", a.removalEndpoint},
+		{"POST /notifications", a.noticeEndpoint}, {"GET /notifications", a.noticeEndpoint}, {"POST /notifications/{notice}/read", a.noticeEndpoint},
 		{"POST /jobs", a.jobsEndpoint}, {"GET /jobs/{job}", a.jobsEndpoint}, {"POST /jobs/claim", a.jobsEndpoint}, {"POST /jobs/{job}/{action}", a.jobsEndpoint},
 		{"POST /schedules/tick", a.tick}, {"GET /metrics", a.projectMetrics}, {"GET /events", a.events}, {"POST /query", a.queryRecords}, {"GET /export", a.exportProject}, {"POST /import", a.importProject}, {"POST /functions/{name}", a.functionEndpoint}, {"POST /files/{object}/s3/{action}", a.mirrorEndpoint}, {"POST /files", a.filesEndpoint}, {"GET /files", a.filesEndpoint}, {"GET /files/{object}", a.filesEndpoint}, {"DELETE /files/{object}", a.filesEndpoint}, {"POST /batch", a.batch}, {"GET /versions/{version}", a.version}, {"GET /schema", a.schema}, {"POST /schema", a.change}, {"POST /schema/plan", a.change}, {"POST /freeze", a.freeze}, {"POST /releases", a.release}, {"GET /versions", a.history}, {"GET /audit", a.history}, {"GET /openapi", a.openapi}, {"POST /keys", a.keys}, {"GET /keys", a.keys}, {"DELETE /keys/{key}", a.keys},
 		{"POST /operations/{op}", a.data}, {"POST /integrations/{provider}/{op}", a.integration},
@@ -327,9 +329,27 @@ func (a *API) create(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if b.Name == "" || len(b.Name) > 120 {
 		return nil, invalid
 	}
-	p, k, d, e := a.DB.Create(r.Context(), b.Name)
+	var idem string
+	if values := r.Header.Values("Idempotency-Key"); len(values) > 0 {
+		if len(values) != 1 || len(values[0]) == 0 || len(values[0]) > 128 {
+			return nil, invalid
+		}
+		for _, c := range values[0] {
+			if c < '!' || c > '~' {
+				return nil, invalid
+			}
+		}
+		idem = values[0]
+	}
+	p, k, d, e := a.DB.CreateWithKey(r.Context(), b.Name, idem, a.Root)
+	if errors.Is(e, store.ErrCreationConflict) {
+		return nil, fail(409, "idempotency_conflict", "This key was used to create a project with another name.")
+	}
 	if e != nil {
 		return nil, e
+	}
+	if k == "" || d == "" {
+		return map[string]any{"id": p.ID, "name": p.Name, "credentials_available": false}, nil
 	}
 	return map[string]any{"id": p.ID, "name": p.Name, "key": k, "deploy_key": d}, nil
 }

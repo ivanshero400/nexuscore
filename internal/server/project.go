@@ -97,6 +97,7 @@ func visible(s state, role, resource string) (state, error) {
 		}
 		if role != "editor" && role != "deploy" {
 			res.OwnerField = ""
+			res.Indexes = nil
 		}
 		res.Fields = fields
 		out = append(out, res)
@@ -141,6 +142,7 @@ func (a *API) schema(r *http.Request, c store.Credential) (any, error) {
 			return nil, invalid
 		}
 		v.Spec.Resources[0].Fields = fields
+		v.Spec.Resources[0].Indexes = nil
 		return v, nil
 	})
 }

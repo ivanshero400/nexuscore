@@ -58,7 +58,8 @@
       "schemas",
       "permissions",
       "auth",
-      "metrics"
+      "metrics",
+      "cli"
     ],
     "setup": [
       "On a Linux host with Docker Engine, Docker Compose and OpenSSL, run commands from the repository root.",
@@ -900,6 +901,141 @@
     "related": [
       "schemas",
       "releases"
+    ]
+  },
+  "cache": {
+    "title": "Store and conditionally update short-lived JSON values",
+    "security": [
+      "Use an editor credential or a cache:<namespace> key for one project. Keep namespace credentials in a trusted application.",
+      "TTL ranges from 1 to 86400 seconds, with 16 KiB per value and project totals of 4096 live entries and 8 MiB. Portable project export excludes cached data."
+    ],
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/v1/projects/{id}/cache/{namespace}/{key}",
+        "credential": "editor or cache:<namespace>",
+        "request": {
+          "value": "any JSON value",
+          "ttl_seconds": "integer",
+          "if_version": "optional: absent to create only, or version from a previous read"
+        },
+        "example": {
+          "value": {
+            "amount": "12.50"
+          },
+          "ttl_seconds": 300,
+          "if_version": "absent"
+        },
+        "response": {
+          "value": "JSON",
+          "version": "opaque string",
+          "expires_at": "timestamp"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/cache/{namespace}/{key}",
+        "credential": "editor or cache:<namespace>",
+        "response": {
+          "value": "JSON",
+          "version": "opaque string",
+          "expires_at": "timestamp"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/projects/{id}/cache/{namespace}/{key}?if_version={version}",
+        "credential": "editor or cache:<namespace>",
+        "response": {
+          "deleted": true
+        }
+      }
+    ],
+    "related": [
+      "permissions",
+      "transfer"
+    ]
+  },
+  "cli": {
+    "title": "Compile JSON or YAML and generate a revision-bound offline release manifest",
+    "setup": [
+      "nexusctl compile products.yaml",
+      "nexusctl guide schemas",
+      "nexusctl plan products.yaml",
+      "nexusctl apply -base N products.yaml",
+      "nexusctl schema products",
+      "nexusctl manifest -out manifest.json -ttl 24h products-next.yaml",
+      "nexus-sign sign -private release.key -manifest manifest.json -out release.json"
+    ],
+    "security": [
+      "Replace N with the reviewed base revision. Set NEXUS_URL, NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY for the authorized target. Keep private signing material on the offline signer.",
+      "The manifest command requires the frozen target and reads the installed revision, digest and release_target before creating a new private file."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema",
+        "credential": "authorized project reader/editor/deployer",
+        "request": {},
+        "response": {
+          "version": "integer",
+          "mode": "string",
+          "release_target": "environment",
+          "digest": "base fingerprint",
+          "spec": "authorized schema"
+        }
+      }
+    ],
+    "related": [
+      "schemas",
+      "releases",
+      "first-run"
+    ]
+  },
+  "notifications": {
+    "title": "Send a private notification and optional email",
+    "security": [
+      "The project editor supplies a recipient user ID; a browser reads its inbox with its own session.",
+      "Optional delivery uses the identity email and the reserved notification_email queue. Enable nexus-notify with a verified TLS relay."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/notifications",
+        "credential": "project editor",
+        "headers": {
+          "Idempotency-Key": "stable operation key"
+        },
+        "request": {
+          "user_id": "recipient UUID",
+          "title": "Order ready",
+          "body": "Collect your order.",
+          "email": false
+        },
+        "response": {
+          "id": "notice UUID",
+          "created_at": "timestamp"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/notifications?limit=20",
+        "credential": "user session",
+        "request": {},
+        "response": {
+          "items": "Notice[]",
+          "next_cursor": "optional UUID"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/notifications/{notice}/read",
+        "credential": "user session",
+        "request": null,
+        "response": {
+          "read_at": "timestamp"
+        }
+      }
     ]
   }
 }

@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,9 +16,9 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"nexuscore/internal/jobclient"
 	"os"
 	"os/signal"
-	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,19 +26,14 @@ import (
 )
 
 var errDelivery = errors.New("webhook or queue request failed")
-var deliveryID = regexp.MustCompile(`^[0-9a-f]{32}$`)
-var projectID = regexp.MustCompile(`^[0-9a-f]{24}$`)
 
 type worker struct {
-	core, webhook, token string
-	key                  []byte
-	api, destination     *http.Client
+	webhook     string
+	key         []byte
+	destination *http.Client
+	queue       *jobclient.Client
 }
-type delivery struct {
-	ID      string          `json:"id"`
-	Lease   string          `json:"lease"`
-	Payload json.RawMessage `json:"payload"`
-}
+type delivery = jobclient.Delivery
 
 func signature(secret []byte, ts, id string, body []byte) string {
 	m := hmac.New(sha256.New, secret)
@@ -113,10 +107,9 @@ func deliveryClient(target *url.URL, local bool) *http.Client {
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func load() (*worker, error) {
-	project, token := os.Getenv("NEXUS_PROJECT_ID"), os.Getenv("NEXUS_QUEUE_KEY")
-	base, err := endpoint(os.Getenv("NEXUS_URL"), true)
-	if err != nil || base.Path != "" && base.Path != "/" || base.RawQuery != "" || !projectID.MatchString(project) || len(token) != 43 {
-		return nil, errDelivery
+	client, err := jobclient.FromEnvironment()
+	if err != nil {
+		return nil, err
 	}
 	local := os.Getenv("NEXUS_WEBHOOK_LOCAL_TEST") == "true"
 	target, err := endpoint(os.Getenv("NEXUS_WEBHOOK_URL"), local)
@@ -127,40 +120,7 @@ func load() (*worker, error) {
 	if err != nil || len(key) < 32 || len(key) > 128 {
 		return nil, errDelivery
 	}
-	return &worker{
-		core: strings.TrimSuffix(base.String(), "/") + "/v1/projects/" + project + "/jobs", webhook: target.String(), token: token, key: key,
-		api: &http.Client{Timeout: 8 * time.Second, CheckRedirect: noRedirect}, destination: deliveryClient(target, local),
-	}, nil
-}
-
-func (w *worker) queue(ctx context.Context, path string, body any, out any) error {
-	b, err := json.Marshal(body)
-	if err != nil {
-		return errDelivery
-	}
-	req, err := http.NewRequestWithContext(ctx, "POST", w.core+path, bytes.NewReader(b))
-	if err != nil {
-		return errDelivery
-	}
-	req.Header.Set("Authorization", "Bearer "+w.token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := w.api.Do(req)
-	if err != nil {
-		return errDelivery
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return errDelivery
-	}
-	const max = 64 << 10
-	data, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
-	if err != nil || len(data) > max {
-		return errDelivery
-	}
-	if out != nil && json.Unmarshal(data, out) != nil {
-		return errDelivery
-	}
-	return nil
+	return &worker{webhook: target.String(), key: key, destination: deliveryClient(target, local), queue: client}, nil
 }
 
 func (w *worker) deliver(ctx context.Context, job delivery) bool {
@@ -182,27 +142,6 @@ func (w *worker) deliver(ctx context.Context, job delivery) bool {
 	return res.StatusCode >= 200 && res.StatusCode < 300
 }
 
-func (w *worker) once(ctx context.Context) (bool, error) {
-	var envelope struct {
-		Job *delivery `json:"job"`
-	}
-	if err := w.queue(ctx, "/claim", map[string]string{"channel": "webhook"}, &envelope); err != nil {
-		return false, err
-	}
-	if envelope.Job == nil {
-		return false, nil
-	}
-	job := *envelope.Job
-	if !deliveryID.MatchString(job.ID) || len(job.Lease) != 64 || !json.Valid(job.Payload) {
-		return false, errDelivery
-	}
-	action := "fail"
-	if w.deliver(ctx, job) {
-		action = "ack"
-	}
-	return true, w.queue(ctx, "/"+job.ID+"/"+action, map[string]string{"channel": "webhook", "lease": job.Lease}, nil)
-}
-
 func main() {
 	w, err := load()
 	if err != nil {
@@ -210,18 +149,5 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	for ctx.Err() == nil {
-		active, err := w.once(ctx)
-		if err != nil && ctx.Err() == nil {
-			fmt.Fprintln(os.Stderr, "webhook worker could not complete a queue operation")
-		}
-		if active && err == nil {
-			continue
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(2 * time.Second):
-		}
-	}
+	w.queue.Run(ctx, "webhook", w.deliver, func() { fmt.Fprintln(os.Stderr, "webhook worker could not complete a queue operation") })
 }

@@ -1,0 +1,63 @@
+{
+  "release": "v0.1.0-rc.1",
+  "gate": "local_self_hosted",
+  "date_utc": "2026-11-30",
+  "postgres_major": 17,
+  "go": "1.26.11",
+  "executed_architectures": [
+    "linux/amd64"
+  ],
+  "cross_compiled": [
+    "linux/arm64"
+  ],
+  "verified": [
+    "compose_install_and_recreation",
+    "five_http_demo_apps",
+    "postgres_role_and_project_isolation",
+    "crud_and_policy_enforcement",
+    "mcp_stdio",
+    "desktop_mobile_browser",
+    "signed_release_and_replay",
+    "staging_target_binding",
+    "offline_signer_rotation",
+    "operator_approved_removals",
+    "restored_frozen_project_with_original_key",
+    "portable_transfer",
+    "postgres_race_suite",
+    "go_vet",
+    "go_mod_verify",
+    "govulncheck",
+    "payment_and_identity_local_protocols",
+    "signed_io_and_smtp_workers",
+    "frozen_project_load"
+  ],
+  "external_provider_accounts_used": false,
+  "public_deployment": false,
+  "reports": [
+    "security.md",
+    "install.md",
+    "recovery.md",
+    "verification.md",
+    "load-release.json",
+    "load-final-binary.json",
+    "discovery.json"
+  ],
+  "executable_sha256": {
+    "amd64": {
+      "nexus": "20bd76f0f73dd744c88c20662d6d4905c0e96323da811bc98e07dab98a79d50b",
+      "nexus-notify": "274da8c0e60f4c464705735f545bde613b6394be8bcb46d39003378d56639318",
+      "nexus-sign": "e9a8ba3e12f427fb694162f918c22ab168297fe0a27af69e2dc31751c1676b47",
+      "nexus-webhook": "3074cd868d764a58cff7c8a34bb1d40466e83ee0e3d41143705f60950ebaa69d",
+      "nexus-worker": "09e3c0a8fc89e8fd05c1547f354086adaf0e55e758a8c5a7f11e8440ce747604",
+      "nexusctl": "ecffa8a8392cd6a9a6febd72389755a3f612467e44ab3d2e29e33cb3bd99323e"
+    },
+    "arm64": {
+      "nexus": "c0ee62f9d14e354bb12b54cae8f1cc43f6f80e5a7921613c7b236e2e8d070f2f",
+      "nexus-notify": "98933823cb2a53dcef6c92720e2804ebfc49c80540c2392c06ca1250fdebac7f",
+      "nexus-sign": "fe7418913beddad332651dde481125dfc58f0be20409229ba835a5027f27aea0",
+      "nexus-webhook": "12d1b7be25b3c93cdc451d8dde5e8e1569c4b0afe95c540cef75965ee1535f68",
+      "nexus-worker": "0ca2eb04e7f338da99dc0a08274d4acf53358b6e3177312894cc2a5f6b2a2fec",
+      "nexusctl": "37496df54becf453a6e9c23eb53b837ef18375718adf9e3722d6cfc3440dc52f"
+    }
+  }
+}

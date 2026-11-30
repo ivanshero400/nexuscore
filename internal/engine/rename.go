@@ -93,6 +93,7 @@ func align(old, next Spec) (alignment, error) {
 		}
 		nf := fieldIndex(n)
 		mapped := r
+		mapped.Indexes = alignIndexes(r.Indexes, names)
 		mapped.Name = n.Name
 		mapped.ID = n.ID
 		mapped.OwnerField = names[r.OwnerField]

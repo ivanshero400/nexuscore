@@ -43,7 +43,7 @@ func main() {
 	defer db.Close()
 	secrets, e := vault.Open(ctx, db.Control, os.Getenv("NEXUS_VAULT_KEY_FILE"))
 	if e != nil {
-		log.Fatalf("vault initialization failed (%T)", e)
+		log.Fatalf("vault initialization failed: %s", vault.StartupMessage(e))
 	}
 	addr := os.Getenv("NEXUS_LISTEN")
 	if addr == "" {

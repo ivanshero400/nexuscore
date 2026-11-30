@@ -38,3 +38,7 @@ Read a representative tenant table and exercise a project API key against an iso
 ## Verified recovery drill
 
 A local Docker drill created a dedicated PostgreSQL 17 Alpine source cluster containing a database, a login role, a table, a row and a SELECT grant. The backup had mode 0600, and a second backup to the same path failed with the original digest intact. A separate fresh volume accepted the restore. The restored login could read its granted row, the original administrator password authenticated over TCP, the temporary bootstrap role had login disabled and no password, and the recovery container had zero published ports.
+
+Installations using the vault must retain the original master key separately. Record the current signer-trust generation and revoked signers outside the cluster; after restoring an old backup, reconcile it against that inventory before permitting deployments. Restore external provider configurations and recheck queued third-party side effects against provider records before resuming workers.
+
+The full application drill in `tests/recovery.py` exercises the original project credentials, frozen schema, related rows and attachment through a rebuilt core connected only to the restored cluster. [Recorded verification](../reports/recovery.md)

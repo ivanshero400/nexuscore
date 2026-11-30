@@ -25,3 +25,6 @@ ALTER TABLE nexus_control.projects ADD COLUMN IF NOT EXISTS family text;
 ALTER TABLE nexus_control.projects ADD COLUMN IF NOT EXISTS environment text NOT NULL DEFAULT 'primary';
 UPDATE nexus_control.projects SET family=id WHERE family IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS projects_family_env ON nexus_control.projects(family,environment);
+ALTER TABLE nexus_control.projects ADD COLUMN IF NOT EXISTS creation_key_digest bytea;
+ALTER TABLE nexus_control.projects ADD COLUMN IF NOT EXISTS creation_name text;
+CREATE UNIQUE INDEX IF NOT EXISTS project_creation_key ON nexus_control.projects(creation_key_digest) WHERE creation_key_digest IS NOT NULL;

@@ -9,6 +9,7 @@ COPY internal ./internal
 RUN go build -trimpath -ldflags="-s -w" -o /out/nexus ./cmd/nexus && \
     go build -trimpath -ldflags="-s -w" -o /out/nexusctl ./cmd/nexusctl && \
     go build -trimpath -ldflags="-s -w" -o /out/nexus-sign ./cmd/nexus-sign && \
+    go build -trimpath -ldflags="-s -w" -o /out/nexus-notify ./cmd/nexus-notify && \
     go build -trimpath -ldflags="-s -w" -o /out/nexus-webhook ./cmd/nexus-webhook && \
     go build -trimpath -ldflags="-s -w" -o /out/nexus-worker ./cmd/nexus-worker
 FROM alpine:3.23

@@ -9,17 +9,19 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
 
 // Removal describes the schema object and data an approved revision will delete.
 type Removal struct {
-	Kind       string `json:"kind"`
-	Resource   string `json:"resource"`
-	Field      string `json:"field,omitempty"`
-	ResourceID string `json:"resource_id,omitempty"`
-	FieldID    string `json:"field_id,omitempty"`
+	DependentIndexes []string `json:"dependent_indexes,omitempty"`
+	Kind             string   `json:"kind"`
+	Resource         string   `json:"resource"`
+	Field            string   `json:"field,omitempty"`
+	ResourceID       string   `json:"resource_id,omitempty"`
+	FieldID          string   `json:"field_id,omitempty"`
 }
 
 type RemovalPreview struct {
@@ -50,10 +52,30 @@ func RemovalPlan(old, next Spec) (RemovalPreview, error) {
 		if len(prior.Fields) > 0 && r.Fields == nil {
 			return preview, invalid(r.Name+".fields", "Explicitly list retained fields, using [] to remove them all.")
 		}
+		// Dropping a column also drops its native dependent indexes. All
+		// indexes on surviving columns must remain byte-for-byte equivalent.
+		remainingFields := fieldIndex(r)
+		var retainedIndexes []Index
+		for _, ix := range prior.Indexes {
+			keep := true
+			for _, f := range ix.Fields {
+				if _, ok := remainingFields[f]; !ok && f != "id" {
+					keep = false
+					break
+				}
+			}
+			if keep {
+				retainedIndexes = append(retainedIndexes, ix)
+			}
+		}
+		prior.Indexes = retainedIndexes
 		previousFields := fieldIndex(prior)
 		prior.Fields = nil
 		metadata := r
 		metadata.Fields = nil
+		if len(metadata.Indexes) == 0 {
+			metadata.Indexes = nil
+		}
 		if !reflect.DeepEqual(prior, metadata) {
 			return preview, unsafe(r.Name)
 		}
@@ -74,7 +96,14 @@ func RemovalPlan(old, next Spec) (RemovalPreview, error) {
 		fields := fieldIndex(retained)
 		for _, f := range r.Fields {
 			if _, keep := fields[f.Name]; !keep {
-				removals = append(removals, Removal{Kind: "field", Resource: r.Name, Field: f.Name, ResourceID: r.ID, FieldID: f.ID})
+				var indexes []string
+				for _, ix := range r.Indexes {
+					if slices.Contains(ix.Fields, f.Name) {
+						indexes = append(indexes, ix.Name)
+					}
+				}
+				sort.Strings(indexes)
+				removals = append(removals, Removal{Kind: "field", Resource: r.Name, Field: f.Name, ResourceID: r.ID, FieldID: f.ID, DependentIndexes: indexes})
 			}
 		}
 	}

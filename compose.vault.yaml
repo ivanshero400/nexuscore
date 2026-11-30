@@ -1,0 +1,30 @@
+# Optional for operators using the encrypted credential API. Keep the original
+# .nexus/vault.key separately from every database backup.
+services:
+  vault-init:
+    image: alpine:3.23
+    network_mode: none
+    read_only: true
+    volumes:
+      - ./.nexus/vault.key:/input/key:ro
+      - vaultkey:/private
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        cp /input/key /private/key.next
+        chmod 0400 /private/key.next
+        chown 65532:65532 /private/key.next
+        mv -f /private/key.next /private/key
+    restart: "no"
+  core:
+    environment:
+      NEXUS_VAULT_KEY_FILE: /run/vault/key
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
+    volumes:
+      - vaultkey:/run/vault:ro
+volumes:
+  vaultkey:

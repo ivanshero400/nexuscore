@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Recover a frozen NexusCore project with the shipped scripts on private Docker networks."""
+import argparse
+import hashlib
+import base64
+import json
+import os
+import re
+import secrets
+import stat
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def cmd(args, *, env=None, data=None, checked=True):
+    return subprocess.run(args, cwd=ROOT, env=env, input=data,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=checked)
+
+
+# The test client runs inside the core's isolated network namespace. Requests,
+# including credentials and fixture bytes, enter via stdin of docker exec.
+CLIENT = r"""
+package main
+import ("bytes";"encoding/json";"fmt";"io";"net/http";"os";"time")
+func main() {
+  var in struct{Method,Path,Key,Type string; Data []byte}
+  if err:=json.NewDecoder(os.Stdin).Decode(&in); err!=nil{panic(err)}
+  req,err:=http.NewRequest(in.Method,"http://127.0.0.1:8080"+in.Path,bytes.NewReader(in.Data));if err!=nil{panic(err)}
+  if in.Key!=""{req.Header.Set("Authorization","Bearer "+in.Key)}
+  req.Header.Set("Content-Type",in.Type)
+  client:=&http.Client{Timeout:20*time.Second}
+  res,err:=client.Do(req);if err!=nil{panic(err)}
+  defer res.Body.Close()
+  fmt.Println(res.StatusCode)
+  if _,err=io.Copy(os.Stdout,res.Body);err!=nil{panic(err)}
+}
+"""
+
+
+class Client:
+    def __init__(self, container):
+        self.container = container
+
+    def raw(self, method, path, key=None, data=b"", content_type="application/json"):
+        request = {"method": method, "path": path, "key": key or "", "type": content_type,
+                   "data": base64.b64encode(data).decode()}
+        proc = cmd(["docker", "exec", "-i", self.container, "/run/test-client"], data=json.dumps(request).encode())
+        status, _, raw = proc.stdout.partition(b"\n")
+        return int(status), raw
+
+    def call(self, method, path, key=None, data=None, expected=200):
+        body = b"" if data is None else json.dumps(data).encode()
+        status, raw = self.raw(method, path, key, body)
+        if status != expected:
+            raise AssertionError(f"{method} {path} returned {status}, expected {expected}")
+        return json.loads(raw)
+
+
+def run(go):
+    suffix = secrets.token_hex(8)
+    source = "nexus-recovery-check-" + suffix
+    pwd, admin = secrets.token_hex(32), secrets.token_hex(32)
+    template = ROOT / "ops/restore.compose.yaml"
+    env = {**os.environ, "NEXUS_RESTORE_USER": "postgres", "NEXUS_RESTORE_PASSWORD": pwd,
+           "COMPOSE_FILE": str(template), "COMPOSE_PROJECT_NAME": source}
+    compose = ["docker", "compose", "-p", source, "-f", str(template)]
+    projects = [source]
+    apps = []
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        key = folder / "release.pub"
+        signer = folder / "nexus-sign"
+        build_env = {**os.environ, "CGO_ENABLED":"0", "GOOS":"linux", "GOPROXY":"off"}
+        (folder/"client.go").write_text(CLIENT)
+        cmd([go, "build", "-trimpath", "-o", folder/"client", folder/"client.go"], env=build_env)
+        (folder/"client").chmod(0o555)
+        cmd([go, "build", "-trimpath", "-o", signer, "./cmd/nexus-sign"], env=build_env)
+        cmd([signer, "keygen", "-private", folder/"offline.key", "-public", key])
+        key.chmod(0o444)
+
+        def start_core(project, label):
+            core = f"nexus-recovery-{label}-{suffix}"
+            binary = folder / label
+            subprocess.run([go, "build", "-trimpath", "-o", binary, "./cmd/nexus"], env=build_env, cwd=ROOT, check=True)
+            binary.chmod(0o555)
+            net = project + "_isolated"
+            assert cmd(["docker", "network", "inspect", "--format", "{{.Internal}}", net]).stdout.strip() == b"true"
+            settings = {**env, "NEXUS_DATABASE_URL": f"postgres://postgres:{pwd}@db:5432/nexus?sslmode=disable",
+                        "NEXUS_ADMIN_TOKEN": admin}
+            cmd(["docker", "run", "--pull", "never", "--name", core, "--network", net, "-d", "--read-only",
+                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65532:65532",
+                 "-e", "NEXUS_DATABASE_URL", "-e", "NEXUS_ADMIN_TOKEN", "-e", "NEXUS_LISTEN=127.0.0.1:8080",
+                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/release.pub",
+                 "-v", str(folder/"client")+":/run/test-client:ro",
+                 "-v", str(binary)+":/run/nexus:ro", "-v", str(key)+":/run/release.pub:ro",
+                 "alpine:3.23", "/run/nexus"], env=settings)
+            apps.append(core)
+            api = Client(core)
+            for _ in range(80):
+                try:
+                    if api.raw("GET", "/healthz")[0] == 200:
+                        return api
+                except (OSError, subprocess.CalledProcessError):
+                    pass
+                time.sleep(.25)
+            raise AssertionError("NexusCore failed to start in the private recovery network")
+
+        try:
+            cmd(compose + ["up", "-d", "--pull", "never", "db"], env=env)
+            for _ in range(80):
+                if cmd(compose + ["exec","-T","--user","postgres","db","pg_isready","-q","-h","127.0.0.1","-U","postgres"],
+                       env=env, checked=False).returncode == 0:
+                    break
+                time.sleep(.25)
+            cmd(compose + ["exec","-T","--user","postgres","db","createdb","-U","postgres","nexus"], env=env)
+            source_api = start_core(source, "source")
+            project = source_api.call("POST", "/v1/projects", admin, {"name":"Recovery verification"})
+            path, editor = "/v1/projects/"+project["id"], project["key"]
+            spec = {"resources":[
+                {"name":"inventory","fields":[{"name":"sku","type":"text","unique":True,"required":True},
+                     {"name":"stock","type":"integer"},{"name":"cost","type":"decimal","private":True}]},
+                {"name":"orders","fields":[{"name":"item","type":"uuid","references":"inventory","required":True},
+                     {"name":"quantity","type":"integer"}]}]}
+            source_api.call("POST", path+"/schema", editor, {"base_version":0,"spec":spec})
+            item = source_api.call("POST", path+"/data/inventory", editor, {"sku":"reserve-42","stock":19,"cost":"125.7300"})
+            order = source_api.call("POST", path+"/data/orders", editor, {"item":item["id"],"quantity":2})
+            payload = bytes(range(256))*4096
+            status, raw = source_api.raw("POST",path+"/files?name=recovery.bin",editor,payload,"application/octet-stream")
+            assert status == 200
+            attachment = json.loads(raw)
+            reader = source_api.call("POST", path+"/keys",editor,{"role":"reader"})["key"]
+            source_api.call("POST", path+"/freeze", editor,{})
+            original = source_api.call("GET",path+"/schema",editor)
+            public_item = source_api.call("GET",path+"/data/inventory/"+item["id"],reader)
+            assert original["mode"] == "production" and "cost" not in public_item
+            cmd(["docker","stop",source_api.container])
+            dump = folder/"cluster.sql"
+            cmd([ROOT/"ops/backup.sh",dump],env=env)
+            assert stat.S_IMODE(dump.stat().st_mode) == 0o600
+            digest = hashlib.sha256(dump.read_bytes()).hexdigest()
+            assert cmd([ROOT/"ops/backup.sh",dump],env=env,checked=False).returncode != 0
+            assert digest == hashlib.sha256(dump.read_bytes()).hexdigest()
+            cmd(compose + ["stop","db"],env=env)
+            restored = cmd([ROOT/"ops/restore.sh", dump],env=env,checked=False)
+            match = re.search(rb"Recovery project (nexus-restore-[0-9a-f]{24}),", restored.stderr)
+            if match:
+                projects.append(match.group(1).decode())
+            if restored.returncode != 0 or not match:
+                raise AssertionError("The isolated restore failed")
+            project_name = projects[-1]
+            restored_api = start_core(project_name, "restored")
+            recovered_id = restored_api.call("GET","/v1/projects",admin)[0]["id"]
+            assert recovered_id == project["id"]
+            state = restored_api.call("GET",path+"/schema",editor)
+            assert state == original and state["mode"] == "production"
+            assert restored_api.call("GET",path+"/data/inventory/"+item["id"],reader) == public_item
+            assert restored_api.call("GET",path+"/data/inventory/"+item["id"],editor) == item
+            assert restored_api.call("GET",path+"/data/orders/"+order["id"],reader) == order
+            status, restored_payload = restored_api.raw("GET",path+"/files/"+attachment["id"],reader)
+            assert status == 200 and restored_payload == payload
+            assert restored_api.call("GET",path+"/files",reader)[0] == attachment
+            restored_api.call("POST",path+"/data/orders",reader,{"item":item["id"],"quantity":1},expected=403)
+            failure = restored_api.call("POST",path+"/schema",editor,{"base_version":state["version"],"spec":spec},expected=409)
+            assert failure["error"]["code"] == "production_frozen"
+            for name in [restored_api.container, project_name+"-db-1"]:
+                ports = cmd(["docker","port",name]).stdout.strip()
+                assert not ports, "Recovery services published an external port"
+            print(json.dumps({"result":"pass","project_id":recovered_id,"version":state["version"],
+                    "schema_digest":state["digest"],"resources":len(spec["resources"]),"rows":2,
+                    "file_bytes":len(payload),"file_sha256":hashlib.sha256(restored_payload).hexdigest(),
+                    "dump_bytes":dump.stat().st_size,"backup_mode":"0600","reader_write_status":403,
+                    "editor_schema_write_status":409,"editor_schema_error":failure["error"]["code"],
+                    "recovery_published_ports":0},indent=2))
+        except Exception:
+            # PostgreSQL ERROR headlines identify fixture failures without
+            # printing SQL statement bodies, authorization headers or row data.
+            for project_name in projects:
+                logs = cmd(["docker","logs",project_name+"-db-1"], checked=False)
+                for line in logs.stderr.decode(errors="replace").splitlines():
+                    if "ERROR:" in line:
+                        print(line.split("ERROR:", 1)[1].strip(), flush=True)
+            raise
+        finally:
+            for core in reversed(apps):
+                cmd(["docker","rm","-fv",core], checked=False)
+            for project_name in reversed(projects):
+                cmd(["docker","compose","-p",project_name,"-f",str(template),"down","-v"], env=env, checked=False)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--go", default="go", help="Path to Go, with the repository dependencies cached")
+    run(parser.parse_args().go)

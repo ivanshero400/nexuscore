@@ -17,6 +17,7 @@ type Spec struct {
 }
 
 type Resource struct {
+	Indexes    []Index `json:"indexes,omitempty"`
 	ID         string  `json:"id,omitempty"`
 	Realtime   bool    `json:"realtime,omitempty"`
 	OwnerField string  `json:"owner_field,omitempty"`
@@ -145,6 +146,9 @@ func Validate(s Spec) error {
 				return invalid(fp+".references", "A reference must have UUID type.")
 			}
 		}
+		if err := validateIndexes(r, path); err != nil {
+			return err
+		}
 		if !ownerValid {
 			return invalid(path+".owner_field", "The owner field must be a required UUID without a resource reference.")
 		}
@@ -213,6 +217,11 @@ func compareAligned(a alignment, next Spec) ([]string, error) {
 	}
 	for _, r := range next.Resources {
 		o, existed := before[r.Name]
+		more, err := compoundChanges(o, r)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, more...)
 		if !existed {
 			changes = append(changes, "create resource "+r.Name)
 		}
@@ -304,6 +313,9 @@ func Apply(ctx context.Context, tx *sql.Tx, old, next Spec) error {
 					return err
 				}
 			}
+		}
+		if err := createCompoundIndexes(ctx, tx, before[r.Name], r); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -49,7 +49,10 @@ func renameVersions(t *testing.T) (Spec, Spec, Spec) {
 			identified.Resources[i].Fields[j].ID = fmt.Sprintf("column-%d", j)
 		}
 	}
+	identified.Resources[0].Indexes = []Index{{Name: "owner_sku", Fields: []string{"owner", "sku"}, Unique: true}, {Name: "browse", Fields: []string{"label", "id"}}}
 	next := copySpec(t, identified)
+	next.Resources[0].Indexes[0].Fields = []string{"customer", "code"}
+	next.Resources[0].Indexes[1].Fields = []string{"title", "id"}
 	next.Resources[0].Name = "inventory"
 	next.Resources[0].OwnerField = "customer"
 	next.Resources[0].Fields[0].Name = "customer"
@@ -143,8 +146,20 @@ func TestPostgresPopulatedRename(t *testing.T) {
 	if err = Apply(ctx, tx, old, ids); err != nil {
 		t.Fatal(err)
 	}
+	indexOID := func(name string) int64 {
+		t.Helper()
+		var n int64
+		if e := tx.QueryRowContext(ctx, "SELECT to_regclass($1)::oid::bigint", databaseName("cx", "products", name)).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	uniqueOID, lookupOID := indexOID("owner_sku"), indexOID("browse")
 	if err = Apply(ctx, tx, ids, renamed); err != nil {
 		t.Fatal(err)
+	}
+	if uniqueOID != indexOID("owner_sku") || lookupOID != indexOID("browse") {
+		t.Fatal("compound indexes recreated on rename")
 	}
 	oid2, att2 := objectIdentity("r_inventory", "code")
 	if oid != oid2 || att != att2 {

@@ -2,24 +2,38 @@ package identity
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
-	"net/smtp"
 	"net/url"
+	"nexuscore/internal/smtpmail"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
+
+func applicationLink(project string) string {
+	if raw := os.Getenv("NEXUS_AUTH_" + strings.ToUpper(project) + "_LINK_URL"); raw != "" {
+		return raw
+	}
+	return os.Getenv("NEXUS_AUTH_LINK_URL")
+}
+
+func mailMode(project string) string {
+	if os.Getenv("NEXUS_AUTH_DEV_MAILBOX") != "" {
+		return "local_mailbox"
+	}
+	if os.Getenv("NEXUS_SMTP_ADDR") != "" && os.Getenv("NEXUS_SMTP_FROM") != "" && applicationLink(project) != "" {
+		return "smtp"
+	}
+	return "unconfigured"
+}
 
 // deliverMail accepts only operator configuration. Links never derive their
 // authority from Host, forwarded headers, or an application request.
 func deliverMail(ctx context.Context, project, to, purpose, token string) error {
 	link := ""
-	if raw := os.Getenv("NEXUS_AUTH_LINK_URL"); raw != "" {
+	if raw := applicationLink(project); raw != "" {
 		u, err := url.Parse(raw)
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || strings.ContainsAny(raw, "\r\n") {
 			return errors.New("invalid application link")
@@ -54,50 +68,11 @@ func deliverMail(ctx context.Context, project, to, purpose, token string) error 
 	if address == "" || link == "" {
 		return errors.New("configure mail service and application link")
 	}
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		return err
-	}
 	from, ok := canonicalEmail(os.Getenv("NEXUS_SMTP_FROM"))
 	if !ok {
 		return errors.New("invalid SMTP sender")
 	}
-	d := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}
-	conn, err := d.DialContext(ctx, "tcp", address)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	deadline := time.Now().Add(10 * time.Second)
-	if until, ok := ctx.Deadline(); ok && until.Before(deadline) {
-		deadline = until
-	}
-	if err = conn.SetDeadline(deadline); err != nil {
-		return err
-	}
-	c, err := smtp.NewClient(conn, host)
-	if err != nil {
-		return err
-	}
-	defer c.Close()
-	if user := os.Getenv("NEXUS_SMTP_USER"); user != "" {
-		if err = c.Auth(smtp.PlainAuth("", user, os.Getenv("NEXUS_SMTP_PASSWORD"), host)); err != nil {
-			return err
-		}
-	}
-	if err = c.Mail(from); err != nil {
-		return err
-	}
-	if err = c.Rcpt(to); err != nil {
-		return err
-	}
-	dst, err := c.Data()
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(dst, "From: %s\r\nTo: %s\r\nSubject: Confirm your NexusCore %s request\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nOpen this link only if you requested this %s operation. It expires in 10 minutes.\r\n\r\n%s\r\n", from, to, purpose, purpose, link)
-	if err != nil {
-		return err
-	}
-	return dst.Close()
+	formatted := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: Confirm your NexusCore %s request\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nOpen this link only if you requested this %s operation. It expires in 10 minutes.\r\n\r\n%s\r\n", from, to, purpose, purpose, link)
+	relay := smtpmail.Relay{Address: address, User: os.Getenv("NEXUS_SMTP_USER"), Password: os.Getenv("NEXUS_SMTP_PASSWORD")}
+	return relay.Send(ctx, from, to, formatted)
 }

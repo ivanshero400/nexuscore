@@ -4,6 +4,8 @@
 - [Installation and example client](README.md)
 - [Agent workflow and trust boundaries](AGENTS.md)
 - [Arabic installation](docs/install-ar.md)
+- [JSON/YAML compiler CLI](docs/cli.md)
+- [Agent guides and scoped relation queries](docs/query.md)
 - [HTTP and MCP](mcp/README.md)
 - [Client SDKs](sdk/README.md)
 - [Transactional operations](docs/workflows.md)

@@ -172,13 +172,13 @@ def compact(value):
 
 
 class Server:
-    def __init__(self, client):
+    def __init__(self, client, read_only=False):
         self.client = client
         self.provisioning = isinstance(client, Provisioner)
         enabled = list(PROVISION_TOOLS if self.provisioning else TOOLS)
         if not self.provisioning and os.getenv("NEXUS_ARCHIVE_DIR"):
             enabled.extend(TRANSFER_TOOLS)
-        self.tools = {entry["name"]: entry for entry in enabled}
+        self.tools = {entry["name"]: entry for entry in enabled if not read_only or entry["annotations"]["readOnlyHint"]}
         self.resources = {} if self.provisioning else RESOURCE_TYPES
         self.initialized = False
 
@@ -253,9 +253,10 @@ class Server:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provision", action="store_true", help="Expose only project provisioning tools, using a separately authorized administrator credential")
+    parser.add_argument("--read-only", action="store_true", help="Expose only read-only tools in this MCP session")
     args = parser.parse_args()
     try:
-        server = Server(Provisioner() if args.provision else NexusClient.from_env())
+        server = Server(Provisioner() if args.provision else NexusClient.from_env(), read_only=args.read_only)
     except (KeyError, ValueError, OSError):
         required = "NEXUS_ADMIN_TOKEN and a private NEXUS_CREDENTIALS_DIR" if args.provision else "NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY"
         sys.exit(f"Set NEXUS_URL, {required} for this MCP process.")

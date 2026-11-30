@@ -48,7 +48,8 @@ type Delivery struct {
 	Until   time.Time       `json:"lease_until"`
 }
 
-func ValidChannel(name string) bool { return channelName.MatchString(name) }
+func SystemChannel(name string) bool { return name == "notification_email" || name == "payment_events" }
+func ValidChannel(name string) bool  { return channelName.MatchString(name) }
 func randomHex(n int) (string, error) {
 	b := make([]byte, n)
 	_, err := rand.Read(b)
@@ -58,6 +59,9 @@ func checksum(b []byte) string { x := sha256.Sum256(b); return hex.EncodeToStrin
 
 func Add(ctx context.Context, tx *sql.Tx, actor, key string, job Enqueue) (Status, error) {
 	var out Status
+	if job.Channel == "notification_email" && actor != "notification_email" || job.Channel == "payment_events" && actor != "provider:paypal" && actor != "provider:stripe" {
+		return out, ErrInput
+	}
 	if !ValidChannel(job.Channel) || !idemKey.MatchString(key) || job.Payload == nil || job.Delay < 0 || job.Delay > 7*24*3600 {
 		return out, ErrInput
 	}

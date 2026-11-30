@@ -151,6 +151,10 @@ func (s *Store) CreateEnvironment(ctx context.Context, name, family, environment
 		return Project{}, "", "", e
 	}
 	defer lock.Rollback()
+	return s.createAllocated(ctx, name, family, environment, nil)
+}
+
+func (s *Store) createAllocated(ctx context.Context, name, family, environment string, request *creationRequest) (Project, string, string, error) {
 	id := hex.EncodeToString(Random(12))
 	if family == "" {
 		family = id
@@ -158,16 +162,29 @@ func (s *Store) CreateEnvironment(ctx context.Context, name, family, environment
 	p := Project{ID: id, Name: name, Status: "active"}
 	// Record the generated namespace before nontransactional CREATE DATABASE. Interrupted
 	// provisioning is visible to the operator and is never routable.
-	if _, e := s.Control.ExecContext(ctx, "INSERT INTO nexus_control.projects(id,name,family,environment) VALUES($1,$2,$3,$4)", id, name, family, environment); e != nil {
+	var digest []byte
+	var requestedName any
+	var editor, deploy string
+	if request != nil {
+		digest = request.digest
+		requestedName = name
+		editor, deploy = request.keys(id)
+	} else {
+		editor, deploy = token(), token()
+	}
+	if _, e := s.Control.ExecContext(ctx, "INSERT INTO nexus_control.projects(id,name,family,environment,creation_key_digest,creation_name) VALUES($1,$2,$3,$4,$5,$6)", id, name, family, environment, digest, requestedName); e != nil {
 		return p, "", "", e
 	}
-	ed, dep, err := s.provision(ctx, id, environment)
+	err := s.provision(ctx, id, environment, editor, deploy)
 	if err != nil {
 		c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		s.cleanup(c, id)
 	}
-	return p, ed, dep, err
+	if err != nil {
+		return p, "", "", err
+	}
+	return p, editor, deploy, nil
 }
 func (s *Store) cleanup(ctx context.Context, id string) {
 	if !validID.MatchString(id) {
@@ -185,30 +202,30 @@ func (s *Store) cleanup(ctx context.Context, id string) {
 	}
 	s.Control.ExecContext(ctx, "DELETE FROM nexus_control.projects WHERE id=$1 AND status='provisioning'", id)
 }
-func (s *Store) provision(ctx context.Context, id, environment string) (string, string, error) {
+func (s *Store) provision(ctx context.Context, id, environment, editor, deploy string) error {
 	runtime, migrator, dbname := "nr_"+id, "nm_"+id, "nx_"+id
 	tx, e := s.Control.BeginTx(ctx, nil)
 	if e != nil {
-		return "", "", e
+		return e
 	}
 	defer tx.Rollback()
 	for _, role := range []string{runtime, migrator} {
 		// Identifiers and passwords are exclusively fixed-prefix and internally generated hex.
 		if _, e = tx.ExecContext(ctx, fmt.Sprintf("CREATE ROLE %s LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '%s'", role, s.password(role))); e != nil {
-			return "", "", e
+			return e
 		}
 	}
 	if e = tx.Commit(); e != nil {
-		return "", "", e
+		return e
 	}
 	if _, e = s.Control.ExecContext(ctx, "CREATE DATABASE "+dbname+" TEMPLATE template0"); e != nil {
-		return "", "", e
+		return e
 	}
 	db := s.projectAdmin(id)
 	defer db.Close()
 	t, e := db.BeginTx(ctx, nil)
 	if e != nil {
-		return "", "", e
+		return e
 	}
 	defer t.Rollback()
 	stmts := []string{"REVOKE ALL ON DATABASE " + dbname + " FROM PUBLIC", "GRANT CONNECT ON DATABASE " + dbname + " TO " + runtime + "," + migrator,
@@ -225,38 +242,38 @@ func (s *Store) provision(ctx context.Context, id, environment string) (string, 
 		"ALTER DEFAULT PRIVILEGES FOR ROLE " + migrator + " IN SCHEMA app GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO " + runtime}
 	for _, q := range stmts {
 		if _, e = t.ExecContext(ctx, q); e != nil {
-			return "", "", e
+			return e
 		}
 	}
 	if environment == "staging" {
 		if _, e = t.ExecContext(ctx, "UPDATE nexus.state SET release_target='staging' WHERE singleton"); e != nil {
-			return "", "", e
+			return e
 		}
 	}
 	if e = applyServiceMigrations(ctx, t, id); e != nil {
-		return "", "", e
+		return e
 	}
 	if e = t.Commit(); e != nil {
-		return "", "", e
+		return e
 	}
 	ctl, e := s.Control.BeginTx(ctx, nil)
 	if e != nil {
-		return "", "", e
+		return e
 	}
 	defer ctl.Rollback()
-	ed, _, e := Issue(ctx, ctl, id, "editor")
+	_, e = issueKey(ctx, ctl, id, "editor", editor)
 	if e != nil {
-		return "", "", e
+		return e
 	}
-	dep, _, e := Issue(ctx, ctl, id, "deploy")
+	_, e = issueKey(ctx, ctl, id, "deploy", deploy)
 	if e != nil {
-		return "", "", e
+		return e
 	}
 	_, e = ctl.ExecContext(ctx, "UPDATE nexus_control.projects SET status='active' WHERE id=$1", id)
 	if e != nil {
-		return "", "", e
+		return e
 	}
-	return ed, dep, ctl.Commit()
+	return ctl.Commit()
 }
 
 type Executor interface {
@@ -265,10 +282,14 @@ type Executor interface {
 
 func Issue(ctx context.Context, db Executor, project, role string) (string, string, error) {
 	key := token()
+	id, e := issueKey(ctx, db, project, role, key)
+	return key, id, e
+}
+func issueKey(ctx context.Context, db Executor, project, role, key string) (string, error) {
 	digest := sha256.Sum256([]byte(key))
 	id := hex.EncodeToString(Random(12))
 	_, e := db.ExecContext(ctx, "INSERT INTO nexus_control.keys(id,project,digest,role) VALUES($1,$2,$3,$4)", id, project, digest[:], role)
-	return key, id, e
+	return id, e
 }
 func (s *Store) Auth(ctx context.Context, project, key string) (Credential, error) {
 	var c Credential

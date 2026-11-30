@@ -19,8 +19,8 @@ def main():
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
-    directory = ROOT / ".nexus"
-    directory.mkdir(mode=0o700, exist_ok=True)
+    directory = Path(os.getenv("NEXUS_DEMO_STATE_DIR", str(ROOT / ".nexus")))
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     url = os.getenv("NEXUS_URL", "http://127.0.0.1:8080")
     if urlsplit(url).hostname not in {"localhost","127.0.0.1","::1"}:
         sys.exit("Choose a loopback NexusCore instance for the demo")
@@ -40,7 +40,7 @@ def main():
             if not token:
                 sys.exit("Set NEXUS_ADMIN_TOKEN for the first demo run")
             bootstrap = NexusClient(url, "bootstrap", token)
-            info = bootstrap._request("POST", "/v1/projects", {"name": "NexusCore demo / " + args.example})
+            info = bootstrap._request("POST", "/v1/projects", {"name": "NexusCore demo / " + args.example}, idempotency_key="local_demo_" + args.example)
             info["origin"] = url
             temp = directory / (path.name + ".tmp")
             with temp.open("w") as dest:

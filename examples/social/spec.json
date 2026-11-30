@@ -29,6 +29,11 @@
           "name": "body",
           "type": "text",
           "required": true
+        },
+        {
+          "name": "published",
+          "type": "boolean",
+          "indexed": true
         }
       ]
     },
@@ -69,7 +74,33 @@
           "required": true,
           "references": "profiles"
         }
+      ],
+      "indexes": [
+        {
+          "name": "follow_pair",
+          "fields": [
+            "follower_id",
+            "followed_id"
+          ],
+          "unique": true
+        }
       ]
     }
-  ]
+  ],
+  "policies": {
+    "feed": {
+      "posts": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "author_id",
+          "body"
+        ],
+        "match": {
+          "published": true
+        }
+      }
+    }
+  }
 }

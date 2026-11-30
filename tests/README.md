@@ -38,3 +38,18 @@ python3 tests/restart.py --server ./nexus --postgres-container postgres-test
 The restart test requires a local API binary, the matching loopback `NEXUS_DATABASE_URL`, the root credential and a Docker PostgreSQL container with local `psql -U postgres` access. It starts its own API process on a fresh loopback port. It waits for a real PostgreSQL row lock on a transaction's second change, kills that test process, restarts it, checks that both original values survived, and retries the transaction. It creates a disposable project. The main API stays running throughout.
 
 `python3 tests/policies.py` verifies project-defined role rules on individual rows, lists, fields, sort, filter, create, update, method grants and changes to the effective policy. `python3 tests/events.py` opens a real SSE stream, compares committed, rolled-back, unrelated-resource and cross-project writes, then tests reconnect and revocation during an active subscription.
+
+
+`tests/install.py seed --state PATH` writes a unique sample and freezes its project. After recreating the API and database containers against the same volume, run `tests/install.py verify --state PATH` using the original loopback origin. Set `--vault` on the seed phase when starting Compose with `compose.vault.yaml` to check persistence of a synthetic credential. The temporary state contains only credentials for the disposable project, including its deployment credential when testing the vault. Keep it private. See the [verified installation commands](../reports/install.md).
+
+`tests/load.py --freeze --server-container NAME` measures the production data plane and records the Linux container's actual image ID, process metrics and the load host's CPU/cgroup memory limits. The PostgreSQL container option samples project DB connections separately.
+
+Run `python3 tests/notifications.py --mailbox "$NEXUS_AUTH_DEV_MAILBOX"` on a disposable local instance with the private development mailbox configured on the server. Set `NEXUS_NOTIFY_BIN` to the built `cmd/nexus-notify` binary. The acceptance script creates real user sessions and a temporary certificate-verified loopback SMTP relay. It checks project authorization, recipient isolation, idempotent reads and sends, transactional email delivery and concurrent inbox quotas.
+
+
+| Feature | Verification |
+|---|---|
+| [Project TTL cache](../docs/cache.md) | Set `NEXUS_TEST_DSN` to a disposable PostgreSQL control URL, then run `go test ./internal/server -run TestCacheLiveHTTP -count=1`. |
+| [Project CLI](../docs/cli.md) | Run `go test ./cmd/nexusctl`. For live API acceptance, start the disposable local API and run `python3 cmd/nexusctl/test_live.py` with the local admin key, URL, `NEXUSCTL_BIN`, `NEXUS_SIGN_BIN` and `NEXUS_SIGNING_KEY_FILE` matching the instance’s disposable trust key. |
+| [Scoped queries and cursor pages](../docs/query.md) | Run `python3 tests/query.py --base "$NEXUS_URL" --mailbox "$NEXUS_AUTH_DEV_MAILBOX"` using the same private mailbox as the disposable API. |
+| [In-app notifications and email](../docs/notifications.md) | Run the TLS SMTP acceptance above to check independent real sessions and a local mail receiver. |

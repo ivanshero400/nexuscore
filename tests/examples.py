@@ -68,9 +68,23 @@ def social(p, write, read):
         return write.call("POST", p.data(table), values)["id"]
 
     ada, noor = add("profiles", handle="ada"), add("profiles", handle="noor")
-    post = add("posts", author_id=ada, body="First release")
+    post = add("posts", author_id=ada, body="First release", published=True)
+    draft = add("posts", author_id=ada, body="Draft", published=False)
+    feed = p.issue("role:feed")
+    try:
+        rows = feed.call("GET", p.data("posts"))
+        check([r["id"] for r in rows] == [post], "Feed policy exposed an unpublished post")
+        feed.call("GET", p.data("posts", draft), expect=(404,))
+        feed.call("PATCH", p.data("posts", post), {"body": "Edited"}, expect=(403,))
+    finally:
+        feed.close()
     add("comments", author_id=noor, post_id=post, body="Following")
-    add("follows", follower_id=noor, followed_id=ada)
+    pair = {"follower_id": noor, "followed_id": ada}
+    one_winner(race(write, p, p.data("follows"), [pair, pair]))
+    mira = add("profiles", handle="mira")
+    add("follows", follower_id=noor, followed_id=mira)
+    add("follows", follower_id=mira, followed_id=ada)
+    check(len(read.call("GET", p.data("follows"))) == 3, "Follow uniqueness must apply to the pair")
     rows = read.call("GET", p.data("comments", fields="body,post_id", **{"filter.post_id":post}))
     check(rows == [{"body":"Following","post_id":post}], "Comment lookup/projection mismatch")
     write.call("POST", p.data("comments"), {"author_id":noor,"post_id":str(uuid4()),"body":"orphan"}, expect=(400, 409, 422))

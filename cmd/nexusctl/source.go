@@ -30,7 +30,8 @@ func source(path string, stdin io.Reader) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if strings.EqualFold(filepath.Ext(path), ".json") && !json.Valid(raw) {
+	isJSON := json.Valid(raw)
+	if strings.EqualFold(filepath.Ext(path), ".json") && !isJSON {
 		return nil, errors.New("invalid JSON definition")
 	}
 	d := yaml.NewDecoder(bytes.NewReader(raw))
@@ -49,6 +50,11 @@ func source(path string, stdin io.Reader) (json.RawMessage, error) {
 	compiled, err := json.Marshal(value)
 	if err != nil || len(compiled) > maxSource {
 		return nil, errors.New("compiled definition exceeds the size limit or contains a non-JSON value")
+	}
+	if isJSON {
+		// YAML scalar inference can differ from JSON for extreme numeric values.
+		// Preserve original JSON tokens after checking the bounded, unique-key tree.
+		compiled = bytes.TrimSpace(raw)
 	}
 	if err := server.ValidateDefinition(compiled); err != nil {
 		return nil, err

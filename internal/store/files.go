@@ -15,6 +15,9 @@ var jobMigration string
 //go:embed migrations/payments.sql
 var paymentMigration string
 
+//go:embed migrations/notifications.sql
+var notificationMigration string
+
 // The administrative project connection installs bounded file and queue stores.
 func applyServiceMigrations(ctx context.Context, tx *sql.Tx, id string) error {
 	if !validID.MatchString(id) {
@@ -24,6 +27,18 @@ func applyServiceMigrations(ctx context.Context, tx *sql.Tx, id string) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, "REVOKE SELECT,UPDATE(consumed_at) ON nexus.removal_approvals FROM nm_"+id+"; GRANT EXECUTE ON FUNCTION nexus.consume_removal_approval(text,text,text,integer,text,text,text) TO nm_"+id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, cacheMigration); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "GRANT SELECT,INSERT,UPDATE,DELETE ON nexus.cache_entries TO nr_"+id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, notificationMigration); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "GRANT SELECT,INSERT,UPDATE(read_at),DELETE ON nexus.notifications TO nr_"+id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, fileMigration); err != nil {
@@ -51,6 +66,9 @@ func (s *Store) BeginFiles(ctx context.Context, id string) (*sql.Tx, error) {
 	return s.beginModule(ctx, id, "nexus.files")
 }
 
+func (s *Store) BeginNotifications(ctx context.Context, id string) (*sql.Tx, error) {
+	return s.beginModule(ctx, id, "nexus.notifications")
+}
 func (s *Store) BeginPayments(ctx context.Context, id string) (*sql.Tx, error) {
 	return s.beginModule(ctx, id, "nexus.payment_receipts")
 }

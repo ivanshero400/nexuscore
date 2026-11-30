@@ -36,7 +36,7 @@ func validateAutomation(s Definition) error {
 		return fail(400, "invalid_automation", "A project can define 32 triggers and 32 schedules.")
 	}
 	valid := func(n, ch string) bool {
-		return jobs.ValidChannel(n) && jobs.ValidChannel(ch) && ch != "payment_events"
+		return jobs.ValidChannel(n) && jobs.ValidChannel(ch) && !jobs.SystemChannel(ch)
 	}
 	for n, t := range s.Triggers {
 		if !valid(n, t.Channel) || !resources[t.Resource] || len(t.On) < 1 || len(t.On) > 5 {

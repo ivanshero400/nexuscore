@@ -177,13 +177,33 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
     }
 
 
+def host_limits():
+    def read(path):
+        try:
+            return Path(path).read_text().strip()
+        except OSError:
+            return None
+
+    cpuinfo = read("/proc/cpuinfo") or ""
+    model = next((line.split(":", 1)[1].strip() for line in cpuinfo.splitlines() if line.startswith("model name")), None)
+    return {
+        "cpu_model": model,
+        "available_cpu_ids": sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
+        "cgroup_cpu_max": read("/sys/fs/cgroup/cpu.max"),
+        "cgroup_memory_max_bytes": read("/sys/fs/cgroup/memory.max"),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:8080")
     parser.add_argument("--rates", nargs="+", type=int, default=[100, 500, 1000, 2000])
     parser.add_argument("--seconds", type=int, default=10)
     parser.add_argument("--workers", type=int, default=32)
-    parser.add_argument("--server-pid", type=int, help="Local Linux service PID for CPU and sampled RSS")
+    server = parser.add_mutually_exclusive_group()
+    server.add_argument("--server-pid", type=int, help="Local Linux service PID for CPU and sampled RSS")
+    server.add_argument("--server-container", help="Local Linux Docker container; record its image, PID and resource usage")
+    parser.add_argument("--freeze", action="store_true", help="Freeze the benchmark project before measuring its data-plane requests")
     parser.add_argument("--postgres-container", help="Local PostgreSQL container supporting psql as postgres for sampled project connection counts")
     args = parser.parse_args()
     if args.postgres_container and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.postgres_container):
@@ -191,6 +211,15 @@ def main():
     if not (1 <= args.workers <= 256 and 1 <= args.seconds <= 120 and
             all(1 <= x <= 10000 for x in args.rates) and sum(args.rates) * args.seconds <= 1000000):
         parser.error("Use 1–256 workers, 1–120 seconds, 1–10000 rps and at most one million arrivals")
+    image_id = None
+    if args.server_container:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.server_container):
+            parser.error("Specify a Docker container name or ID")
+        line = subprocess.check_output(
+            ["docker", "inspect", "--format", "{{.State.Pid}} {{.Image}}", args.server_container], text=True, timeout=5,
+        )
+        pid, image_id = line.strip().split()
+        args.server_pid = int(pid)
     if args.server_pid is not None:
         proc_usage(args.server_pid)
     root = admin_key()
@@ -200,6 +229,11 @@ def main():
     t1 = time.monotonic()
     project.provision({"resources":[{"name":"items","fields":[{"name":"label","type":"text","required":True}]}]})
     t2 = time.monotonic()
+    if args.freeze:
+        project.editor.call("POST", project.path + "/freeze", {})
+    mode = project.editor.call("GET", project.path + "/schema")["mode"]
+    if args.freeze and mode != "production":
+        raise AssertionError("Benchmark project must be frozen")
     client = project.issue("writer")
     try:
         seed = client.call("POST", project.data("items"), {"label":"seed"})
@@ -209,6 +243,9 @@ def main():
             "service_origin": args.base,
             "project_id": project.path.rsplit("/", 1)[1],
             "client_platform": platform.platform(),
+            "load_host": host_limits(),
+            "server_image_id": image_id,
+            "project_mode": mode,
             "python": sys.version.split()[0],
             "workers": args.workers,
             "seconds_per_stage": args.seconds,

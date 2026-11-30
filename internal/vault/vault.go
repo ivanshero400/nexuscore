@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"regexp"
@@ -23,6 +24,27 @@ import (
 //go:embed migration.sql
 var MigrationSQL string
 var ErrMasterKey = errors.New("the vault requires the original private master key")
+var errKeyPath = fmt.Errorf("master key file is unreadable: %w", ErrMasterKey)
+var errKeyMode = fmt.Errorf("master key file permissions are invalid: %w", ErrMasterKey)
+var errKeyFormat = fmt.Errorf("master key format is invalid: %w", ErrMasterKey)
+
+// StartupMessage returns only controlled diagnostic text, never file contents,
+// filesystem paths, driver details, or connection values.
+func StartupMessage(err error) string {
+	switch {
+	case errors.Is(err, errKeyPath):
+		return "cannot read NEXUS_VAULT_KEY_FILE; check the mounted file and the core process user's read permission"
+	case errors.Is(err, errKeyMode):
+		return "NEXUS_VAULT_KEY_FILE must be a regular file with private permissions (0400 or 0600)"
+	case errors.Is(err, errKeyFormat):
+		return "NEXUS_VAULT_KEY_FILE must contain a 32-byte key encoded as 64 hexadecimal characters"
+	case errors.Is(err, ErrMasterKey):
+		return "the control database is pinned to a different or missing master key; restore the original NEXUS_VAULT_KEY_FILE"
+	default:
+		return "verify control database connectivity and permissions to install the vault schema"
+	}
+}
+
 var ErrUnavailable = errors.New("vault is unavailable")
 var ErrInvalid = errors.New("invalid vault entry")
 var ErrIntegrity = errors.New("vault entry failed authentication")
@@ -41,25 +63,31 @@ type Metadata struct {
 
 func loadKey(path string) ([]byte, error) {
 	st, err := os.Lstat(path)
-	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
-		return nil, ErrMasterKey
+	if err != nil {
+		return nil, errKeyPath
+	}
+	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
+		return nil, errKeyMode
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, ErrMasterKey
+		return nil, errKeyPath
 	}
 	defer f.Close()
 	opened, err := f.Stat()
-	if err != nil || !os.SameFile(st, opened) || opened.Size() > 80 {
-		return nil, ErrMasterKey
+	if err != nil || !os.SameFile(st, opened) {
+		return nil, errKeyPath
+	}
+	if opened.Size() > 80 {
+		return nil, errKeyFormat
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, 81))
 	if err != nil {
-		return nil, ErrMasterKey
+		return nil, errKeyPath
 	}
 	key, err := hex.DecodeString(strings.TrimSpace(string(raw)))
 	if err != nil || len(key) != 32 {
-		return nil, ErrMasterKey
+		return nil, errKeyFormat
 	}
 	return key, nil
 }

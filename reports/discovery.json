@@ -1,0 +1,10 @@
+{
+  "transport": "HTTP JSON response bytes, including trailing newline; no compression",
+  "fixture": "examples/store/spec.json",
+  "response_bytes": {
+    "full_schema": 1303,
+    "one_resource": 460,
+    "two_fields": 301,
+    "paypal_instructions": 2556
+  }
+}

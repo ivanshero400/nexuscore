@@ -1,6 +1,6 @@
 # NexusCore release checkpoint
 
-**State:** local release candidate with native PostgreSQL, standalone HTTP, MCP, SDKs and a separate browser console. The deployment is private. No live provider credentials or paid accounts were used.
+**State:** local release candidate with native PostgreSQL, standalone HTTP, MCP, SDKs and a separate browser console. Includes compound unique constraints, scoped relationship queries, declarative schedules, transactional event triggers and project-scoped TTL caching. The deployment is private. No live provider credentials or paid accounts were used.
 
 ## Verified scope
 
@@ -8,6 +8,7 @@
 - Separate project databases, runtime/migrator logins, revocable scoped keys, owner-bound user sessions, role/field/row policies and ACID workflows. The test suite exercises wrong-project, wrong-field and wrong-role cases and racing business updates.
 - Development changes, stable schema IDs, lossless renames, immutable production, offline-signed updates, independently authorized removals, release replay, signer rotation and restoration. Verified local portability covers tenant data and files; instance backups also include credentials and metadata.
 - End-user password and email confirmation, one-time links, recovery and logout. OIDC, Google, Facebook, X, SMS verification and passkeys have local protocol or adapter tests. A virtual authenticator performed a signed assertion. Payment checkout, capture, refund and provider event reconciliation use project-bound, server-side settings.
+- Transactional recipient-only inboxes, read receipts and an optional TLS SMTP queue worker. Local acceptance verified two user sessions, actual TLS mail delivery and concurrent quota enforcement.
 - File storage and private S3-compatible mirroring, durable queues and signed outgoing webhooks. The core supports selective SSE invalidations, declarative functions executed by a separate Linux WASM worker, and pg-backed business transactions.
 - The store, social, booking, ride and knowledge examples use only public APIs and project definitions. Every example was tested before and after freeze. A separately built UI and two SDKs read the same projected data.
 - Clean Compose install, real persistence across container recreation, backup recovery into an isolated cluster, interruption during a write and continuation from the previous committed state were tested. The ARM64 binaries were cross-compiled. Runtime verification used Linux amd64.
@@ -22,4 +23,4 @@
 
 ## Resume
 
-Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. Current work includes finishing the combined release acceptance run, packaging the source, and documenting the final revision in reports/release.md.
+Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.

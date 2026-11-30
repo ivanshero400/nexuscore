@@ -28,7 +28,7 @@ func (a *API) jobsEndpoint(r *http.Request, c store.Credential) (any, error) {
 		if e := strict(r, &input); e != nil {
 			return nil, e
 		}
-		if input.Channel == "payment_events" || (input.Channel == "webhook" && c.Role != "editor") {
+		if jobs.SystemChannel(input.Channel) || (input.Channel == "webhook" && c.Role != "editor") {
 			return nil, forbidden
 		}
 		operation = "add"

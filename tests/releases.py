@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from local_client import Project, admin_key
+from local_client import Api, Project, admin_key
 
 
 def verify(condition, message):
@@ -68,6 +68,16 @@ def run(args):
             project.deploy.call("POST", path, signed, expect=(200, 409))
             state = project.editor.call("GET", project.path + "/schema")
             verify(state["version"] == version + 1, "Replayed release advanced the schema")
+            root = Api(args.base, admin_key())
+            staging = root.call("POST", project.path + "/environments", {"environment": "staging"})
+            stage_path = "/v1/projects/" + staging["id"]
+            stage_editor, stage_deploy = Api(args.base, staging["key"]), Api(args.base, staging["deploy_key"])
+            stage_editor.call("POST", stage_path + "/freeze", {})
+            binding = {"project": staging["id"], "base_version": 0, "base_digest": ""}
+            stage_deploy.call("POST", stage_path + "/releases", sign("target-rejected", key, **binding), expect=(403,))
+            stage_deploy.call("POST", stage_path + "/releases", sign("stage", key, environment="staging", **binding))
+            verify(stage_editor.call("GET", stage_path + "/schema")["version"] == 1, "Signed staging release failed")
+            root.call("PATCH", stage_path, {"status": "archived"})
             print(f"PASS offline signature, target binding, rejected packages, preserved data, replay: {project_id}")
     finally:
         project.editor.close()

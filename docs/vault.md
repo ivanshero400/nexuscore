@@ -24,3 +24,14 @@ Use the project's deploy credential. Send secrets from a trusted operator proces
 | DELETE /v1/projects/{id}/secrets/{name} | Removes the stored value. |
 
 The adapter checks the vault before looking for an environment credential for that project. A vault integrity or database error fails the call. Removing a vault entry allows an existing environment fallback to take effect. To revoke a provider credential, also revoke it at the provider and remove any environment fallback. Each successful change records the project, actor credential ID, name and action in the control audit table. Secret values stay out of exported project definitions, responses and audit rows.
+
+### Compose installation
+
+On a fresh instance, after `ops/init.sh`, run the command below once to create a private master key. Restore an existing installation's original key before starting its restored control database.
+
+```sh
+(umask 077; set -C; openssl rand -hex 32 > .nexus/vault.key)
+docker compose -f compose.yaml -f compose.vault.yaml up -d --wait
+```
+
+The one-shot initialization container copies the key into a private volume readable by the kernel's UID. The kernel container mounts that volume read-only. Continue using both Compose files on later starts. Keep an independent offline copy of the master key. A cluster dump contains the encrypted values and pinned key verifier.

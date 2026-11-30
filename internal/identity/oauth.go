@@ -76,7 +76,7 @@ func providers(project string) map[string]any {
 	}
 	_, phone := smsConfig(project)
 	_, passkeys := passkeyConfig(project)
-	return map[string]any{"instructions": "instructions?method={email|oauth|phone|passkeys}", "phone": phone, "passkeys": passkeys, "oauth": enabled, "start": "oauth_start", "exchange": "oauth_finish", "email": []string{"register", "login", "magic", "recover", "verify", "me", "logout"}}
+	return map[string]any{"instructions": "instructions?method={email|oauth|phone|passkeys}", "phone": phone, "passkeys": passkeys, "email_delivery": mailMode(project), "oauth": enabled, "start": "oauth_start", "exchange": "oauth_finish", "email": []string{"register", "login", "magic", "recover", "verify", "me", "logout"}}
 }
 func (p provider) realm() string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{p.name, p.issuer, p.config.ClientID}, "\x00")))
