@@ -33,6 +33,10 @@ class Failure(Exception):
         self.delay = delay
 
 
+class WorkerDisabled(Failure):
+    """The core requires operator configuration before functions can run."""
+
+
 @dataclass(frozen=True)
 class Origin:
     scheme: str
@@ -169,6 +173,10 @@ class Transport:
                 if not 200 <= status < 300:
                     raise remote_failure(status,delay) from None
                 raise Failure(status) from None
+            if not telegram and status == 503 and isinstance(doc, dict):
+                error = doc.get("error")
+                if isinstance(error, dict) and error.get("code") == "worker_disabled":
+                    raise WorkerDisabled(status)
             if telegram and isinstance(doc,dict) and doc.get("ok") is False:
                 code = doc.get("error_code")
                 if 200 <= status < 300 and type(code) is int and 400 <= code <= 599:
@@ -277,6 +285,8 @@ def main():
             offset = poll_once(transport,cfg.users,offset)
     except ConfigError as err:
         LOG.error("%s",err)
+    except WorkerDisabled:
+        LOG.error("NexusCore function worker is disabled (503). Enable the worker and restart the adapter.")
     except Failure as err:
         LOG.error("Adapter stopped after a permanent upstream failure (status %d)",err.status)
     except KeyboardInterrupt:

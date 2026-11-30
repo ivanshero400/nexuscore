@@ -1,12 +1,28 @@
 package wasmfunc
 
 import (
+	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"nexuscore/internal/formula"
 )
+
+func TestInvokeMissingWorker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing-worker")
+	job := Job{Expression: "1", Timeout: time.Second}
+	if _, err := Invoke(context.Background(), path, job); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("missing executable must report worker availability, got %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Invoke(ctx, path, job); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled launch must preserve context error, got %v", err)
+	}
+}
 
 func TestExclusiveJobPayload(t *testing.T) {
 	for _, job := range []Job{

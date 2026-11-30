@@ -33,6 +33,7 @@
 - A frozen project's schema version stays fixed when a valid signed envelope carries its installed definition. Across an API process loss, the peer returned the original deployment receipt. Two simultaneous changes bound to the same base produced one new version. [Signed release recovery](reports/release.md#signed-release-recovery-across-replicas)
 - Portable imports check all four families of pending sign-in challenges and serialize with uploads. A surviving API process recovered the original referenced records and attachment after the import response was lost. [Import recovery measurements](reports/release.md#portable-import-recovery)
 - A project can publish guarded integer formulas as isolated functions and call them via HTTP, MCP or an optional private Telegram command adapter. The compiler rejects forbidden capabilities and provable contradictions between adjacent workflow updates. [Worker tests and burst measurements](reports/release.md#isolated-pricing-functions-and-telegram-command-adapter)
+- After a worker executable disappeared or a running worker was interrupted, the API returned a retryable service error. A bot quote recovered on retry and a second project continued during the first project's function deadline. [Worker recovery drill](reports/release.md#isolated-function-worker-interruption)
 
 ## Deployment-specific validation
 

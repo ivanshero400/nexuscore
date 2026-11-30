@@ -280,3 +280,24 @@ Two frozen projects on one loopback API process shared the worker capacity limit
 The PostgreSQL-backed Go suite passed 224 tests and subtests. The HTTP server, formula compiler, worker boundary, workflow and worker executable packages passed with the Go race detector. `go vet ./...` passed. All 11 isolated Telegram adapter tests passed with network access blocked in the test suite.
 
 [Raw measurements](function-policy.json) · [Reproduce](../tests/README.md#function-policies-and-bot-pricing) · [Authoring guide](../docs/worker.md) · [Bot setup](../integrations/telegram/README.md)
+
+## Isolated function worker interruption
+
+On revision `cb42c04`, both a missing configured worker executable and the unexpected loss of a running worker returned HTTP 422 with `function_failed`. In the bot acceptance test, this caused a valid quote to be skipped and its update offset to advance. The supervisor now returns `503 worker_unavailable` when launch fails, the child cannot establish its required isolation, or the child receives SIGTERM or SIGKILL before the deadline. The HTTP response carries a short error code without the executable path or OS error. Repeated interruptions warrant checking host resources.
+
+The HTTP drill ran on fresh PostgreSQL instances with two frozen projects and native Linux processes. The archived run recorded these results.
+
+| Condition | HTTP and recovery observation |
+| --- | --- |
+| Temporarily remove a private copy of the configured executable | 503 `worker_unavailable`. The next calculation succeeded after the file was restored at the same path. |
+| Interrupt the verified direct child during a long-running function | 503 `worker_unavailable`. The process exited and was reaped. Both tenants had completed subsequent correct calculations 13.543 ms after the signal. |
+| Let the same computation reach its wall deadline | 422 `function_timeout` after 1003.319 ms. A simultaneous same-project call received 429 `worker_busy`. The other frozen project's call returned 200 while the first worker was still alive. |
+| Inspect the projects after recovery | Both original rows and frozen schemas matched their initial values. Cross-project invocation returned 403. The core remained healthy throughout the follow-up checks. |
+
+The bot fixture recovered a pending quote after the worker file returned during its first backoff. The adapter emitted one synthetic reply of 500 for four units and advanced the update offset. Telegram polling and message delivery were mocked. The core, worker and MCP used their normal local transports. An explicit `503 worker_disabled` stops the adapter for operator configuration. An unavailable configured worker remains retryable. A restarted adapter can still duplicate a reply if the previous process stopped after sending it and before acknowledgement.
+
+The PostgreSQL-backed Go suite passed 234 tests and subtests. The server, worker supervisor, formula, workflow and worker executable packages passed the race detector. `go vet ./...` and all 14 Telegram adapter tests passed. A Linux subprocess test also verified refusal to execute when isolation setup was denied.
+
+The rebuilt loopback preview retained the original database container. The existing product schema and sample row matched the pre-update digest. HTTP and read-only MCP returned identical function recovery instructions.
+
+[Observed results](worker-recovery.json) · [Reproduce](../tests/README.md#function-worker-loss-and-recovery) · [Function diagnostics](../docs/worker.md#function-diagnostics)

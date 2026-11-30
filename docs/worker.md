@@ -74,6 +74,9 @@ The workflow compiler also reports `400 workflow_conflict` when two adjacent upd
 | 422 | `function_failed` / `function_timeout` | Inspect the module and its resource requirements in development. |
 | 429 | `worker_busy` | Retry with bounded backoff. |
 | 503 | `worker_disabled` | Configure the isolated worker on the API host. |
+| 503 | `worker_unavailable` | Retry the pure calculation with backoff. On repeated failures, check that the installed executable can start and that its Linux isolation limits can be applied. |
+
+A valid invocation can fail if the host stops its worker process. Schema and data access can remain healthy throughout the interruption. After restoring the worker at its configured path, repeat the same call using the original project credential. Each admitted attempt can create a separate invocation audit event. The API process can start a replacement worker on the next call.
 
 ## Publish a WebAssembly module
 

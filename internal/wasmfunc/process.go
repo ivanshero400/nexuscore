@@ -26,10 +26,13 @@ const (
 	ArithmeticExit = 65
 	// PreconditionExit represents a failed require guard in an expression job.
 	PreconditionExit = 66
+	// UnavailableExit means the worker could not establish its required isolation.
+	UnavailableExit = 69
 )
 
 var ErrArithmetic = errors.New("function arithmetic failed")
 var ErrPrecondition = errors.New("function precondition failed")
+var ErrUnavailable = errors.New("isolated worker unavailable")
 var ErrCapabilityDenied = errors.New("module profile forbids this section")
 
 type Job struct {
@@ -131,16 +134,25 @@ func Invoke(ctx context.Context, exe string, j Job) (Result, error) {
 	cmd.Stdin = bytes.NewReader(payload)
 	var out output
 	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Start(); err != nil {
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		return result, ErrUnavailable
+	}
+	if err := cmd.Wait(); err != nil {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
 		}
 		var failure *exec.ExitError
-		if j.Expression != "" && errors.As(err, &failure) {
-			switch failure.ExitCode() {
-			case ArithmeticExit:
+		if errors.As(err, &failure) {
+			code := failure.ExitCode()
+			switch {
+			case code == UnavailableExit || workerInterrupted(failure.ProcessState):
+				return result, ErrUnavailable
+			case j.Expression != "" && code == ArithmeticExit:
 				return result, ErrArithmetic
-			case PreconditionExit:
+			case j.Expression != "" && code == PreconditionExit:
 				return result, ErrPrecondition
 			}
 		}

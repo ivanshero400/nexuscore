@@ -635,6 +635,8 @@
           "function_arithmetic": "arithmetic domain or range error",
           "worker_busy": "retry with bounded backoff",
           "worker_disabled": "worker executable requires operator configuration",
+          "worker_unavailable": "HTTP 503: the isolated worker could not start or was interrupted. Retry pure computations with backoff. Repeated failures require checking the worker installation and host resources.",
+          "function_timeout": "HTTP 422: execution exceeded its deadline. Review the function before retrying.",
           "function_precondition": "HTTP 422: a declared business predicate failed, e.g. nonpositive quantity"
         }
       }

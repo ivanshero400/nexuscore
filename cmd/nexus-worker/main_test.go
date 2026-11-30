@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"errors"
 	"math"
@@ -20,12 +21,16 @@ import (
 
 // These single-function fixtures are WebAssembly v1 binaries. They are small
 // enough to audit and do not require a Wasm compiler to run the test suite.
-const double = "0061736d0100000001060160017e017e030201000707010372756e00000a09010700200042027e0b"
-const infinite = "0061736d010000000105016000017e030201000707010372756e00000a0b01090003400c000b42000b"
+
+//go:embed testdata/double.hex
+var double string
+
+//go:embed testdata/infinite.hex
+var infinite string
 
 func wasm(t *testing.T, h string) []byte {
 	t.Helper()
-	b, err := hex.DecodeString(h)
+	b, err := hex.DecodeString(strings.TrimSpace(h))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -138,6 +138,9 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 	}
 	fn := value.(Function)
 	result, e := wasmfunc.Invoke(r.Context(), exe, wasmfunc.Job{Module: fn.Module, Expression: fn.Expression, Args: args, Timeout: time.Second})
+	if errors.Is(e, wasmfunc.ErrUnavailable) {
+		return nil, fail(503, "worker_unavailable", "The isolated worker is unavailable.")
+	}
 	if errors.Is(e, wasmfunc.ErrPrecondition) {
 		return nil, fail(422, "function_precondition", "Function input did not satisfy a declared condition.")
 	}

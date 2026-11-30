@@ -320,3 +320,17 @@ python3 -m unittest discover -s integrations/telegram -p 'test_*.py'
 ```
 
 The first runner checks two frozen projects with different formulas under the same name. It compares every accepted result against the project's expected calculation and categorizes temporary worker admission refusals separately. The second runner provisions the documented price function and sends a synthetic chat update through the adapter, real HTTP server and Linux worker. It confirms the same result through MCP. Only Telegram polling and reply delivery are replaced locally.
+
+### Function worker loss and recovery
+
+On Linux with Python 3, procfs, pidfd signaling and a cached PostgreSQL 17 Docker image, run from the repository root.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/recovery-core ./cmd/nexus
+go build -o .nexus/recovery-worker ./cmd/nexus-worker
+python3 tests/run_worker_recovery.py --core .nexus/recovery-core --worker .nexus/recovery-worker --output .nexus/worker-recovery.json
+python3 tests/run_bot_quote.py --core .nexus/recovery-core --worker .nexus/recovery-worker
+```
+
+The fixture makes a private copy of the worker and starts two frozen projects on a fresh database. It temporarily removes that copy, restores it, and interrupts a running worker using a pidfd after checking its parent process and executable. A separate invocation runs until its ordinary deadline while the neighbouring project calculates a value. The runner records HTTP outcomes, worker exit and time to successful follow-up calls. The bot quote test restores its own worker copy at the adapter's first retry and checks reply count and update offset.

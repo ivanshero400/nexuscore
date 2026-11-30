@@ -91,7 +91,7 @@ func evaluate(ctx context.Context, j job) (int64, error) {
 }
 func runChild() error {
 	if err := childLimits(); err != nil {
-		return err
+		return wasmfunc.ErrUnavailable
 	}
 	raw, err := limited(os.Stdin, 2*wasmfunc.MaxModule)
 	if err != nil {
@@ -161,6 +161,8 @@ func main() {
 			os.Exit(wasmfunc.ArithmeticExit)
 		case errors.Is(err, wasmfunc.ErrPrecondition):
 			os.Exit(wasmfunc.PreconditionExit)
+		case errors.Is(err, wasmfunc.ErrUnavailable):
+			os.Exit(wasmfunc.UnavailableExit)
 		}
 	} else {
 		path := flag.String("module", "", "path to approved wasm module")

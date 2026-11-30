@@ -156,6 +156,50 @@ class TransportTest(LocalTest):
             with self.assertRaises(Failure):
                 api.invoke([])
 
+    def test_disabled_core_worker_stops_without_retry_or_reply(self):
+        api = Transport(config())
+        sleep = Mock(side_effect=AssertionError("disabled worker was retried"))
+        with patch("adapter.http.client.HTTPConnection") as local, \
+             patch.object(api, "updates", return_value=[update(4), update(5)]), \
+             patch.object(api, "reply") as reply:
+            body = {"error": {"code": "worker_disabled", "message": api.settings.key}}
+            self.make_response(local, 503, json.dumps(body).encode())
+            with self.assertRaises(Failure) as raised:
+                poll_once(api, {42}, sleep=sleep)
+        self.assertEqual(raised.exception.status, 503)
+        self.assertFalse(raised.exception.transient)
+        self.assertNotIn(api.settings.key, str(raised.exception))
+        local.assert_called_once()
+        sleep.assert_not_called()
+        reply.assert_not_called()
+
+    def test_other_core_503s_retry_and_suppress_remote_messages(self):
+        api = Transport(config())
+        for error in ({"code": "worker_unavailable"}, {"code": "future_code"}, {}):
+            with self.subTest(error=error), patch("adapter.http.client.HTTPConnection") as local, \
+                 patch.object(api, "updates", return_value=[update(4)]), patch.object(api, "reply") as reply:
+                message = "worker_disabled " + api.settings.key
+                unavailable = Mock(status=503)
+                unavailable.read.return_value = json.dumps({"error": {**error, "message": message}}).encode()
+                recovered = Mock(status=200)
+                recovered.read.return_value = b'{"result":"7"}'
+                local.return_value.getresponse.side_effect = [unavailable, recovered]
+                sleep = Mock()
+                with self.assertLogs("nexus.telegram", level="WARNING") as logs:
+                    self.assertEqual(poll_once(api, {42}, sleep=sleep), 5)
+                sleep.assert_called_once()
+                reply.assert_called_once_with(42, "7")
+                self.assertNotIn(api.settings.key, " ".join(logs.output))
+                self.assertNotIn("worker_disabled", " ".join(logs.output))
+
+    def test_telegram_503_ignores_nexus_error_codes(self):
+        api = Transport(config())
+        with patch("adapter.http.client.HTTPSConnection") as tls:
+            self.make_response(tls, 503, b'{"ok":false,"error":{"code":"worker_disabled"}}')
+            with self.assertRaises(Failure) as raised:
+                api.updates(None)
+        self.assertTrue(raised.exception.transient)
+
     def test_throttling_boundaries_and_unsafe_responses(self):
         api=Transport(config())
         with patch("adapter.http.client.HTTPSConnection") as tls:

@@ -7,8 +7,10 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from local_client import Project
@@ -20,8 +22,15 @@ from adapter import Settings, Transport, poll_once
 
 
 def run(core, worker):
+    with TemporaryDirectory(prefix="nexus-bot-worker-") as directory:
+        installed = Path(directory) / "worker"
+        shutil.copy2(worker, installed)
+        exercise(core, installed)
+
+
+def exercise(core, installed):
     spec = json.loads((ROOT / "examples/price-function/spec.json").read_text())
-    with private_database_core(core, worker_binary=worker) as fixture:
+    with private_database_core(core, worker_binary=str(installed)) as fixture:
         project = Project(fixture.base, fixture.admin, "bot-quote")
         with closing(project.editor), closing(project.deploy):
             project.provision(spec)
@@ -42,6 +51,23 @@ def run(core, worker):
                     reply.assert_called_once_with(125, "375")
                     if offset != 4:
                         raise AssertionError("Unexpected update offset")
+                # Remove only the disposable worker. Restore it at the bot's
+                # first backoff and check that the pending update is completed.
+                offline = installed.with_suffix(".offline")
+                installed.rename(offline)
+                def restore_worker(delay):
+                    if delay < 1 or not offline.exists():
+                        raise AssertionError("Unexpected worker retry")
+                    offline.rename(installed)
+
+                with patch.object(transport, "updates", return_value=[message(4, 125, "4")]), \
+                     patch.object(transport, "reply") as recovered_reply:
+                    offset = poll_once(transport, config.users, offset=offset, sleep=restore_worker)
+                    if offline.exists():
+                        raise AssertionError("Bot advanced past the valid quote without retrying the worker outage")
+                    recovered_reply.assert_called_once_with(125, "500")
+                    if offset != 5:
+                        raise AssertionError("Recovered update offset was not advanced")
                 scoped.call("GET", project.path + "/keys", expect=(403,))
                 calls = [
                     {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26",
@@ -56,7 +82,7 @@ def run(core, worker):
                 responses = [json.loads(line) for line in proc.stdout.splitlines()]
                 if json.loads(responses[1]["result"]["content"][0]["text"]) != {"result": "375"}:
                     raise AssertionError("MCP returned an unexpected quote")
-                print("PASS 3 synthetic chat updates, one reply of 375, scoped admin denial and MCP quote of 375")
+                print("PASS quotes of 375 and 500, single reply after worker recovery, scoped admin denial and MCP quote of 375")
 
 
 if __name__ == "__main__":

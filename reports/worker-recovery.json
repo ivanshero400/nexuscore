@@ -1,0 +1,76 @@
+{
+  "started_utc": "2026-11-30T14:27:11.464210+00:00",
+  "core_sha256": "6538e172d61b6f67c54dd93495dec169eb829268be391c0f48b2c464d4bac632",
+  "private_worker_copy_sha256": "c8fffb25df91b664cb28faf07d6dfd574daed107521dcb2be37435bf79d37375",
+  "deadline_module_sha256": "ec952fa5185d0f480d4dc8ede2f496999f11e37f3531e752a1d7e7b82bc619ec",
+  "frozen_tenants": 2,
+  "before_faults": [
+    {
+      "http": 200,
+      "elapsed_ms": 12.755
+    },
+    {
+      "http": 200,
+      "elapsed_ms": 8.482
+    }
+  ],
+  "cross_tenant_http": 403,
+  "missing_executable": {
+    "http": 503,
+    "code": "worker_unavailable",
+    "elapsed_ms": 3.315
+  },
+  "success_after_path_restored": {
+    "http": 200,
+    "elapsed_ms": 4.462
+  },
+  "interrupted_worker": {
+    "http": 503,
+    "code": "worker_unavailable",
+    "elapsed_ms": 41.738,
+    "direct_child_and_executable_verified": true,
+    "signal": "SIGKILL",
+    "signal_via": "pidfd",
+    "observed_process_age_ms": 38.207,
+    "signal_to_http_ms": 0.849,
+    "pidfd_exited": true,
+    "proc_entry_gone": true,
+    "signal_to_both_tenants_success_ms": 13.543,
+    "subsequent_a_b": [
+      {
+        "http": 200,
+        "elapsed_ms": 6.335
+      },
+      {
+        "http": 200,
+        "elapsed_ms": 6.04
+      }
+    ]
+  },
+  "natural_deadline": {
+    "http": 422,
+    "code": "function_timeout",
+    "elapsed_ms": 1003.319
+  },
+  "same_tenant_peer_during_deadline": {
+    "http": 429,
+    "code": "worker_busy",
+    "elapsed_ms": 0.993
+  },
+  "neighbour_while_a_worker_alive": {
+    "http": 200,
+    "elapsed_ms": 5.146
+  },
+  "after_all_faults": [
+    {
+      "http": 200,
+      "elapsed_ms": 6.251
+    },
+    {
+      "http": 200,
+      "elapsed_ms": 5.271
+    }
+  ],
+  "schemas_and_records_unchanged": 2,
+  "core_health": "ok"
+}
