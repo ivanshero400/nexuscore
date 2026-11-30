@@ -116,3 +116,15 @@ python3 tests/run_postgres_promotion.py --core "$bin_dir/nexus" --output /tmp/po
 ```
 
 The drill creates its own primary and standby with separate data volumes. One frozen project is in the physical base backup. The test creates the second while streaming WAL and enables synchronous remote apply before its final writes. Immediately after the last HTTP acknowledgment it kills the primary, checks the original core's readiness response, promotes the standby and starts a fresh core pointed at its loopback port. The original project keys then verify the frozen schemas, record IDs and contents, idempotency receipts, attachment bytes and access decisions. The final write and replay exercise the promoted database as a primary. Timing starts at the kill command and includes the readiness check, promotion, core launch and first verified read. The harness selects the replacement database explicitly.
+
+### Automatic failover behind a TLS listener
+
+On Linux with Docker, a local `postgres:17-alpine` image, Python 3.10+, Go, OpenSSL and HAProxy 2.6 or later built with TLS support:
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_ingress_recovery.py --core "$bin_dir/nexus" --haproxy "$(command -v haproxy)" --output /tmp/ingress-recovery.json
+```
+
+The test generates a private CA and a certificate for its one loopback HTTPS origin. HAProxy terminates TLS and forwards HTTP to two temporary local API processes that share a new PostgreSQL database. The client sends every measured probe to the same origin on a fresh, verified TLS connection. A response header added by the test proxy identifies the serving process. The script kills the primary API, observes the health-check state and verifies an idempotent write on the backup. It then stops the database while the backup API remains alive, waits for the proxy to withdraw the last backend, and restarts the database. The authenticated read and write must recover through the same listener. The report counts observed probe responses, and separates the observed backend state change from the first successful application read.

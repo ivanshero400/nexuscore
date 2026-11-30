@@ -70,6 +70,21 @@ The survivor accepted a new write. A replacement process joined the same databas
 
 A real streaming standby on a separate volume was promoted after the primary was killed immediately after an acknowledged write. Both frozen projects, all 15 original receipts and a 256 KiB attachment survived. The first verified read through a fresh core took 969.272 ms from the kill command. This same-host test used synchronous remote apply and explicit promotion and routing. [Recovery drill and measurements](recovery.md#physical-postgresql-standby-promotion)
 
+### Automatic API failover through TLS ingress
+
+HAProxy 3.0.11 from Debian (`3.0.11-1+deb13u4`) served one loopback HTTPS origin in front of two core processes and a separate PostgreSQL database. A private CA authenticated the test certificate and its IP address. The client negotiated TLS 1.3. A client with an empty trust store rejected the certificate before sending credentials. Backend traffic stayed on loopback HTTP.
+
+HAProxy polled `GET /healthz` every 200 ms and required two consecutive failures or successes to change server availability. Each client probe opened a fresh TLS connection to the same port, with 20 ms between completed probes and no proxy retries. A response header populated by HAProxy identified which server answered.
+
+| Event in the recorded run | Observation |
+|---|---|
+| Primary API killed | The proxy reported the primary down after 294.854 ms. The first authenticated read from the backup returned the original record after 307.715 ms. The client observed 13 HTTP 503 responses before the successful read. |
+| Write replayed on backup | The original credential, body and idempotency key returned the identical record. |
+| Database killed with backup API still running | The proxy reported the last backend down after 284.417 ms and returned its own HTTP 503. |
+| Database restarted | The proxy reported the backup up after 810.668 ms from issuing the Docker start command. The first authenticated read succeeded at 828.810 ms. A fresh insert and final list returned the two expected records. |
+
+A second run on a fresh cluster reached the first successful backup read at 263.073 ms after API loss and 833.821 ms after database restart. Timings include polling and local connection establishment. They cover same-host API and dependency failures. Cross-host routing, production certificate lifecycle, failure of the proxy itself and deployment-specific recovery objectives require separate validation. [Raw measurements](ingress-recovery.json) · [Reproduce the drill](../tests/README.md#automatic-failover-behind-a-tls-listener)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)
