@@ -23,6 +23,7 @@
 - Restoring a database with a pinned vault required its original master key. Two project-scoped webhook signing secrets authenticated after recovery, including a rotated credential. [Vault recovery evidence](reports/recovery.md#recover-a-pinned-vault-and-use-its-project-credentials)
 - A live HAProxy certificate renewal preserved authenticated access for two frozen projects. An invalid key pair was rejected and the valid renewal also survived proxy restart. [Certificate validation and measurements](reports/release.md#live-https-certificate-rotation)
 - A restored database predating signer revocation continued to serve tenant reads. A replica with the external signed checkpoint refused all releases until the administrator reconciled trust, then accepted only the authorized signer. [Signer-trust recovery](reports/recovery.md#restore-a-cluster-predating-a-signer-revocation)
+- Under concurrent load from a second frozen project at 1,400 offered requests/s, the steady project completed all 1,500 reads and writes in each measured window. Its quota remained isolated and its P95 latency increased. [Per-project measurements](reports/release.md#concurrent-load-across-two-frozen-projects)
 
 ## Deployment-specific validation
 

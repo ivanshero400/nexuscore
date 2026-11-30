@@ -37,8 +37,28 @@ func property(f engine.Field) obj {
 	return model
 }
 func content(schema any) obj { return obj{"application/json": obj{"schema": schema}} }
+
+func rateLimitResponse() obj {
+	detail := obj{"type": "object", "required": []string{"code", "message"}, "properties": obj{
+		"code":    obj{"type": "string", "examples": []string{"rate_limited"}},
+		"message": obj{"type": "string"},
+	}}
+	return obj{
+		"description": "Request limit reached. A project or client IP request budget returns error.code rate_limited and a Retry-After delay. Operations may also enforce their own limits.",
+		"headers": obj{"Retry-After": obj{
+			"description": "Seconds to wait before retrying a request rejected by a request budget.",
+			"schema":      obj{"type": "integer", "minimum": 1},
+		}},
+		"content": content(obj{"type": "object", "required": []string{"error"}, "properties": obj{"error": detail}}),
+	}
+}
+
 func contract(action string, output any, input any) obj {
-	entry := obj{"operationId": action, "responses": obj{"200": obj{"description": "Success", "content": content(output)}, "default": obj{"description": "Structured error with error.code and error.message"}}}
+	entry := obj{"operationId": action, "responses": obj{
+		"200":     obj{"description": "Success", "content": content(output)},
+		"429":     obj{"$ref": "#/components/responses/TooManyRequests"},
+		"default": obj{"description": "Structured error with error.code and error.message"},
+	}}
 	if input != nil {
 		entry["requestBody"] = obj{"required": true, "content": content(input)}
 	}
@@ -145,6 +165,6 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 			input := obj{"type": "object", "required": []string{"args"}, "properties": obj{"args": obj{"type": "array", "minItems": fn.Arity, "maxItems": fn.Arity, "items": obj{"type": "string"}}}}
 			paths["/functions/"+name] = obj{"post": contract("run_function_"+name, obj{"type": "object"}, input)}
 		}
-		return obj{"openapi": "3.1.0", "info": obj{"title": "NexusCore project API", "version": strconv.Itoa(s.Version)}, "servers": []obj{{"url": "/v1/projects/" + r.PathValue("id")}}, "paths": paths, "security": []obj{{"bearer": []string{}}}, "components": obj{"schemas": models, "securitySchemes": obj{"bearer": obj{"type": "http", "scheme": "bearer"}}}}, nil
+		return obj{"openapi": "3.1.0", "info": obj{"title": "NexusCore project API", "version": strconv.Itoa(s.Version)}, "servers": []obj{{"url": "/v1/projects/" + r.PathValue("id")}}, "paths": paths, "security": []obj{{"bearer": []string{}}}, "components": obj{"schemas": models, "responses": obj{"TooManyRequests": rateLimitResponse()}, "securitySchemes": obj{"bearer": obj{"type": "http", "scheme": "bearer"}}}}, nil
 	})
 }

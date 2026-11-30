@@ -193,3 +193,20 @@ bin_dir=$(mktemp -d)
 go build -trimpath -o "$bin_dir/nexus-sign" ./cmd/nexus-sign
 python3 tests/compose_trust.py --signer "$bin_dir/nexus-sign"
 ```
+
+### Concurrent project load and quota accounting
+
+Run from the repository root on Linux with Go, Python 3.10+, Docker and a locally cached `postgres:17-alpine` image.
+
+```sh
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_tenant_load.py --core "$bin_dir/nexus" --output /tmp/nexus-tenant-load.json
+```
+
+The test creates a dedicated database cluster and two frozen projects. A steady tenant is offered 100 requests/s. The other is first idle, then offered 500 and 1,400 requests/s. The last phase repeats 1,400 requests/s after setting its project budget to 120 per minute and waiting 61 seconds for a clean window. Each phase offers traffic for 15 seconds by default, followed by a drain. Each active tenant has its own generator process and 32 HTTP workers. Requests are 70% single-record reads, 20% lists and 10% inserts.
+
+The report separates offered requests, generator drops, HTTP outcomes and latency. Its successful-request latency includes client queueing. CPU and process memory for the core describe the shared server. The runner also tests a second credential against the exhausted project, restores the budget, compares the two projects' server-side rejection counters with client observations, and scans each project to verify acknowledged record IDs and values. These stages measure a small local dataset on one host.
+
+
+With Chromium and Python Playwright installed, run `python3 tests/browser_quota.py --core "$bin_dir/nexus" --chromium "$(command -v chromium)"` for the browser check. An allowlisted browser origin reads the retry header on an actual quota rejection. A second origin is denied access, and the local operator console displays the matching rejection count.

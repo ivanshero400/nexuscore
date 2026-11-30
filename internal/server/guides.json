@@ -811,7 +811,8 @@
   "metrics": {
     "title": "Read project API metrics and connection pool counters",
     "security": [
-      "The editor may read metrics for its own project. Counters reset when the API process restarts and latency values summarize its recent sample."
+      "The editor may read metrics for its own project. Counters reset when the API process restarts and latency values summarize its recent sample.",
+      "Project limits apply per core process to the combined authenticated calls from all project credentials. A 429 with code rate_limited and Retry-After means pause before retrying. Only an instance administrator may change the project budget."
     ],
     "requests": [
       {
@@ -830,13 +831,18 @@
           "open_db_connections": "integer",
           "in_use_db_connections": "integer",
           "pool_wait_count": "integer",
-          "rate_limit_per_minute": "integer"
+          "rate_limit_per_minute": "integer",
+          "rate_limited_since_start": "authenticated requests refused by this project budget on this process"
         }
       }
     ],
     "related": [
       "queries",
       "first-run"
+    ],
+    "setup": [
+      "requests_since_start, errors_since_start and the latency sample describe requests admitted to project handlers. rate_limited_since_start separately counts authenticated requests refused by the project budget. Source-IP throttles and failed authentication are outside these project counters.",
+      "An exhausted project can read its counters after the window resets or the instance administrator raises the budget. A budget change preserves the number of attempts in the current window."
     ]
   },
   "removals": {

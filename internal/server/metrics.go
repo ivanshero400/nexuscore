@@ -9,20 +9,17 @@ import (
 )
 
 type summary struct {
-	total, errors uint64
-	durations     [256]int64
-	slow          string
+	total, errors, rateLimited uint64
+	durations                  [256]int64
+	slow                       string
 }
 type metricsTable struct {
 	sync.Mutex
 	projects map[string]*summary
 }
 
-func (a *API) observe(id, route string, t time.Time, err error) {
-	d := time.Since(t)
-	m := &a.metrics
-	m.Lock()
-	defer m.Unlock()
+// summaryLocked returns counters for an authenticated project with m locked.
+func (m *metricsTable) summaryLocked(id string) *summary {
 	if m.projects == nil {
 		m.projects = map[string]*summary{}
 	}
@@ -31,6 +28,21 @@ func (a *API) observe(id, route string, t time.Time, err error) {
 		s = &summary{}
 		m.projects[id] = s
 	}
+	return s
+}
+
+func (m *metricsTable) recordRateLimit(id string) {
+	m.Lock()
+	defer m.Unlock()
+	m.summaryLocked(id).rateLimited++
+}
+
+func (a *API) observe(id, route string, t time.Time, err error) {
+	d := time.Since(t)
+	m := &a.metrics
+	m.Lock()
+	defer m.Unlock()
+	s := m.summaryLocked(id)
 	s.durations[s.total%uint64(len(s.durations))] = d.Microseconds()
 	s.total++
 	if err != nil {
@@ -62,5 +74,5 @@ func (a *API) projectMetrics(r *http.Request, c store.Credential) (any, error) {
 		return float64(sample[(int(n)-1)*p/100]) / 1000
 	}
 	st := a.DB.PoolStats(id)
-	return obj{"requests_since_start": s.total, "errors_since_start": s.errors, "latency_sample_size": n, "p50_ms": quant(50), "p95_ms": quant(95), "p99_ms": quant(99), "last_slow_route": s.slow, "open_db_connections": st.OpenConnections, "in_use_db_connections": st.InUse, "pool_wait_count": st.WaitCount, "rate_limit_per_minute": c.Budget}, nil
+	return obj{"requests_since_start": s.total, "errors_since_start": s.errors, "rate_limited_since_start": s.rateLimited, "latency_sample_size": n, "p50_ms": quant(50), "p95_ms": quant(95), "p99_ms": quant(99), "last_slow_route": s.slow, "open_db_connections": st.OpenConnections, "in_use_db_connections": st.InUse, "pool_wait_count": st.WaitCount, "rate_limit_per_minute": c.Budget}, nil
 }

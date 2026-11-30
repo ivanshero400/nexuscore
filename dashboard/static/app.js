@@ -396,7 +396,8 @@ async function render(message = "") {
       latency.append(table(["Percentile","Milliseconds"],[["P50",data.p50_ms],["P95",data.p95_ms],["P99",data.p99_ms]]),
         el("p",data.latency_sample_size + " recent request samples","muted"));
       const current = panel("Process counters");
-      current.append(table(["Metric","Value"],[["Requests",data.requests_since_start],["Errors",data.errors_since_start],
+      current.append(table(["Metric","Value"],[["Admitted requests",data.requests_since_start],["Handler errors",data.errors_since_start],
+        ["Project quota rejections",data.rate_limited_since_start ?? "—"],
         ["Open database connections",data.open_db_connections],["Connections in use",data.in_use_db_connections],
         ["Pool waits",data.pool_wait_count],["Rate limit per minute",data.rate_limit_per_minute],["Last slow route",data.last_slow_route || "—"]]));
       box.append(latency,current);

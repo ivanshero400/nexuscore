@@ -18,5 +18,6 @@
 - [Acceptance and limitations](STATUS.md)
 
 First requests: GET /healthz, GET /v1/capabilities, GET /v1/guides/index, GET /v1/integrations/paypal/instructions.
+For quotas and counters, request GET /v1/guides/metrics. Project editors can read GET /v1/projects/{id}/metrics.
 Project requests use Authorization: Bearer <scoped credential>.
 Discovery: GET /v1/projects/{id}/schema?resource=products and GET /v1/projects/{id}/openapi.

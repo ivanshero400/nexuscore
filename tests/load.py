@@ -73,7 +73,7 @@ class ConnectionSampler:
             self.error = type(error).__name__
 
 
-def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_container):
+def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_container, *, client_factory=Api):
     pending = Queue(maxsize=workers * 2)
     results = []
     lock = threading.Lock()
@@ -89,7 +89,7 @@ def stage(project, token, seed_id, rate, seconds, workers, server_pid, pg_contai
             ready.wait()
         except threading.BrokenBarrierError:
             return
-        api = Api(project.base, token)
+        api = client_factory(project.base, token)
         samples = []
         try:
             while not cancelled.is_set():

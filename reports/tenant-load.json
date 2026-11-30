@@ -1,0 +1,520 @@
+{
+  "started_utc": "2026-11-30T08:30:00.459312+00:00",
+  "core_sha256": "980156d47efdc369ca97d14393014793e8c712e1ad3799d2926e5fe523baad9c",
+  "host_limits": {
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "available_cpu_ids": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "cgroup_cpu_max": "400000 100000",
+    "cgroup_memory_max_bytes": "17179869184"
+  },
+  "seconds_per_stage": 15,
+  "workers_per_tenant": 32,
+  "project_mode": "production",
+  "schedulers": "independent spawned processes",
+  "mix_percent": {
+    "read_by_id": 70,
+    "list_ten": 20,
+    "insert": 10
+  },
+  "projects": {
+    "steady": "088e1342057e5f263395ac9f",
+    "pressure": "9f1feab263199ffa14537df9"
+  },
+  "initial_isolation": {
+    "cross_project_credentials": [
+      403,
+      403
+    ],
+    "foreign_seed_in_own_namespace": [
+      404,
+      404
+    ]
+  },
+  "stages": [
+    {
+      "name": "baseline",
+      "tenants": {
+        "steady": {
+          "target_rps": 100,
+          "offered": 1500,
+          "dispatched": 1500,
+          "generator_dropped": 0,
+          "seconds_including_drain": 14.994,
+          "completed_rps": 100.04,
+          "successful_rps": 100.04,
+          "successful_insert_count": 150,
+          "status_counts": {
+            "200": 1500
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 2.262,
+            "p95": 6.591,
+            "p99": 16.618
+          },
+          "successful_service_ms": {
+            "p50": 2.109,
+            "p95": 6.32,
+            "p99": 15.569
+          },
+          "generator_queue_ms": {
+            "p50": 0.139,
+            "p95": 0.445,
+            "p99": 2.457
+          },
+          "client_cpu_cores": 0.038,
+          "project_db_peak_sampled_connections": 6,
+          "project_db_connection_samples": 14,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 6.834,
+          "last_dispatch_offset_ms": 14996.965,
+          "request_starts_per_second": [
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "rate_limited_code_count": 0
+        }
+      },
+      "concurrent_dispatch_span_seconds": null,
+      "seconds_with_dispatch_from_all_tenants": 15,
+      "combined_process_measurement_seconds": 15.265,
+      "shared_core_cpu_seconds": 1.63,
+      "shared_core_end_rss_bytes": 23584768
+    },
+    {
+      "name": "pressure_500",
+      "tenants": {
+        "steady": {
+          "target_rps": 100,
+          "offered": 1500,
+          "dispatched": 1500,
+          "generator_dropped": 0,
+          "seconds_including_drain": 15.003,
+          "completed_rps": 99.98,
+          "successful_rps": 99.98,
+          "successful_insert_count": 150,
+          "status_counts": {
+            "200": 1500
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 2.281,
+            "p95": 7.738,
+            "p99": 28.081
+          },
+          "successful_service_ms": {
+            "p50": 2.135,
+            "p95": 7.348,
+            "p99": 27.718
+          },
+          "generator_queue_ms": {
+            "p50": 0.128,
+            "p95": 0.664,
+            "p99": 3.238
+          },
+          "client_cpu_cores": 0.037,
+          "project_db_peak_sampled_connections": 8,
+          "project_db_connection_samples": 14,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 5.099,
+          "last_dispatch_offset_ms": 14995.33,
+          "request_starts_per_second": [
+            100,
+            100,
+            99,
+            101,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "rate_limited_code_count": 0
+        },
+        "pressure": {
+          "target_rps": 500,
+          "offered": 7500,
+          "dispatched": 7500,
+          "generator_dropped": 0,
+          "seconds_including_drain": 15.005,
+          "completed_rps": 499.82,
+          "successful_rps": 499.82,
+          "successful_insert_count": 750,
+          "status_counts": {
+            "200": 7500
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 1.805,
+            "p95": 7.786,
+            "p99": 37.441
+          },
+          "successful_service_ms": {
+            "p50": 1.682,
+            "p95": 7.225,
+            "p99": 33.806
+          },
+          "generator_queue_ms": {
+            "p50": 0.108,
+            "p95": 0.598,
+            "p99": 2.557
+          },
+          "client_cpu_cores": 0.124,
+          "project_db_peak_sampled_connections": 9,
+          "project_db_connection_samples": 14,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 5.978,
+          "last_dispatch_offset_ms": 15004.029,
+          "request_starts_per_second": [
+            498,
+            500,
+            497,
+            503,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            2
+          ],
+          "rate_limited_code_count": 0
+        }
+      },
+      "concurrent_dispatch_span_seconds": 14.989,
+      "seconds_with_dispatch_from_all_tenants": 15,
+      "combined_process_measurement_seconds": 15.281,
+      "shared_core_cpu_seconds": 6.2,
+      "shared_core_end_rss_bytes": 28827648
+    },
+    {
+      "name": "pressure_1400",
+      "tenants": {
+        "steady": {
+          "target_rps": 100,
+          "offered": 1500,
+          "dispatched": 1500,
+          "generator_dropped": 0,
+          "seconds_including_drain": 15.0,
+          "completed_rps": 100.0,
+          "successful_rps": 100.0,
+          "successful_insert_count": 150,
+          "status_counts": {
+            "200": 1500
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 4.09,
+            "p95": 13.319,
+            "p99": 30.334
+          },
+          "successful_service_ms": {
+            "p50": 3.869,
+            "p95": 12.157,
+            "p99": 23.698
+          },
+          "generator_queue_ms": {
+            "p50": 0.197,
+            "p95": 1.23,
+            "p99": 3.735
+          },
+          "client_cpu_cores": 0.045,
+          "project_db_peak_sampled_connections": 7,
+          "project_db_connection_samples": 13,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 4.982,
+          "last_dispatch_offset_ms": 14995.4,
+          "request_starts_per_second": [
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "rate_limited_code_count": 0
+        },
+        "pressure": {
+          "target_rps": 1400,
+          "offered": 21000,
+          "dispatched": 20907,
+          "generator_dropped": 93,
+          "seconds_including_drain": 15.058,
+          "completed_rps": 1388.42,
+          "successful_rps": 1388.42,
+          "successful_insert_count": 2089,
+          "status_counts": {
+            "200": 20907
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 3.872,
+            "p95": 43.785,
+            "p99": 79.131
+          },
+          "successful_service_ms": {
+            "p50": 3.597,
+            "p95": 22.743,
+            "p99": 49.37
+          },
+          "generator_queue_ms": {
+            "p50": 0.208,
+            "p95": 17.275,
+            "p99": 51.547
+          },
+          "client_cpu_cores": 0.387,
+          "project_db_peak_sampled_connections": 8,
+          "project_db_connection_samples": 13,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 10.117,
+          "last_dispatch_offset_ms": 15051.431,
+          "request_starts_per_second": [
+            1377,
+            1400,
+            1399,
+            1401,
+            1400,
+            1400,
+            1400,
+            1400,
+            1400,
+            1400,
+            1375,
+            1400,
+            1301,
+            1459,
+            1324,
+            71
+          ],
+          "rate_limited_code_count": 0
+        }
+      },
+      "concurrent_dispatch_span_seconds": 14.985,
+      "seconds_with_dispatch_from_all_tenants": 15,
+      "combined_process_measurement_seconds": 15.358,
+      "shared_core_cpu_seconds": 11.69,
+      "shared_core_end_rss_bytes": 28680192
+    },
+    {
+      "name": "limited_pressure_1400",
+      "tenants": {
+        "steady": {
+          "target_rps": 100,
+          "offered": 1500,
+          "dispatched": 1500,
+          "generator_dropped": 0,
+          "seconds_including_drain": 14.995,
+          "completed_rps": 100.04,
+          "successful_rps": 100.04,
+          "successful_insert_count": 150,
+          "status_counts": {
+            "200": 1500
+          },
+          "http_429_count": 0,
+          "error_percent_of_dispatched": 0.0,
+          "successful_latency_ms_including_queue": {
+            "p50": 2.711,
+            "p95": 18.636,
+            "p99": 117.722
+          },
+          "successful_service_ms": {
+            "p50": 2.556,
+            "p95": 16.989,
+            "p99": 83.386
+          },
+          "generator_queue_ms": {
+            "p50": 0.144,
+            "p95": 1.621,
+            "p99": 30.14
+          },
+          "client_cpu_cores": 0.05,
+          "project_db_peak_sampled_connections": 8,
+          "project_db_connection_samples": 14,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 6.828,
+          "last_dispatch_offset_ms": 14997.082,
+          "request_starts_per_second": [
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "rate_limited_code_count": 0
+        },
+        "pressure": {
+          "target_rps": 1400,
+          "offered": 21000,
+          "dispatched": 20692,
+          "generator_dropped": 308,
+          "seconds_including_drain": 15.003,
+          "completed_rps": 1379.19,
+          "successful_rps": 8.0,
+          "successful_insert_count": 12,
+          "status_counts": {
+            "200": 120,
+            "429": 20572
+          },
+          "http_429_count": 20572,
+          "error_percent_of_dispatched": 99.42,
+          "successful_latency_ms_including_queue": {
+            "p50": 147.414,
+            "p95": 185.601,
+            "p99": 202.88
+          },
+          "successful_service_ms": {
+            "p50": 29.556,
+            "p95": 167.022,
+            "p99": 182.022
+          },
+          "generator_queue_ms": {
+            "p50": 0.112,
+            "p95": 3.671,
+            "p99": 84.273
+          },
+          "client_cpu_cores": 0.343,
+          "project_db_peak_sampled_connections": 8,
+          "project_db_connection_samples": 14,
+          "project_db_sampling_error": null,
+          "first_dispatch_offset_ms": 6.678,
+          "last_dispatch_offset_ms": 15006.15,
+          "request_starts_per_second": [
+            1260,
+            1400,
+            1400,
+            1400,
+            1400,
+            1400,
+            1400,
+            1400,
+            1322,
+            1478,
+            1400,
+            1324,
+            1400,
+            1299,
+            1400,
+            9
+          ],
+          "rate_limited_code_count": 20572
+        }
+      },
+      "concurrent_dispatch_span_seconds": 14.99,
+      "seconds_with_dispatch_from_all_tenants": 15,
+      "combined_process_measurement_seconds": 15.292,
+      "shared_core_cpu_seconds": 6.56,
+      "shared_core_end_rss_bytes": 28938240
+    }
+  ],
+  "quota_cooldown_seconds": 61,
+  "pressure_quota_per_minute": 120,
+  "denial_probes": {
+    "writer": {
+      "status": 429,
+      "code": "rate_limited",
+      "retry_after_seconds": 60
+    },
+    "editor": {
+      "status": 429,
+      "code": "rate_limited",
+      "retry_after_seconds": 60
+    }
+  },
+  "quota_accounting": {
+    "steady": {
+      "metric_before": 0,
+      "metric_after": 0,
+      "server_delta": 0,
+      "client_stage_429": 0,
+      "client_probe_429": 0
+    },
+    "pressure": {
+      "metric_before": 0,
+      "metric_after": 20574,
+      "server_delta": 20574,
+      "client_stage_429": 20572,
+      "client_probe_429": 2
+    }
+  },
+  "readback": {
+    "steady": {
+      "unique_rows": 601,
+      "pages": 7,
+      "seed_verified": true,
+      "acknowledged_id_label_pairs_verified": 600
+    },
+    "pressure": {
+      "unique_rows": 2852,
+      "pages": 29,
+      "seed_verified": true,
+      "acknowledged_id_label_pairs_verified": 2851
+    }
+  },
+  "final_isolation": {
+    "cross_project_credentials": [
+      403,
+      403
+    ],
+    "foreign_seed_in_own_namespace": [
+      404,
+      404
+    ]
+  },
+  "final_readiness": {
+    "status": "ok"
+  }
+}

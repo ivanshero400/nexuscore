@@ -41,6 +41,23 @@ After writes stopped, the same project credential read 240 cursor pages. The 23,
 
 An initial run completed all traffic windows, but the verifier reused its setup socket after the core's 45-second idle timeout. The test now opens a fresh connection for readback. All figures above come from a fresh fixture that completed the entire check. This shared-host measurement covers five minutes and one traffic mix. Multi-hour endurance and multi-node failover still require separate tests. [Raw metrics](load-sustained.json) · [Reproduce the workload](../tests/README.md#sustained-load-against-a-frozen-project)
 
+### Concurrent load across two frozen projects
+
+On the four-core cgroup quota of the shared host, two independent generator processes exercised two project databases through one core. Each used 70% reads by ID, 20% lists and 10% inserts. The steady project was offered 100 requests/s for four 15-second windows. Both projects dispatched traffic in every second of the three concurrent windows. The last window started after the pressure project's one-minute counter had expired.
+
+| Neighbor workload | Steady HTTP 200 | Steady P95 / P99 (ms) | Neighbor HTTP 200 / 429 | Neighbor dropped before dispatch | Peak sampled DB connections (steady / neighbor) |
+|---|---:|---:|---:|---:|---:|
+| Idle | 1,500 | 6.591 / 16.618 | — | — | 6 / — |
+| 500 offered/s | 1,500 | 7.738 / 28.081 | 7,500 / 0 | 0 | 8 / 9 |
+| 1,400 offered/s | 1,500 | 13.319 / 30.334 | 20,907 / 0 | 93 | 7 / 8 |
+| 1,400 offered/s with 120/min budget | 1,500 | 18.636 / 117.722 | 120 / 20,572 | 308 | 8 / 8 |
+
+The steady tenant had no generator drops or quota denials. Its higher tail latency under simultaneous traffic matters when sizing a shared deployment. These are client timings including queueing on the same host. A rate limit bounds admissions and does not reserve CPU or guarantee latency. Both projects retained the exact IDs and labels from all 3,451 acknowledged inserts plus their two seeds. Cross-project credentials were refused before and after the workload.
+
+The previous metrics endpoint omitted three confirmed project quota rejections in a baseline check. The new process-local `rate_limited_since_start` matched all 20,572 measured project rejections plus two follow-up probes using different project credentials. The steady project's counter stayed at zero. The full JSON contains per-stage latency distributions, generator queue times, sampled PostgreSQL connections, CPU and RSS. An earlier campaign without the connection samplers also passed the quota and readback checks. [Raw measurements](tenant-load.json) · [Reproduce the campaign](../tests/README.md#concurrent-project-load-and-quota-accounting)
+
+A separate Chromium 156 test read HTTP 429, the error code and `Retry-After: 60` from an allowlisted dashboard origin. A page from an unlisted origin could not read the response, and the project's Performance page showed one quota rejection. The private preview served the updated metric and OpenAPI response, and read-only MCP retrieved its guide. The projected store schema and sample product matched their pre-update digest.
+
 ### Webhook delivery after worker loss
 
 A follow-up on Linux AMD64 ran the release candidate core and webhook worker against a fresh PostgreSQL 17 container with a temporary in-memory filesystem. The local receiver committed each effect to a SQLite file. After it committed the first delivery, the test killed the worker before it received the HTTP acknowledgment. The replacement delivered all 96 other jobs before retrying the interrupted job. That retry arrived 61.083 seconds after the first delivery. The receiver verified 98 signatures and recorded 97 unique effects. Its primary key on the delivery ID prevented a second effect.

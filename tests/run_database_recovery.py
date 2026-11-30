@@ -58,7 +58,7 @@ def remove_database(docker, cidfile):
 
 
 @contextmanager
-def private_database_core(core, *, mirror_env=None):
+def private_database_core(core, *, mirror_env=None, cors_origin=None):
     """Provide a fresh PostgreSQL container and private API replicas until context exit."""
     docker = local_docker()
     password = secrets.token_hex(32)
@@ -108,6 +108,9 @@ def private_database_core(core, *, mirror_env=None):
         if bound != f"127.0.0.1:{db_port}":
             raise FixtureError("The database port does not match the fixture's reserved loopback address")
         env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "SYSTEMROOT") if k in os.environ}
+        if cors_origin is not None:
+            local_address(cors_origin)
+            env["NEXUS_CORS_ORIGINS"] = cors_origin
         if mirror_env is not None:
             env.update(mirror_env)
         # The fixture only freezes projects. RFC 8032 section 7.1 supplies a public test key.

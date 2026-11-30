@@ -257,6 +257,7 @@ func (a *API) Handler() http.Handler {
 				}
 			}
 			if !a.allowed("project:"+id, c.Budget) {
+				a.metrics.recordRateLimit(id)
 				w.Header().Set("Retry-After", "60")
 				return nil, fail(429, "rate_limited", "Project request budget exhausted.")
 			}
@@ -293,6 +294,7 @@ func (a *API) Handler() http.Handler {
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Origin", o)
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
+			w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			if r.Method == "OPTIONS" {
 				w.WriteHeader(http.StatusNoContent)
