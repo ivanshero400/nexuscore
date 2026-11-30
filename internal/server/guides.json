@@ -347,7 +347,7 @@
       "Upgrade all API replicas for this project first. The versioned definition makes older replicas fail closed on definition-backed requests after the mode is enabled. Set spec.session_access to assigned_role in the complete desired definition. Review the plan and apply in development. Frozen projects require a signed release to change the definition.",
       "With assigned_role enabled, an unassigned session has no project record grants. Profile and personal inbox access continue. Omitting session_access keeps legacy owner-only data access.",
       "After verifying seller eligibility, a trusted backend uses the user UUID returned by this project’s auth/me and assigns one declared alias with its project editor key. PUT replaces the current assignment. Work with the current alias through GET and DELETE.",
-      "Review restored assignments on a private core running the current API on every replica. Keep archived projects private until reviewed. Older restore scripts or raw SQL replay can restore active grants."
+      "Review restored assignments on a private core running the current API on every replica. Keep archived projects private until reviewed. Older restore scripts or raw SQL replay can restore active grants. Establish the recovered editor first using the restore-keys guide."
     ],
     "security": [
       "Keep editor and service keys on the trusted server. A client uses its ordinary verified session. Select the alias from operator-approved policies. Ignore roles and user IDs supplied as proof of entitlement by the applicant.",
@@ -500,7 +500,8 @@
       "queries",
       "releases",
       "transfer",
-      "backup-recovery"
+      "backup-recovery",
+      "restore-keys"
     ]
   },
   "auth": {
@@ -1041,7 +1042,7 @@
     "security": [
       "Treat exports as sensitive. The archive includes application records, private fields, definitions and attachments. Store it on the trusted application host.",
       "Reserve the destination for the move until verification. Files, users and unexpired email, OAuth, phone or passkey challenges block import. An expired challenge alone permits import. After a lost response, compare the exported destination with the original archive. A retry returning 409 target_not_empty alone does not identify the installed data.",
-      "Use a fresh, empty development project for import. A portable transfer has a 32 MiB / 20,000-row limit. Use a cluster backup to restore identities, credentials, jobs and full operational state."
+      "Use a fresh, empty development project for import. A portable transfer has a 32 MiB / 20,000-row limit. A cluster backup includes identities, jobs and operational state. The current logical restore filters project credentials before cutover. See backup-recovery."
     ],
     "requests": [
       {
@@ -1359,14 +1360,14 @@
     "setup": [
       "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster. Set NEXUS_RESTORE_CONTROL_DB when the source control database name differs from nexus. Before success the script invalidates restored end-user sessions and pending email, SMS, OAuth and passkey flows. Users sign in again or restart verification. Snapshot account role assignments in active and archived projects are placed on hold.",
       "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
-      "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup.",
+      "Start the recovered core privately with its independently retained instance configuration. For logical restores, use the restore-keys guide to establish approved project credentials before checking a known record.",
       "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md.",
       "When restoring managed release trust, start each replica with its independently retained root public key and current signed NEXUS_RELEASE_TRUST_CHECKPOINT_FILE. A 409 trust_reconciliation_required on deployment calls for operator reconciliation through POST /v1/release-trust.",
       "Review every project on a private deployment with all API replicas upgraded. Use a project editor to page through role-reviews. Confirm each current entitlement with independent records, then PUT its approved alias or DELETE the membership. Leave unconfirmed grants pending. Review archived projects privately before reactivation. Check separately for current grants made after the snapshot."
     ],
     "security": [
-      "A logical restore retains accounts, password hashes, enrolled passkeys, linked identities and project keys as of the snapshot. Before opening access, reconcile later password changes, passkey removals and project-key revocations with current records kept outside the backup. Include linked identity changes. Keep the affected project private while credential authorization is unresolved. An older restore script or direct SQL replay can leave historical assignments active.",
-      "Physical point-in-time recovery and standby promotion retain memberships, sessions and pending sign-ins as of the recovered WAL position. Reconcile these separately before admitting clients.",
+      "A logical restore retains accounts, password hashes, enrolled passkeys and linked identities as of the snapshot. Reconcile later identity changes against independent current records. The current ops/restore.sh clears every snapshot project bearer key by default. NEXUS_RESTORE_KEY_INVENTORY can keep exact matches approved at cutover. An older script or direct SQL replay can leave historical keys and assignments active.",
+      "Physical point-in-time recovery and standby promotion retain project keys, memberships, sessions and pending sign-ins as of the recovered WAL position. Reconcile these separately before admitting clients.",
       "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",
       "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified.",
       "Compare each restored credential revision with the deployment inventory. Verify its use with a private integration check, and reconcile provider-side rotations since the backup before re-enabling callbacks."
@@ -1484,6 +1485,69 @@
     "related": [
       "transfer",
       "releases",
+      "permissions",
+      "account-roles",
+      "restore-keys"
+    ]
+  },
+  "restore-keys": {
+    "title": "Recover project service keys after a logical restore",
+    "setup": [
+      "On the operator host, restore a trusted backup with ops/restore.sh. The default removes all saved project bearer keys, including editor, deployment and archived-project keys. Keep APIs, workers and external integrations isolated during verification.",
+      "To retain selected keys, set NEXUS_RESTORE_KEY_INVENTORY to the path of a protected local UTF-8 JSON file. For example, use {\"version\":1,\"keys\":[{\"project_id\":\"0123456789abcdef01234567\",\"id\":\"abcdef0123456789abcdef01\",\"role\":\"reader\"}]}. Replace both 24-hex IDs. Supplying an inventory requires Python 3. An empty keys list retains zero keys.",
+      "Before cutover, select the intersection of snapshot IDs with independently approved current project, key ID and scope. A mismatched project, missing ID or changed role fails the restore. Omit revoked or newly issued IDs. Reissue approved credentials created after the backup.",
+      "If there is no surviving editor, an authorized operator runs ops/recover-editor.sh RECOVERY_COMPOSE_PROJECT PROJECT_ID NEW_SECRET_FILE on the recovery host. Use the name printed by restore.sh and a fresh path in a private directory. Retrieve the key field from the 0600 file through trusted secret handling. Repeating with that file verifies the existing credential. Archived projects keep their status.",
+      "On an active, private project, verify surviving key metadata and issue the minimum approved replacements. Check a formerly authorized read with a revoked key (403) and with an approved reader (expected scoped record)."
+    ],
+    "security": [
+      "GET /keys on a trusted current source returns identifiers and roles. Check role definitions and revocations against cutover approvals before selecting specific keys. Protect inventory integrity independently of the dump. The inventory accepts key metadata only.",
+      "Keep bearer keys, command output containing credentials and the editor secret file in trusted operator tooling. Exclude them from client code, logs, prompts and reports. Never use a saved SQL dump as proof that a bearer is still authorized.",
+      "This procedure applies to ops/restore.sh. Physical point-in-time recovery and standby promotion need separate checks against current key authority."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/keys",
+        "credential": "project editor",
+        "purpose": "Inspect current project key metadata on the source or verify retained metadata on the private recovery API.",
+        "response": [
+          {
+            "id": "24 lowercase hexadecimal characters",
+            "role": "reader",
+            "created_at": "timestamp"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/keys",
+        "credential": "project editor",
+        "purpose": "Issue an approved scoped project credential on an active recovered project.",
+        "request": {
+          "role": "approved service role"
+        },
+        "example": {
+          "role": "reader"
+        },
+        "response": {
+          "id": "key ID",
+          "role": "reader",
+          "key": "new bearer for secret storage"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/deployment-key",
+        "credential": "instance administrator",
+        "purpose": "Rotate the active project deployment key if deployment access is required. This invalidates any previous deployment key for this project.",
+        "response": {
+          "id": "key ID",
+          "deploy_key": "new deployment bearer for secret storage"
+        }
+      }
+    ],
+    "related": [
+      "backup-recovery",
       "permissions",
       "account-roles"
     ]

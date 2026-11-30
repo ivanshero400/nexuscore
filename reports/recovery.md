@@ -128,3 +128,31 @@ A separate inventory test used synthetic SQL based on the repository migrations 
 The historical restore script took 6.260 seconds for 92,483 bytes. The current script took 5.905 seconds for 92,482 bytes. Each value is one local measurement. Restoring a snapshot supplies no evidence about later revocations. Operators with no independent current record can leave an assignment pending indefinitely. Legacy owner-based access, service keys, passwords, passkeys and physical recovery have independent cutover requirements.
 
 [Historical HTTP result](restored-account-roles-baseline.json) · [Updated HTTP result](restored-account-roles.json) · [Inventory and failure cases](restored-account-roles-inventory.json) · [Reproduction](../tests/README.md#restore-a-named-account-role-after-revocation)
+
+## Service keys revoked or rotated after backup
+
+Two frozen bookstores ran on a private source. After the logical backup, the main store revoked an editor and a reader, and the instance operator rotated its deployment key. The next HTTP request on the source rejected each retired key. The neighboring store was archived in the snapshot. Both recovery modes used a backup taken by the previous core (`15b6bff`). The following are observed HTTP responses after reactivating the neighboring store privately.
+
+| Credential and ordinary request | Previous restore | Current default | Current inventory of five approved keys |
+|---|---|---|---|
+| Main store’s revoked editor lists project keys | 200 | 403 | 403 |
+| Main store’s revoked reader reads books | 200 | 403 | 403 |
+| Retired deployment key requests its release API contract | 200 | 403 | 403 |
+| Main store’s current catalog key reads published book titles | 200 | 403 | 200 |
+| Main store’s current broad reader, omitted from approvals, reads books | 200 | 403 | 403 |
+| Neighbor’s approved reader reads its own books after reactivation | 200 | 403 | 200 |
+| New reader and deployment key issued on source after backup | 403 | 403 | 403 |
+
+The idempotent project-creation replay returned the historical bootstrap pair with the old scripts. The current restore returned `credentials_available:false` for the main store in both modes. Its definitions remained frozen and the source's key inventory and effective permissions stayed intact. A still-archived neighbor refused reads, and a project editor received 403 in the other project.
+
+While the recovered API had a second internal network, the helper refused issuance before creating a key or delivery file. After disconnecting that extra network, the operator issued a fresh editor for each bookstore from the isolated host. Two competing helper processes for the same store produced one working editor. A retry with its private 0600 delivery file verified the existing key. The editor issued and revoked a catalog-only key over HTTP. After a replacement editor revoked the first, the original receipt could no longer authorize access or reissue that credential. The neighboring project's editor still worked.
+
+The three individual restore-script runs took 7.017 s (89,327 bytes, historical), 7.073 s (89,327 bytes, default), 6.410 s (89,327 bytes, explicit inventory). The APIs and databases published zero ports.
+
+A separate PostgreSQL inventory run loaded 8,192 synthetic keys and a 368,667-byte current inventory. After 4.603 seconds the recovered table contained exactly the 4,096 approved entries, including their original digests. Re-dumping that cluster and restoring it with no inventory yielded zero surviving keys and a different recovery generation. Malformed or duplicate entries stopped before a database was allocated. A mismatched project or role stopped the partial database. The database also stopped when removing the temporary inventory file failed during error handling.
+
+One deployment-specific case remains. A real second-generation `pg_dumpall` recorded an operator-added membership of `pg_read_all_data` with the earlier bootstrap superuser as grantor. PostgreSQL 17 refused to recreate that grant under the fresh cluster identity, and the private recovery database stopped. The normal dedicated-cluster fixture completed its second restore. [Inventory checks and failure results](restored-project-keys-inventory.json)
+
+A snapshot cannot establish which credentials or policy definitions are currently approved. If an independent, current inventory is unavailable, leave historical keys cleared and issue the minimum verified replacements. The operator can ask the running core for `GET /v1/guides/restore-keys` or use the same topic through MCP. This flow applies to the logical restore scripts. Physical restores, passwords, passkeys and linked external identities require their own cutover checks.
+
+[Historical baseline](restored-project-keys-baseline.json) · [Default restore](restored-project-keys.json) · [Five-key inventory](restored-project-keys-allowlist.json) · [Reproduce the drills](../tests/README.md#restore-project-service-keys-from-a-current-inventory)

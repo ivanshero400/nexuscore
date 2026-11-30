@@ -486,3 +486,21 @@ python3 tests/run_restore_inventory.py --output .nexus/restored-role-inventory.j
 The HTTP drill creates two frozen projects and takes a private logical backup. The source editor then revokes a reviewer. A separate recovered cluster must hold all three historical grants until its editor compares individual accounts with the current source. The runner checks fresh and old sessions, restricted rows and fields, review pagination, audit entries and the independently reactivated neighboring project. Both clusters publish zero ports. The inventory drill also checks older schemas, pre-existing review entries and restore failures.
 
 To verify an upgrade, pass `--source-core /path/to/older/nexus` to the HTTP drill. To reproduce the historical behavior, use `--baseline --core /path/to/a3fcc9c/nexus --ops-dir /path/to/a3fcc9c/ops` with its own output file. The baseline expects a fresh login to regain the historical role.
+
+## Restore project service keys from a current inventory
+
+These drills require Linux, a local Docker engine with Compose, Python 3, Go, and cached `alpine:3.23` and `postgres:17-alpine` images. The recovery source and target run on private networks with zero published ports.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/recovery-core ./cmd/nexus
+python3 tests/test_restore_key_inventory.py
+python3 tests/test_recovery_editor_file.py
+python3 tests/run_restored_keys.py --core .nexus/recovery-core --output .nexus/restore-no-keys.json
+python3 tests/run_restored_keys.py --inventory --core .nexus/recovery-core --output .nexus/restore-approved-keys.json
+python3 tests/run_restore_inventory.py --output .nexus/restore-key-inventory.json
+```
+
+The source has two frozen bookstores. After backup its editor revokes a reader and a second editor, and the instance operator rotates the deployment key. The default drill exercises a fresh recovery editor and reads using a newly issued catalog key. In the inventory drill, only five credentials selected from the source's current HTTP metadata should work on the recovered instance, including explicitly approved keys for a store archived at the time of backup. Both drills check the source again after recovery.
+
+Use `--source-core /path/to/older/nexus` when testing an upgrade. To reproduce the earlier behavior separately, run `tests/run_restored_keys.py --baseline --core /path/to/15b6bff/nexus --ops-dir /path/to/15b6bff/ops`. The inventory drill also checks large key sets, repeated recovery, malformed approvals and inconsistent snapshots. Read the [operator procedure](../docs/backup.md) for a real restore.

@@ -69,6 +69,8 @@ A portable project export carries the role definitions but omits identity accoun
 
 The current `ops/restore.sh` moves snapshot assignments from active and archived projects into review and invalidates saved sessions. An editor inspecting one such account sees `{"user_id":"<uuid>","role":null,"pending_restore_role":"seller"}`. The core checks the active `role` against the installed policy and applicable ownership rules. A pending role grants no data access.
 
-Use the editor key on `GET /v1/projects/{id}/role-reviews?limit=25`. The response contains `items` with `user_id` and historical `role`, plus `next_cursor`. Pass each non-null cursor as `after` in the next request. The default page size is 25 and the maximum is 100.
+A logical restore with the default settings clears the saved editor key. First establish a current editor for the recovered project. [Recover project service keys](backup.md#project-service-keys-after-logical-restore)
+
+Use that editor on `GET /v1/projects/{id}/role-reviews?limit=25`. The response contains `items` with `user_id` and historical `role`, plus `next_cursor`. Pass each non-null cursor as `after` in the next request. The default page size is 25 and the maximum is 100.
 
 For each account, confirm its current entitlement through an independent record such as the marketplace owner’s up-to-date seller approvals. Send a membership PUT with the approved alias, or DELETE to clear both the grant and review entry. Leave unresolved entries pending. A buyer who formerly sold books can receive `buyer` even when the pending entry says `seller`. Bulk approval from the queue would reinstate revoked grants. Include archived projects in the private recovery inventory and use the current API on every replica before performing reviews. [Private recovery procedure](backup.md#end-user-access-after-logical-restore)

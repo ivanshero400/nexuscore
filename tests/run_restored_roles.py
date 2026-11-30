@@ -10,7 +10,7 @@ import secrets
 import signal
 from urllib.parse import urlencode
 
-from recovery import ROOT
+from recovery import ROOT, approved_source_keys
 from recovery_trust import require
 from run_queue_recovery import executable, interrupt
 from run_restored_sessions import dev_link, run_private_restore
@@ -178,7 +178,9 @@ def scenario(source, admin, backup, restore, baseline):
     reviewer.set_role(source, None)
     authoritative = source_state(source, accounts)
 
-    recovered = restore()
+    inventory = approved_source_keys(source, shop.path, shop.editor, "editor", "reader", "role:reviewer")
+    inventory.extend(approved_source_keys(source, neighbor.path, neighbor.editor, "editor"))
+    recovered = restore(inventory)
     catalog = {"/v1/projects/" + row["id"]: row["status"] for row in recovered.call("GET", "/v1/projects", admin)}
     require(catalog == {shop.path: "active", neighbor.path: "archived"}, "Restored project statuses differ")
     recovered.call("PATCH", neighbor.path, admin, {"status": "active"})

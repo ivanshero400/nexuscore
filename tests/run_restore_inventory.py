@@ -4,6 +4,7 @@
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import re
 import signal
 import subprocess
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from run_queue_recovery import interrupt, local_docker
 
@@ -22,6 +24,17 @@ TRANSIENT = ("auth_sessions", "auth_challenges", "auth_oauth_state", "auth_phone
 USER = "90e00151-f17a-4ec5-86bb-3860a30a7684"
 REVIEW_USER = "90e00151-f17a-4ec5-86bb-3860a30a7685"
 EMAIL = "fixture@example.test"
+# Public IDs and distinct synthetic database digests. No fixture key authenticates a real service.
+SERVICE_KEYS = [(ACTIVE, "a" * 24, "editor"), (ACTIVE, "b" * 24, "reader"),
+                (ARCHIVED, "c" * 24, "role:seller"), (ARCHIVED, "d" * 24, "deploy"),
+                (PENDING, "e" * 24, "writer"), (LEGACY, "f" * 24, "scheduler")]
+LARGE_KEY_COUNT = 8192
+
+
+def inventory(keys):
+    return {"version": 1, "keys": [{"project_id": project, "id": key_id, "role": role}
+                                   for project, key_id, role in keys]}
+
 
 # This trusted snapshot uses the same schemas as a real installation. Synthetic
 # markers exercise transient providers without contacting an identity provider.
@@ -54,7 +67,7 @@ def require(value, message):
         raise AssertionError(message)
 
 
-def snapshot(fault=None):
+def snapshot(fault=None, *, large_keys=False):
     control = (ROOT / "internal/store/migrations/control.sql").read_text()
     project_schema = (ROOT / "internal/store/migrations/project.sql").read_text()
     identity = (ROOT / "internal/identity/migration.sql").read_text()
@@ -62,7 +75,8 @@ def snapshot(fault=None):
                   "policies": {"seller": {}, "buyer": {}, "former": {}}}
     tagged = json.dumps(["nexus.session_roles.v1", definition])
     lines = [
-        "CREATE ROLE inventory_observer LOGIN;", "CREATE ROLE inventory_unprivileged;",
+        "CREATE ROLE inventory_observer LOGIN;",
+        "CREATE ROLE inventory_dump LOGIN SUPERUSER;", "CREATE ROLE inventory_unprivileged;",
         f'CREATE DATABASE "{CONTROL}";',
         rf"""\connect -reuse-previous=on "dbname='{CONTROL}'" """.strip(), control,
         "INSERT INTO nexus_control.instance VALUES (true,decode(repeat('aa',32),'hex'));",
@@ -70,6 +84,19 @@ def snapshot(fault=None):
         ('{ACTIVE}','first','active','{ACTIVE}'), ('{ARCHIVED}','second','archived','{ARCHIVED}'),
         ('{PENDING}','third','provisioning','{PENDING}'), ('{LEGACY}','legacy','active','{LEGACY}');""",
     ]
+    if fault == "invalid_registry_status":
+        lines.append(f"UPDATE nexus_control.projects SET status='unknown' WHERE id='{ARCHIVED}';")
+    for project, key_id, role in SERVICE_KEYS:
+        lines.append(f"INSERT INTO nexus_control.keys(project,id,role,digest) VALUES "
+                     f"('{project}','{key_id}','{role}',sha256(convert_to('{key_id}','UTF8')));")
+    if large_keys:
+        lines.append(f"""
+            INSERT INTO nexus_control.keys(project,id,role,digest)
+            SELECT CASE WHEN n % 2 = 1 THEN '{ACTIVE}' ELSE '{ARCHIVED}' END,
+                   id, 'reader', sha256(convert_to(id,'UTF8'))
+            FROM (SELECT n, lpad(to_hex(n),24,'0') AS id
+                  FROM generate_series(1,{LARGE_KEY_COUNT - len(SERVICE_KEYS)}) n) generated;
+        """)
     for project in (ACTIVE, ARCHIVED, UNREGISTERED, LEGACY):
         if project == ARCHIVED and fault == "missing_database":
             continue
@@ -107,14 +134,29 @@ PROJECT = re.compile(r"^Recovery project (nexus-restore-[a-f0-9]{24}),", re.MULT
 
 
 @contextmanager
-def isolated_restore(docker, env, ops, sql):
+def isolated_restore(docker, env, ops, sql, inventory_text=None, *, fail_cleanup=False):
     with TemporaryDirectory(prefix="nexus-restore-inventory-") as tmp:
         dump = Path(tmp) / "fixture.sql"
         dump.write_text(sql)
+        settings = env.copy()
+        if fail_cleanup:
+            # Simulate failure to unlink the staged inventory after an SQL error.
+            # All files stay inside this fixture and are removed by TemporaryDirectory.
+            shim = Path(tmp) / "rm"
+            shim.write_text("#!/bin/sh\ncase \"$3\" in \"$TMPDIR\"/nexus-restore-keys.*) "
+                            "echo fixture_unlink_failed >&2; exit 1;; esac\nexec /bin/rm \"$@\"\n")
+            shim.chmod(0o700)
+            settings.update(TMPDIR=tmp, PATH=tmp + os.pathsep + settings["PATH"])
+        settings.pop("NEXUS_RESTORE_KEY_INVENTORY", None)
+        if inventory_text is not None:
+            policy_file = Path(tmp) / "approved.json"
+            with os.fdopen(os.open(policy_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
+                out.write(inventory_text)
+            settings["NEXUS_RESTORE_KEY_INVENTORY"] = str(policy_file)
         log = Path(tmp) / "restore.log"
         try:
             with log.open("wb") as out:
-                p = subprocess.Popen([ops / "restore.sh", dump], cwd=ROOT, env=env,
+                p = subprocess.Popen([ops / "restore.sh", dump], cwd=ROOT, env=settings,
                                      stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
                 try:
                     status = p.wait(timeout=120)
@@ -124,8 +166,7 @@ def isolated_restore(docker, env, ops, sql):
                         p.wait(timeout=10)
             restore_log = log.read_text()
             match = PROJECT.search(restore_log)
-            require(match, "Restore did not allocate a dedicated recovery project")
-            yield match.group(1), status, restore_log
+            yield match.group(1) if match else None, status, restore_log
         finally:
             match = PROJECT.search(log.read_text()) if log.exists() else None
             if match:
@@ -172,6 +213,87 @@ def role_state(query, project_id):
             "verified_review_privileges": privileges}
 
 
+def key_state(output, recovery, expected):
+    name = recovery + "-db-1"
+    # Supply the control name as a literal value even when it contains '='.
+    raw = output("exec", "--user", "postgres", "-e", "PGDATABASE=" + CONTROL, name,
+                 "psql", "-XqAtw", "-U", "inventory_dump", "-c", """
+        SELECT json_build_object(
+          'marker',(SELECT json_agg(generation) FROM nexus_control.key_recovery WHERE singleton),
+          'rows',(SELECT coalesce(json_agg(json_build_array(project,id,role,encode(digest,'hex')) ORDER BY id),
+                                  '[]'::json) FROM nexus_control.keys))
+    """)
+    state = json.loads(raw)
+    generation = recovery.removeprefix("nexus-restore-")
+    require(state["marker"] == [generation], "Restored cluster did not have its own service key generation")
+    expected_rows = [[project, key_id, role, hashlib.sha256(key_id.encode("ascii")).hexdigest()]
+                     for project, key_id, role in sorted(expected, key=lambda item: item[1])]
+    require(state["rows"] == expected_rows, "Recovered keys differ from the independently approved triples")
+    return {"retained_keys": len(expected_rows), "generation_matches_cluster": True}
+
+
+def verify_key_inputs(docker, env, output, ops):
+    cases = {}
+    source = snapshot()
+    approved = [SERVICE_KEYS[0], SERVICE_KEYS[2]]
+    approved.extend((ACTIVE if n % 2 else ARCHIVED, f"{n:024x}", "reader")
+                    for n in range(1, LARGE_KEY_COUNT - len(SERVICE_KEYS) + 1) if n % 4 in (1, 2))
+    require(len(approved) == 4096, "Unexpected approved inventory count")
+    policy = json.dumps(inventory(approved), separators=(",", ":"))
+    large_snapshot = snapshot(large_keys=True)
+    start = monotonic()
+    with isolated_restore(docker, env, ops, large_snapshot, policy) as (first, status, _):
+        elapsed = round(monotonic() - start, 3)
+        require(first and status == 0, "Allowlisted service key restore failed")
+        cases["approved_keys"] = {**key_state(output, first, approved), "snapshot_keys": LARGE_KEY_COUNT,
+                                  "inventory_entries": len(approved), "inventory_bytes": len(policy.encode("utf-8")),
+                                  "restore_elapsed_seconds": elapsed}
+        # Capture the actual recovered control marker and retained key rows for another logical restore.
+        dump_command = ("exec", "--user", "postgres", first + "-db-1", "pg_dumpall", "-w", "-U", "inventory_dump")
+        recovered_dump = output(*dump_command)
+        # PostgreSQL 17 records the original bootstrap role as grantor of this
+        # operator-added global membership. A new cluster has a different bootstrap role.
+        bootstrap = "recovery_" + first.removeprefix("nexus-restore-")
+        output("exec", "--user", "postgres", first + "-db-1", "psql", "-XqAtw", "-v", "ON_ERROR_STOP=1",
+               "-U", "inventory_dump", "-d", "postgres", "-c",
+               f"SET ROLE {bootstrap}; GRANT pg_read_all_data TO inventory_observer")
+        grantor_dump = output(*dump_command)
+    with isolated_restore(docker, env, ops, recovered_dump) as (second, status, _):
+        require(second and second != first and status == 0, "Repeat logical restore failed")
+        cases["repeat_restore"] = {**key_state(output, second, []), "generation_replaced": True}
+
+    with isolated_restore(docker, env, ops, grantor_dump) as (recovery, status, log):
+        require(recovery and status != 0 and 'must have the ADMIN option on role "pg_read_all_data"' in log,
+                "Expected PostgreSQL to reject the historical global grantor on the new cluster")
+        state = output("inspect", "--format", "{{.State.Status}}", recovery + "-db-1")
+        require(state == "exited", "A failed global membership replay left the recovery database running")
+        cases["custom_bootstrap_global_membership"] = {"restore_exit": status, "database_state": state,
+                                                      "role": "pg_read_all_data", "replayed": False}
+
+    invalid = {"malformed_inventory": '{"version":1,"keys":',
+               "duplicate_inventory_id": json.dumps(inventory([approved[0], approved[0]]))}
+    for label, content in invalid.items():
+        with isolated_restore(docker, env, ops, source, content) as (project, status, log):
+            require(status != 0 and project is None and "invalid service key inventory" in log.lower(),
+                    f"Expected {label} to stop before allocation")
+            cases[label] = {"restore_exit": status, "allocated_recovery_project": False}
+    project_id, key_id, _ = approved[0]
+    for label, wrong in (("inventory_role_mismatch", (project_id, key_id, "reader")),
+                         ("inventory_project_mismatch", (ARCHIVED, key_id, "editor"))):
+        fail_cleanup = label == "inventory_role_mismatch"
+        policy_text = json.dumps(inventory([approved[1], wrong]))
+        with isolated_restore(docker, env, ops, source, policy_text, fail_cleanup=fail_cleanup) as (project, status, log):
+            require(project and status != 0 and "service key inventory contains a key absent" in log.lower(),
+                    f"Expected {label} to fail when matching the snapshot")
+            state = output("inspect", "--format", "{{.State.Status}}", project + "-db-1")
+            require(state == "exited", f"Partial recovery left running for {label}")
+            cases[label] = {"restore_exit": status, "database_state": state}
+            if fail_cleanup:
+                require("fixture_unlink_failed" in log, "The cleanup failure was not exercised")
+                cases[label]["temporary_file_unlink_failed"] = True
+    return cases
+
+
 def run(ops):
     docker = local_docker()
     env = {**os.environ, "DOCKER_HOST": docker[-1], "COMPOSE_DISABLE_ENV_FILE": "1",
@@ -185,8 +307,10 @@ def run(ops):
 
     output("image", "inspect", "--format", "{{.Id}}", "postgres:17-alpine")
     cases = {}
-    for fault in (None, "missing_database", "missing_flow_table", "tagged_missing_membership_table"):
+    for fault in (None, "missing_database", "missing_flow_table", "tagged_missing_membership_table",
+                  "invalid_registry_status"):
         with isolated_restore(docker, env, ops, snapshot(fault)) as (project, status, restore_log):
+            require(project, "Restore did not allocate a dedicated recovery project")
             name = project + "-db-1"
             require(output("inspect", "--format", '{{index .Config.Labels "com.docker.compose.project"}}', name)
                     == project, "Recovery database is outside the fixture project")
@@ -201,6 +325,7 @@ def run(ops):
                     "missing_database": f'database "nx_{ARCHIVED}" does not exist',
                     "missing_flow_table": 'relation "nexus.auth_passkey_flow" does not exist',
                     "tagged_missing_membership_table": "missing its account role table",
+                    "invalid_registry_status": "restored project registry contains an invalid entry",
                 }[fault]
                 require(expected_error in restore_log, f"Restore stopped for an unexpected reason on {fault}")
                 cases[fault] = {"restore_exit": status, "database_state": state}
@@ -223,7 +348,9 @@ def run(ops):
                 observed_roles[label] = role_state(query, project_id)
             cases["mixed_inventory"] = {"transient_rows": observed, "durable_markers_preserved_per_database": 4,
                                         "role_inventory": observed_roles,
+                                        "default_service_keys": key_state(output, project, []),
                                         "unallocated_provisioning_accepted": True, "published_ports": 0}
+    cases.update(verify_key_inputs(docker, env, output, ops))
     return {"status": "passed", "completed_utc": datetime.now(timezone.utc).isoformat(),
             "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
             "control_database": CONTROL, "cases": cases}

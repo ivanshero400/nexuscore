@@ -1,0 +1,54 @@
+{
+  "started_utc": "2026-11-30T21:08:37.148883+00:00",
+  "core_sha256": "60412065a44f6e4f719a37651bb22a0fb43d5182c16e0526af408acb6f59ed34",
+  "source_core_sha256": "60412065a44f6e4f719a37651bb22a0fb43d5182c16e0526af408acb6f59ed34",
+  "restore_script_sha256": "bfc6345f89249310b880abd165d80be30cb297cac059d9181e612000071240c3",
+  "cluster_dump_bytes": 89327,
+  "restore_elapsed_seconds": 7.017,
+  "published_ports": 0,
+  "result": "passed",
+  "mode": "baseline",
+  "projects": 2,
+  "archived_at_backup": 1,
+  "source_after_revocation_http": {
+    "main-books": {
+      "editor": 200,
+      "deploy": 403,
+      "old_editor": 403,
+      "old_reader": 403,
+      "reader": 200,
+      "catalog": 200,
+      "new_deploy": 200,
+      "new_reader": 200
+    },
+    "neighbor-books": {
+      "editor": 200,
+      "deploy": 200,
+      "reader": 200
+    }
+  },
+  "recovered_historical_and_post_snapshot_http": {
+    "main-books": {
+      "editor": 200,
+      "deploy": 200,
+      "old_editor": 200,
+      "old_reader": 200,
+      "reader": 200,
+      "catalog": 200,
+      "new_deploy": 403,
+      "new_reader": 403
+    },
+    "neighbor-books": {
+      "editor": 200,
+      "deploy": 200,
+      "reader": 200
+    }
+  },
+  "approved_inventory_entries": 0,
+  "source_access_preserved": true,
+  "frozen_definitions_preserved": true,
+  "creation_replay_returned_historical_pair": true,
+  "cross_project_editor_http": 403,
+  "archived_reader_http": 403,
+  "offline_editor": null
+}

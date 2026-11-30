@@ -17,15 +17,18 @@ The script runs the container's own `pg_dumpall`, publishes the complete output 
 
 ## Restore to a fresh volume
 
-Use the trusted SQL file produced by the backup script. PostgreSQL cluster dumps can execute commands as the restoration account. The following workflow requires Docker Compose, OpenSSL and the PostgreSQL 17 Alpine image used by the distribution.
+Use the trusted SQL file produced by the backup script. PostgreSQL cluster dumps can execute commands as the restoration account. The following workflow requires Docker Compose, OpenSSL and the PostgreSQL 17 Alpine image used by the distribution. With the inventory variable unset, the script removes every saved project bearer key from the recovered control database, including editor and deployment keys in archived projects. To retain specific approved keys, prepare the inventory below before running the restore.
 
 ```sh
+unset NEXUS_RESTORE_KEY_INVENTORY
 ./ops/restore.sh "$HOME/nexus-backups/cluster-YYYYMMDDTHHMMSSZ.sql"
 ```
 
 The default control database name is `nexus`. If the source deployment uses another name, set `NEXUS_RESTORE_CONTROL_DB` to its exact name when you run the command. The restore uses the project registry in that database to locate the tenant databases.
 
 Each run allocates a new Compose project and named data volume. Its dedicated internal network has no published host port. The script prints the project and volume names, replays the dump with error-stop enabled and disables login for the temporary bootstrap role. The original instance stays online during this rehearsal. On failure the new database stops and its partial volume is identified in the output.
+
+A PostgreSQL 17 cluster with operator-managed global role memberships can need a separate recovery procedure. For example, a dump can record the source bootstrap account as the grantor of `pg_read_all_data`. A fresh cluster has a different bootstrap identity, so PostgreSQL may reject that grant during replay and the recovery database stops. Keep the source and dump intact. Have the PostgreSQL operator verify the grantor and its grant options in an isolated recovery before cutover. [PostgreSQL GRANT](https://www.postgresql.org/docs/17/sql-grant.html)
 
 Validate the recovered cluster locally before switching traffic. Copy the printed recovery project name into `recovery_project`. Set `db_admin` and `control_db` to the superuser and control database used by the original deployment.
 
@@ -35,7 +38,42 @@ docker exec --user postgres -e "PGDATABASE=$control_db" "$recovery_container" ps
   -h /var/run/postgresql -U "$db_admin" -c 'SELECT id,status FROM nexus_control.projects ORDER BY id'
 ```
 
-Read a representative tenant table and exercise a project API key against an isolated API instance. Inspect version history and the active schema. Test the recovered instance with external side effects disabled. For cutover, stop writers and the recovery database, point a dedicated deployment's database volume declaration at the recovered named volume using Compose `external: true` and `name`, restore its configuration and start it. Only one PostgreSQL process may mount a data volume at a time. Preserve the previous volume for recovery. Restore rewinds database state to the recorded snapshot. Reconcile any external payments, messages or other side effects separately before resuming integrations.
+Establish an editor for the recovered project using the procedure below. Read a representative tenant table with an approved, scoped key on the isolated API instance. Inspect version history and the active schema. Test the recovered instance with external side effects disabled. For cutover, stop writers and the recovery database, point a dedicated deployment's database volume declaration at the recovered named volume using Compose `external: true` and `name`, restore its configuration and start it. Only one PostgreSQL process may mount a data volume at a time. Preserve the previous volume for recovery. Restore rewinds database state to the recorded snapshot. Reconcile any external payments, messages or other side effects separately before resuming integrations.
+
+### Project service keys after logical restore
+
+**Choose which credentials can carry over.** The default clears all saved project keys. When continuity is necessary, prepare a fresh JSON inventory on the operator host. Use the source editor's `GET /v1/projects/{id}/keys` or an independently maintained current authorization record. Include only keys approved for use at cutover whose project, key ID and role also existed at backup time. Check the scope of any named policy against the recovered definition. For an archived project with uncertain approval records, omit its keys.
+
+For example, to retain one approved reader, store the following shape in the inventory file, substituting the real IDs. Each ID is 24 lowercase hexadecimal characters.
+
+```json
+{
+  "version": 1,
+  "keys": [
+    {"project_id": "0123456789abcdef01234567", "id": "abcdef0123456789abcdef01", "role": "reader"}
+  ]
+}
+```
+
+Keep the inventory outside the backup in an operator-controlled directory. Protect the file and its parent directories against replacement by other users. Use a regular UTF-8 file directly at the supplied path, up to 1 MiB, owned by the operator or root, with group and other write permissions disabled. Mode 0600 works. The input takes only the three metadata fields shown for each key. Wildcards, duplicate key IDs and extra fields are rejected. An empty list retains zero project keys. Supplying an inventory requires Python 3.
+
+```sh
+NEXUS_RESTORE_KEY_INVENTORY="$HOME/nexus-approvals/current-project-keys.json" \
+  ./ops/restore.sh "$HOME/nexus-backups/cluster-YYYYMMDDTHHMMSSZ.sql"
+```
+
+An unknown ID, a different project or a different role causes the restore to fail. Omit revoked keys and keys created after backup. Issue new credentials for still-approved integrations whose current credential did not exist in the dump. Review the inventory again if permissions changed between preparing it and switching traffic. Possession of an ID or an old bearer in a backup supplies no current approval.
+
+**Recover the first editor.** If a project has no editor after a successful restore, use the Python 3 helper on the Linux recovery host through its local Docker socket before cutover. It checks the isolated recovery generation and project and requires an existing active or archived project with zero editor keys. The helper checks the recovery database and its current network peers for additional networks and published ports. Keep traffic fenced and the Docker network configuration stable during issuance. Use the Compose name printed by `restore.sh`, the 24-character project ID and a fresh path in an operator-owned directory protected against other writers.
+
+```sh
+install -d -m 700 "$HOME/nexus-recovery-secrets"
+./ops/recover-editor.sh "$recovery_project" "$project_id" "$HOME/nexus-recovery-secrets/$project_id.json"
+```
+
+For a custom control database or source PostgreSQL superuser, supply `NEXUS_RESTORE_CONTROL_DB` or `NEXUS_RECOVERY_DB_USER` respectively. Their defaults are `nexus` and `postgres`. The helper writes the new bearer to a mode 0600 JSON file in the `key` field. Transfer it through your secret store. An interruption can leave an owner-only staging file in that directory. Protect every file there as secret material and use the named receipt to verify issuance. Repeating the same command with that exact file verifies the stored credential. If issuance was interrupted, wait for that attempt to finish and retry the same path. If verification reports that its key is absent and the project still has zero editors, use a fresh path. Issuing a key for an archived project leaves it archived.
+
+**Verify access privately.** Once an active project has a retained or fresh editor, list the surviving metadata with `GET /v1/projects/{id}/keys`. Use the editor to issue each approved application or worker key via `POST /v1/projects/{id}/keys` with a body such as `{"role":"reader"}`. To issue or rotate the project's deployment credential, the instance administrator calls `POST /v1/projects/{id}/deployment-key` on the active project. That operation replaces its existing deployment credential. Keep secret-bearing responses inside trusted operator tooling. Check that a revoked key receives HTTP 403 on its previously authorized route and that an approved reader sees only expected records. Verify worker credentials before resuming jobs.
 
 ### End-user access after logical restore
 
@@ -46,10 +84,10 @@ Use a current core on every recovery replica before reviewing roles. An older re
 1. Compare the recovered project registry with the current inventory held outside the backup. Include archived projects. Keep them archived until review or activate them privately with the instance administrator, review their assignments with the project editor and return them to their intended status before opening traffic.
 2. With the project editor key, request `GET /v1/projects/{id}/role-reviews?limit=25`. Each item contains a user UUID and its historical role. Pass each non-null `next_cursor` as `after` for the next page. For an individual user, `GET /v1/projects/{id}/users/{user}/role` returns `role:null` and the optional `pending_restore_role` while the grant is on hold.
 3. Check each user against an independently retained **current** authorization record, including the meaning of the installed policy. With the editor key, `PUT /v1/projects/{id}/users/{user}/role` with the currently approved alias (for example `{"role":"buyer"}`). Use `DELETE` on the same path to dismiss a historical grant or withdraw an active grant. Each decision clears that user's pending entry. An unresolved grant stays on hold. Reconcile current grants created after the snapshot separately. The queue contains only historical assignments and offers individual review. [Account role requests](account-roles.md)
-4. Reconcile password changes, enrolled passkeys, linked identities and project/service keys against current records. These credentials retain their snapshot values. Complete a new password reset or reapply later credential removals and rotations as appropriate before admitting users. Keep affected projects isolated while current account identity or credential authorization is unresolved.
+4. Reconcile password changes, enrolled passkeys and linked identities against current records. These identity credentials retain their snapshot values. Complete a new password reset or reapply later credential removals and rotations as appropriate before admitting users. Keep affected projects isolated while current account identity or credential authorization is unresolved.
 5. Use a dedicated private test account. A pre-backup session should receive HTTP 401 with `invalid_credentials` from both `auth/me` and a previously readable record. Sign in again with a reconciled credential and verify the user ID. For assigned-role projects, check that the new session cannot read the record until an editor grants an appropriate role, then verify the expected projection. In a legacy owner-only project, check a record owned by the account.
 
-Fetch the recovery recipe directly with `GET /v1/guides/backup-recovery` or call the MCP `guide` tool with `{"topic":"backup-recovery"}`. Physical point-in-time recovery and standby promotion recover memberships, sessions and pending authentication flows at the chosen WAL position. Review their current authority separately before allowing client access.
+Fetch the recovery recipe directly with `GET /v1/guides/backup-recovery` or call the MCP `guide` tool with `{"topic":"backup-recovery"}`. Physical point-in-time recovery and standby promotion recover project keys, memberships, sessions and pending authentication flows at the chosen WAL position. Validate current key and user authority independently before allowing client access. The key inventory and first-editor helper above apply to the scripted logical restore.
 
 ## Verified recovery drill
 
@@ -57,7 +95,7 @@ A local Docker drill created a dedicated PostgreSQL 17 Alpine source cluster con
 
 Installations using the vault must retain the original master key separately. Record the current signer-trust generation and revoked signers outside the cluster; after restoring an old backup, reconcile it against that inventory before permitting deployments. Restore external provider configurations and recheck queued third-party side effects against provider records before resuming workers.
 
-The full application drill in `tests/recovery.py` exercises the original project credentials, frozen schema, related rows and attachment through a rebuilt core connected only to the restored cluster. [Recorded verification](../reports/recovery.md)
+The full application drill in `tests/recovery.py` exercises approved project credentials, frozen schema, related rows and attachment through a rebuilt core connected only to the restored cluster. [Recorded verification](../reports/recovery.md)
 
 For root-managed releases, configure the signed trust checkpoint on every recovered core before admitting deployment traffic. This lets the API keep serving tenant data while it waits for the stored policy to reach the independently retained generation. [Configure the trust checkpoint](releases.md#keep-a-signed-trust-checkpoint-outside-postgresql)
 

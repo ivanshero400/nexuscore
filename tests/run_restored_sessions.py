@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 
-from recovery import CLIENT, Client, ROOT, cmd
+from recovery import CLIENT, Client, ROOT, approved_source_keys, cmd, restore_environment
 from recovery_trust import require
 from run_database_recovery import remove_database
 from run_queue_recovery import executable, interrupt, local_docker, wait_database
@@ -129,6 +129,7 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
     env = {**os.environ, "COMPOSE_PROJECT_NAME": source, "COMPOSE_FILE": str(template),
            "NEXUS_RESTORE_USER": "postgres", "NEXUS_RESTORE_PASSWORD": password,
            "NEXUS_DB_SERVICE": "db", "NEXUS_RESTORE_CONTROL_DB": CONTROL_DB}
+    env.pop("NEXUS_RESTORE_KEY_INVENTORY", None)
     compose = ["docker", "compose", "-p", source, "-f", str(template)]
     cleanup_args = ["down", "--volumes"]
     with tempfile.TemporaryDirectory(prefix="nexus-session-restore-") as tmp, ExitStack() as cleanup:
@@ -183,7 +184,7 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
             cmd(["docker", "start", src.container])
             await_http(src)
 
-        def restore():
+        def restore(inventory=None):
             nonlocal elapsed
             # The official script allocates its own recovery project, including on partial restore.
             # Read its name even on failure so that only that private volume can be cleaned up.
@@ -191,7 +192,8 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
             restore_start = time.monotonic()
             with log.open("wb") as stderr:
                 try:
-                    result = subprocess.run([ops / "restore.sh", dump], cwd=ROOT, env=env, stderr=stderr,
+                    settings = restore_environment(env, folder, inventory)
+                    result = subprocess.run([ops / "restore.sh", dump], cwd=ROOT, env=settings, stderr=stderr,
                                             stdout=subprocess.DEVNULL, timeout=180)
                 finally:
                     match = re.search(rb"^Recovery project (nexus-restore-[a-f0-9]{24}),", log.read_bytes(), re.M)
@@ -203,6 +205,8 @@ def run_private_restore(core, ops, go, scenario, source_core=None):
             elapsed = round(time.monotonic() - restore_start, 3)
             recovered_db = restored + "-db-1"
             recovered = start_core(restored, "recovered")
+            recovered.recovery_project = restored
+            recovered.control_db = CONTROL_DB
             for name in (source_db, src.container, recovered_db, recovered.container):
                 require(not cmd(["docker", "port", name]).stdout.strip(), "Fixture unexpectedly published a port")
             return recovered
@@ -231,7 +235,10 @@ def run(core, ops, go, baseline):
         live_before = {"a_logged_out": views(src, a, a["token"], 401),
                        "a_new_session": views(src, a, from_link, 200), "b_active": views(src, b, b["token"], 200)}
 
-        recovered = restore()
+        inventory = []
+        for tenant in (a, b):
+            inventory.extend(approved_source_keys(src, tenant["path"], tenant["editor"], "editor"))
+        recovered = restore(inventory)
         require({p["id"]: p["status"] for p in recovered.call("GET", "/v1/projects", admin)} ==
                 {a["id"]: "active", b["id"]: "archived"}, "Project states did not match the snapshot")
         recovered.call("PATCH", b["path"], admin, {"status": "active"})

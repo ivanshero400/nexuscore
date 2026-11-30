@@ -67,13 +67,38 @@ class Client:
         return json.loads(raw)
 
 
+def approved_source_keys(api, path, editor, *roles):
+    """Select one current key per intended role from this controlled source fixture."""
+    project_id = path.rsplit("/", 1)[1]
+    keys = api.call("GET", path + "/keys", editor)
+    approved = []
+    for role in roles:
+        matches = [row for row in keys if row["role"] == role]
+        if len(matches) != 1:
+            raise AssertionError("Expected one explicitly approved fixture key for each requested role")
+        approved.append({"project_id": project_id, "id": matches[0]["id"], "role": role})
+    return approved
+
+
+def restore_environment(env, folder, inventory):
+    """Supply only the key decision made by this scenario to the restore subprocess."""
+    settings = env.copy()
+    settings.pop("NEXUS_RESTORE_KEY_INVENTORY", None)
+    if inventory is not None:
+        with tempfile.NamedTemporaryFile(mode="w", dir=folder, encoding="utf-8", delete=False) as out:
+            json.dump({"version": 1, "keys": inventory}, out)
+        settings["NEXUS_RESTORE_KEY_INVENTORY"] = out.name
+    return settings
+
+
 def run(go):
     suffix = secrets.token_hex(8)
     source = "nexus-recovery-check-" + suffix
     pwd, admin = secrets.token_hex(32), secrets.token_hex(32)
     template = ROOT / "ops/restore.compose.yaml"
     env = {**os.environ, "NEXUS_RESTORE_USER": "postgres", "NEXUS_RESTORE_PASSWORD": pwd,
-           "COMPOSE_FILE": str(template), "COMPOSE_PROJECT_NAME": source}
+           "COMPOSE_FILE": str(template), "COMPOSE_PROJECT_NAME": source, "NEXUS_RESTORE_CONTROL_DB": "nexus"}
+    env.pop("NEXUS_RESTORE_KEY_INVENTORY", None)
     compose = ["docker", "compose", "-p", source, "-f", str(template)]
     projects = [source]
     apps = []
@@ -152,12 +177,12 @@ def run(go):
             status, raw = source_api.raw("POST",path+"/files?name=recovery.bin",editor,payload,"application/octet-stream")
             assert status == 200
             attachment = json.loads(raw)
-            reader = source_api.call("POST", path+"/keys",editor,{"role":"reader"})["key"]
             source_api.call("POST", path+"/freeze", editor,{})
             original = trust.prepare_releases(source_api, project, source_api.call("GET",path+"/schema",editor))
+            vault_state = prepare_vault_events(source_api, admin, project)
+            reader = vault_state.tenants[0].reader
             public_item = source_api.call("GET",path+"/data/inventory/"+item["id"],reader)
             assert original["mode"] == "production" and "cost" not in public_item
-            vault_state = prepare_vault_events(source_api, admin, project)
             # Keep the control database and tenant dumps consistent across databases.
             cmd(["docker", "stop", source_api.container])
             dump = folder/"cluster.sql"
@@ -171,12 +196,15 @@ def run(go):
             cmd(["docker", "start", source_api.container])
             wait_core(source_api)
             trust.retire_after_dump(source_api, admin, project)
+            inventory = []
+            for tenant in vault_state.tenants:
+                inventory.extend(approved_source_keys(source_api, tenant.path, tenant.editor, "deploy", "editor", "reader"))
             cmd(["docker", "stop", source_api.container])
             cmd(["docker", "rm", source_api.container])
             apps.remove(source_api.container)
             keys.retire_source()
             cmd(compose + ["stop","db"],env=env)
-            restored = cmd([ROOT/"ops/restore.sh", dump],env=env,checked=False)
+            restored = cmd([ROOT/"ops/restore.sh", dump], env=restore_environment(env, folder, inventory), checked=False)
             match = re.search(rb"Recovery project (nexus-restore-[0-9a-f]{24}),", restored.stderr)
             if match:
                 projects.append(match.group(1).decode())

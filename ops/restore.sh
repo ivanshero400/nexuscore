@@ -3,7 +3,7 @@
 set -eu
 umask 077
 if [ "$#" -ne 1 ] || [ ! -r "$1" ] || [ ! -f "$1" ]; then
-    echo "Usage: ops/restore.sh TRUSTED_BACKUP.sql" >&2
+    echo "Usage: [NEXUS_RESTORE_KEY_INVENTORY=current.json] ops/restore.sh TRUSTED_BACKUP.sql" >&2
     exit 2
 fi
 backup=$1
@@ -22,22 +22,65 @@ export NEXUS_RESTORE_USER NEXUS_RESTORE_PASSWORD
 compose() {
     docker compose -p "$project" -f "$here/restore.compose.yaml" "$@"
 }
+# Fail closed. The temporary credential and partial cluster are inaccessible
+# while stopped. Preserve the new volume for inspection on any failure.
+completed=false
+allocating=false
+key_script=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-keys.XXXXXXXX")
+stop_partial() {
+    if [ "$allocating" = true ] && [ "$completed" != true ]; then
+        compose stop db >&2 || true
+    fi
+    rm -f -- "$key_script" || true
+}
+trap stop_partial EXIT
+trap 'exit 1' HUP INT TERM
+
+# Stage only validated metadata before allocating a database. Building the full
+# input file first prevents a failed inventory read from becoming a partial list.
+cat > "$key_script" <<'SQL'
+BEGIN;
+SET LOCAL search_path TO pg_catalog;
+CREATE TEMP TABLE retained_keys (
+    project text COLLATE "C" NOT NULL, id text COLLATE "C" PRIMARY KEY, role text COLLATE "C" NOT NULL
+) ON COMMIT DROP;
+COPY pg_temp.retained_keys (project, id, role) FROM STDIN;
+SQL
+if [ "${NEXUS_RESTORE_KEY_INVENTORY+x}" = x ]; then
+    python3 -I "$here/restore-key-inventory.py" "$NEXUS_RESTORE_KEY_INVENTORY" >> "$key_script"
+fi
+cat >> "$key_script" <<'SQL'
+\.
+DO $check$
+BEGIN
+    IF EXISTS (
+        SELECT FROM pg_temp.retained_keys r WHERE NOT EXISTS (
+            SELECT FROM nexus_control.keys k WHERE k.id = r.id AND k.project = r.project AND k.role = r.role
+        )
+    ) THEN
+        RAISE EXCEPTION 'Service key inventory contains a key absent from the snapshot or with a different project or role';
+    END IF;
+END;
+$check$;
+DELETE FROM nexus_control.keys k WHERE NOT EXISTS (
+    SELECT FROM pg_temp.retained_keys r WHERE r.id = k.id AND r.project = k.project AND r.role = k.role
+);
+CREATE TABLE IF NOT EXISTS nexus_control.key_recovery (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    generation text NOT NULL CHECK (generation COLLATE "C" ~ '^[0-9a-f]{24}$')
+);
+REVOKE ALL ON TABLE nexus_control.key_recovery FROM PUBLIC;
+INSERT INTO nexus_control.key_recovery (singleton, generation) VALUES (true, :'generation')
+ON CONFLICT (singleton) DO UPDATE SET generation = EXCLUDED.generation;
+COMMIT;
+SQL
 docker info >/dev/null
 if docker volume inspect "$volume" >/dev/null 2>&1; then
     echo "Recovery volume already exists. No restore attempted." >&2
     exit 1
 fi
 printf 'Recovery project %s, new data volume %s\n' "$project" "$volume" >&2
-# Fail closed. The temporary credential and partial cluster are inaccessible
-# while stopped. Preserve the new volume for inspection on any failure.
-completed=false
-stop_partial() {
-    if [ "$completed" != true ]; then
-        compose stop db >&2 || true
-    fi
-}
-trap stop_partial EXIT
-trap 'exit 1' HUP INT TERM
+allocating=true
 compose up -d db >&2
 attempt=0
 until compose exec -T --user postgres db pg_isready -q -h 127.0.0.1 -U "$NEXUS_RESTORE_USER" -d postgres; do
@@ -132,8 +175,10 @@ COMMIT;
 SQL
     project_count=$((project_count + 1))
 done
+psql_restore "${NEXUS_RESTORE_CONTROL_DB:-nexus}" -q --set "generation=$suffix" < "$key_script"
 psql_restore postgres -c "ALTER ROLE $NEXUS_RESTORE_USER NOLOGIN PASSWORD NULL" >/dev/null
 completed=true
 printf 'Invalidated restored sessions and pending sign-ins in %s projects.\n' "$project_count"
 printf 'Restored account role assignments require editor review before use.\n'
+printf 'Snapshot project keys outside the supplied current inventory were revoked.\n'
 printf 'Restored into %s. The database has no published host port.\n' "$volume"
