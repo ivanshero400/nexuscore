@@ -52,3 +52,20 @@ PostgreSQL 17.12 captured a physical base backup containing one frozen project. 
 | Authorization | The originally revoked key and the first project's key presented to the other project both received HTTP 403. The original scoped credentials still read authorized data. |
 
 The recorded run took **5.317 seconds** from starting the successful restore to the first authenticated HTTP read, including creation of the new volume, archive verification, recovery, promotion and startup of a fresh core. Preparing backup storage, starting the WAL receiver and taking and verifying the base earlier took 4.727 seconds. Source shutdown, the negative trial and traffic routing are outside the restore interval. The preceding application run reached its first verified read in 5.444 seconds. These times apply to the small local dataset on one Docker host. Off-host durability, archive retention and recovery time at production scale need deployment measurements. [Raw result](point-in-time-recovery.json) · [Reproduce the drill](../tests/README.md#named-postgresql-point-in-time-recovery)
+
+## Recover a pinned vault and use its project credentials
+
+The logical backup drill provisioned two projects with distinct synthetic Stripe webhook signing secrets. It rotated the first project's secret before backup. A local signed event authenticated through the webhook HTTP handler in each project. The core ignored this unsubscribed event type after verification, which exercises the project vault resolver and HMAC verifier without a payment or an outbound provider call.
+
+The fixture stopped the source core, removed its master-key volume and took a quiesced cluster dump. Its three test signing values were absent from the SQL file in literal, hex and Base64 form. After stopping the source database, the shipped restore script loaded the dump into a fresh private PostgreSQL cluster.
+
+| Check against the restored cluster | Observed result |
+|---|---|
+| Start without a master key | The core exited with code 1 and the pinned-key diagnostic before opening its listener. |
+| Start with a different valid 32-byte master key | The core exited with the same diagnostic before listening. |
+| Start with the separately retained original | A fresh read-only mount contained the recovered key at mode `0400`, readable by UID 65532. The core started and the original project credentials worked. |
+| Project secrets | The deployment keys saw exactly the original names, revisions 2 and 1, and modification times. Editors, readers and neighboring deployment keys received six HTTP 403 responses. |
+| Decryption through the payment adapter | Both current signatures returned HTTP 200 with status `ignored`. Two other-project signatures, the replaced signing key and two expired signatures received HTTP 400 with `invalid_provider_event`. |
+| Application state | The original frozen inventory schema, stock record, related order, field permissions and all 1,048,576 attachment bytes matched. The database and API exposed zero host ports. |
+
+The drill passed twice using independent keys, volumes and projects. Its escrow volume and database ran on one host. Off-host key retention, physical host loss, merchant-side rotation and actual payment processing require separate validation. [Recorded JSON](vault-recovery.json) · [Reproduce the test](../tests/README.md#restore-a-pinned-project-vault) · [Operator procedure](../docs/vault.md#validate-a-recovered-vault)

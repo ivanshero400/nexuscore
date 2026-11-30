@@ -35,3 +35,12 @@ docker compose -f compose.yaml -f compose.vault.yaml up -d --wait
 ```
 
 The one-shot initialization container copies the key into a private volume readable by the kernel's UID. The kernel container mounts that volume read-only. Continue using both Compose files on later starts. Keep an independent offline copy of the master key. A cluster dump contains the encrypted values and pinned key verifier.
+
+
+### Validate a recovered vault
+
+Mount the independently retained original master key before starting the restored core. If startup reports that the control database is pinned to a different or missing key, correct the mount and restart. A new random master key cannot open that vault. The service checks this before opening its HTTP listener.
+
+Once healthy, use the original project deployment credential to request `GET /v1/projects/{id}/secrets`. Compare names, revisions and modification times against your protected deployment inventory. To check decryption, exercise the intended integration using a controlled test event and its trusted provider-side credential. A metadata read alone does not exercise decryption. Verify rotations that occurred after the backup with the provider before restarting callbacks or workers.
+
+The private drill uses two synthetic webhook credentials and independent key storage on one Docker host. [Reproduce the drill](../tests/README.md#restore-a-pinned-project-vault)

@@ -1,0 +1,35 @@
+{
+  "result": "pass",
+  "utc": "2026-11-30T06:27:07.712300+00:00",
+  "project_id": "2087d1a618d1ed0a1cd6264c",
+  "version": 1,
+  "schema_digest": "9a70b41b802026ebdf604cd5e32cd9c1fd92bacd39f68ce68b5f8293c9f7103e",
+  "resources": 2,
+  "rows": 2,
+  "file_bytes": 1048576,
+  "file_sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+  "dump_bytes": 2180163,
+  "backup_mode": "0600",
+  "reader_write_status": 403,
+  "editor_schema_write_status": 409,
+  "editor_schema_error": "production_frozen",
+  "recovery_published_ports": 0,
+  "vault": {
+    "tenant_count": 2,
+    "credential_name": "STRIPE_WEBHOOK_SECRET",
+    "revisions": [
+      2,
+      1
+    ],
+    "local_verified_ignored_events": 2,
+    "cross_tenant_signature_rejections": 2,
+    "rotated_key_signature_rejections": 1,
+    "expired_signature_rejections": 2,
+    "metadata_access_denials": 6
+  },
+  "missing_master_key_exit": 1,
+  "wrong_master_key_exit": 1,
+  "rejected_before_listening": true,
+  "source_key_volume_retired": true,
+  "provider_values_absent_from_sql_dump": true
+}

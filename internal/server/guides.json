@@ -1047,11 +1047,13 @@
     "setup": [
       "For a full logical snapshot, an operator quiesces writers and uses ops/backup.sh and ops/restore.sh. The second script creates a fresh isolated PostgreSQL cluster.",
       "For a named historical point, the operator needs a verified physical base backup and continuous archived WAL through that target. Follow docs/backup.md to select the correct timeline, restore privately and confirm the exact stop in PostgreSQL.",
-      "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup."
+      "Start the recovered core privately with separately retained deployment keys. Use the requests below with known expected values captured outside the backup.",
+      "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md."
     ],
     "security": [
       "Physical recovery rewinds the control database and every project, including credentials and queued effects. Keep application traffic and workers fenced until the operator checks later revocations and reconciles external payments and messages.",
-      "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified."
+      "Keep backups, WAL, vault keys and PostgreSQL operator credentials outside client apps and model prompts. Only use a project credential scoped to the data being verified.",
+      "Compare each restored credential revision with the deployment inventory. Verify its use with a private integration check, and reconcile provider-side rotations since the backup before re-enabling callbacks."
     ],
     "requests": [
       {
@@ -1081,6 +1083,18 @@
           "id": "expected record ID",
           "<field>": "expected pre-target value"
         }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/secrets",
+        "credential": "project deploy",
+        "response": [
+          {
+            "name": "credential name",
+            "revision": "integer",
+            "updated_at": "timestamp"
+          }
+        ]
       }
     ],
     "related": [

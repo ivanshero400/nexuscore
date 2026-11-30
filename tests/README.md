@@ -152,3 +152,14 @@ python3 tests/run_point_in_time_recovery.py --core "$bin_dir/nexus" --output /tm
 ```
 
 The runner creates a disposable PostgreSQL instance, verifies a physical base backup and marks a WAL position after committing data in two frozen projects. It commits a row deletion, an edit, another insert and a file deletion beyond the marker. It seals the WAL archive and stops the source database before either recovery attempt. One restore requests an absent marker. A second restores the named point, starts a fresh core and verifies the historical state using the original project credentials. The JSON includes the base-backup and WAL evidence, both target checks and the elapsed time to an authenticated read. [Operator procedure](../docs/backup.md#recover-to-a-named-point-before-a-change)
+
+
+### Restore a pinned project vault
+
+From the repository root on Linux, use Docker Compose, OpenSSL, a Go toolchain with cached dependencies, Python 3.10+ and cached `postgres:17-alpine` and `alpine:3.23` images.
+
+```sh
+python3 tests/recovery.py --go "$(command -v go)" --output /tmp/nexus-vault-recovery.json
+```
+
+The test runs the shipped logical backup and restore scripts on dedicated databases. Two project deployments store different synthetic Stripe webhook secrets, and one rotates its secret before backup. The fixture retires its source master-key volume and attempts two private starts against the restored cluster, one without a master key and one with a different valid key file. It then provisions a fresh key volume from its separate escrow copy. Local HTTP callbacks authenticate signed, unsubscribed Stripe events without a merchant account, external requests or payment transactions. The JSON records the recovered credential revisions, authorization checks and file and data checks. The test removes its temporary keys, databases and dump after the run.

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import base64
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -12,6 +13,9 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from recovery_vault_events import prepare_vault_events, verify_vault_events
+from recovery_vault_keys import recovery_vault_keys
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,11 +32,12 @@ CLIENT = r"""
 package main
 import ("bytes";"encoding/json";"fmt";"io";"net/http";"os";"time")
 func main() {
-  var in struct{Method,Path,Key,Type string; Data []byte}
+  var in struct{Method,Path,Key,Type string; Data []byte; Headers map[string]string}
   if err:=json.NewDecoder(os.Stdin).Decode(&in); err!=nil{panic(err)}
   req,err:=http.NewRequest(in.Method,"http://127.0.0.1:8080"+in.Path,bytes.NewReader(in.Data));if err!=nil{panic(err)}
   if in.Key!=""{req.Header.Set("Authorization","Bearer "+in.Key)}
   req.Header.Set("Content-Type",in.Type)
+  for name,value:=range in.Headers{req.Header.Set(name,value)}
   client:=&http.Client{Timeout:20*time.Second}
   res,err:=client.Do(req);if err!=nil{panic(err)}
   defer res.Body.Close()
@@ -46,9 +51,9 @@ class Client:
     def __init__(self, container):
         self.container = container
 
-    def raw(self, method, path, key=None, data=b"", content_type="application/json"):
+    def raw(self, method, path, key=None, data=b"", content_type="application/json", *, headers=None):
         request = {"method": method, "path": path, "key": key or "", "type": content_type,
-                   "data": base64.b64encode(data).decode()}
+                   "headers": headers or {}, "data": base64.b64encode(data).decode()}
         proc = cmd(["docker", "exec", "-i", self.container, "/run/test-client"], data=json.dumps(request).encode())
         status, _, raw = proc.stdout.partition(b"\n")
         return int(status), raw
@@ -71,7 +76,7 @@ def run(go):
     compose = ["docker", "compose", "-p", source, "-f", str(template)]
     projects = [source]
     apps = []
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, recovery_vault_keys() as keys:
         folder = Path(tmp)
         key = folder / "release.pub"
         signer = folder / "nexus-sign"
@@ -83,11 +88,12 @@ def run(go):
         cmd([signer, "keygen", "-private", folder/"offline.key", "-public", key])
         key.chmod(0o444)
 
-        def start_core(project, label):
+        def start_core(project, label, vault_args, *, expect_key_failure=False):
             core = f"nexus-recovery-{label}-{suffix}"
-            binary = folder / label
-            subprocess.run([go, "build", "-trimpath", "-o", binary, "./cmd/nexus"], env=build_env, cwd=ROOT, check=True)
-            binary.chmod(0o555)
+            binary = folder / ("source-core" if project == source else "restored-core")
+            if not binary.exists():
+                subprocess.run([go, "build", "-trimpath", "-o", binary, "./cmd/nexus"], env=build_env, cwd=ROOT, check=True)
+                binary.chmod(0o555)
             net = project + "_isolated"
             assert cmd(["docker", "network", "inspect", "--format", "{{.Internal}}", net]).stdout.strip() == b"true"
             settings = {**env, "NEXUS_DATABASE_URL": f"postgres://postgres:{pwd}@db:5432/nexus?sslmode=disable",
@@ -95,11 +101,20 @@ def run(go):
             cmd(["docker", "run", "--pull", "never", "--name", core, "--network", net, "-d", "--read-only",
                  "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65532:65532",
                  "-e", "NEXUS_DATABASE_URL", "-e", "NEXUS_ADMIN_TOKEN", "-e", "NEXUS_LISTEN=127.0.0.1:8080",
-                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/release.pub",
+                 "-e", "NEXUS_RELEASE_PUBLIC_KEY_FILE=/run/release.pub", *vault_args,
                  "-v", str(folder/"client")+":/run/test-client:ro",
                  "-v", str(binary)+":/run/nexus:ro", "-v", str(key)+":/run/release.pub:ro",
                  "alpine:3.23", "/run/nexus"], env=settings)
             apps.append(core)
+            if expect_key_failure:
+                result = subprocess.run(["docker", "wait", core], check=True, capture_output=True, timeout=20)
+                log = cmd(["docker", "logs", core])
+                output = log.stderr + log.stdout
+                if (result.stdout.strip() != b"1" or b"vault initialization failed:" not in output
+                        or b"restore the original NEXUS_VAULT_KEY_FILE" not in output
+                        or b"NexusCore listening on" in output):
+                    raise AssertionError("Core did not stop before listening with the pinned-key diagnostic")
+                return int(result.stdout)
             api = Client(core)
             for _ in range(80):
                 try:
@@ -118,7 +133,7 @@ def run(go):
                     break
                 time.sleep(.25)
             cmd(compose + ["exec","-T","--user","postgres","db","createdb","-U","postgres","nexus"], env=env)
-            source_api = start_core(source, "source")
+            source_api = start_core(source, "source", keys.source_args)
             project = source_api.call("POST", "/v1/projects", admin, {"name":"Recovery verification"})
             path, editor = "/v1/projects/"+project["id"], project["key"]
             spec = {"resources":[
@@ -138,11 +153,17 @@ def run(go):
             original = source_api.call("GET",path+"/schema",editor)
             public_item = source_api.call("GET",path+"/data/inventory/"+item["id"],reader)
             assert original["mode"] == "production" and "cost" not in public_item
-            cmd(["docker","stop",source_api.container])
+            vault_state = prepare_vault_events(source_api, admin, project)
+            cmd(["docker", "stop", source_api.container])
+            cmd(["docker", "rm", source_api.container])
+            apps.remove(source_api.container)
+            keys.retire_source()
             dump = folder/"cluster.sql"
             cmd([ROOT/"ops/backup.sh",dump],env=env)
             assert stat.S_IMODE(dump.stat().st_mode) == 0o600
-            digest = hashlib.sha256(dump.read_bytes()).hexdigest()
+            dump_bytes = dump.read_bytes()
+            vault_state.assert_no_plaintext(dump_bytes)
+            digest = hashlib.sha256(dump_bytes).hexdigest()
             assert cmd([ROOT/"ops/backup.sh",dump],env=env,checked=False).returncode != 0
             assert digest == hashlib.sha256(dump.read_bytes()).hexdigest()
             cmd(compose + ["stop","db"],env=env)
@@ -153,9 +174,14 @@ def run(go):
             if restored.returncode != 0 or not match:
                 raise AssertionError("The isolated restore failed")
             project_name = projects[-1]
-            restored_api = start_core(project_name, "restored")
-            recovered_id = restored_api.call("GET","/v1/projects",admin)[0]["id"]
-            assert recovered_id == project["id"]
+            missing_exit = start_core(project_name, "no-key", [], expect_key_failure=True)
+            wrong_exit = start_core(project_name, "wrong-key", keys.wrong_args, expect_key_failure=True)
+            restored_api = start_core(project_name, "restored", keys.recover_args())
+            recovered_id = project["id"]
+            recovered_ids = {p["id"] for p in restored_api.call("GET", "/v1/projects", admin)}
+            if recovered_ids != set(vault_state.project_ids):
+                raise AssertionError("Restored project registry differs from the two source projects")
+            vault_result = verify_vault_events(restored_api, vault_state)
             state = restored_api.call("GET",path+"/schema",editor)
             assert state == original and state["mode"] == "production"
             assert restored_api.call("GET",path+"/data/inventory/"+item["id"],reader) == public_item
@@ -170,21 +196,15 @@ def run(go):
             for name in [restored_api.container, project_name+"-db-1"]:
                 ports = cmd(["docker","port",name]).stdout.strip()
                 assert not ports, "Recovery services published an external port"
-            print(json.dumps({"result":"pass","project_id":recovered_id,"version":state["version"],
+            return {"result":"pass","utc":datetime.now(timezone.utc).isoformat(),"project_id":recovered_id,"version":state["version"],
                     "schema_digest":state["digest"],"resources":len(spec["resources"]),"rows":2,
                     "file_bytes":len(payload),"file_sha256":hashlib.sha256(restored_payload).hexdigest(),
                     "dump_bytes":dump.stat().st_size,"backup_mode":"0600","reader_write_status":403,
                     "editor_schema_write_status":409,"editor_schema_error":failure["error"]["code"],
-                    "recovery_published_ports":0},indent=2))
-        except Exception:
-            # PostgreSQL ERROR headlines identify fixture failures without
-            # printing SQL statement bodies, authorization headers or row data.
-            for project_name in projects:
-                logs = cmd(["docker","logs",project_name+"-db-1"], checked=False)
-                for line in logs.stderr.decode(errors="replace").splitlines():
-                    if "ERROR:" in line:
-                        print(line.split("ERROR:", 1)[1].strip(), flush=True)
-            raise
+                    "recovery_published_ports":0, "vault":vault_result,
+                    "missing_master_key_exit":missing_exit, "wrong_master_key_exit":wrong_exit,
+                    "rejected_before_listening":True, "source_key_volume_retired":True,
+                    "provider_values_absent_from_sql_dump":True}
         finally:
             for core in reversed(apps):
                 cmd(["docker","rm","-fv",core], checked=False)
@@ -195,4 +215,9 @@ def run(go):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--go", default="go", help="Path to Go, with the repository dependencies cached")
-    run(parser.parse_args().go)
+    parser.add_argument("--output", type=Path, help="Write the completed checks as JSON")
+    args = parser.parse_args()
+    result = json.dumps(run(args.go), indent=2) + "\n"
+    if args.output:
+        args.output.write_text(result, encoding="utf-8")
+    print(result, end="")

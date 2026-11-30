@@ -102,6 +102,10 @@ A second run with fresh services repeated the checks and completed the restart-t
 
 A verified physical backup and three archived WAL segments restored two frozen projects to the recorded named point after the source stopped. Authenticated HTTP reads confirmed the earlier stock and file contents. PostgreSQL refused to promote a separate restore aimed at an unavailable name. The successful restore reached its first authenticated read in 5.317 seconds on this host. The local Compose preview was updated and served the recovery guide through HTTP and a read-only MCP stdio session. Its store schema projection and first product matched their pre-update digest. [Procedure, results and limits](recovery.md#named-postgresql-point-in-time-recovery)
 
+### Recover project payment credentials from a vaulted backup
+
+Two fresh logical restores tested the original master key, a different key and an absent key. Only the independently retained original opened the pinned vault. Both projects accepted a correctly signed local Stripe event using their restored secrets and rejected the other tenant's signature. The test also covered secret rotation, expired signatures and deployment-only metadata access. After the preview core update, HTTP and read-only MCP served the revised recovery guide and the existing store schema projection and sample product matched their original digest. The full Go suite passed against a separate disposable PostgreSQL instance. [Results and scope](recovery.md#recover-a-pinned-vault-and-use-its-project-credentials)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)
