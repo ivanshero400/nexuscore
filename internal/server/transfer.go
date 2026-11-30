@@ -32,7 +32,7 @@ func acquireTransfer() (func(), error) {
 }
 
 var transferLimit = fail(413, "transfer_limit", "A portable transfer supports up to 20,000 rows and 32 MiB of JSON. Use a cluster backup for larger projects.")
-var transferOccupied = fail(409, "target_not_empty", "Import requires a fresh development project without schemas, records, attachments or identities.")
+var transferOccupied = fail(409, "target_not_empty", "Import requires a fresh development project without schemas, records, attachments, users or unexpired sign-in challenges.")
 
 // Records remain PostgreSQL-native JSON to preserve numeric precision and bytea.
 // Only actual application tables from the validated definition are addressed.

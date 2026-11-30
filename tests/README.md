@@ -293,3 +293,15 @@ python3 tests/run_release_recovery.py --core .nexus/release-core \
 ```
 
 The runner generates a temporary signing key, starts private loopback replicas and provisions two frozen projects on a fresh PostgreSQL instance. It checks an unchanged definition, drops the response to a committed update, stops the serving process and replays the original envelope on another replica. It also races two different updates signed for the same base and reads back version history and existing records. The output contains recovery observations. The runner removes its disposable database and signing material on exit.
+
+### Import recovery with pending sign-in and lost confirmation
+
+Build a local core and run the drill from the repository root with Python 3, Docker and a cached `postgres:17-alpine` image.
+
+```sh
+mkdir -p .nexus
+go build -o .nexus/import-core ./cmd/nexus
+python3 tests/run_import_recovery.py --core .nexus/import-core --output .nexus/import-recovery.json
+```
+
+The runner exports a frozen source and uses two development destinations. It starts a passkey ceremony through HTTP and checks the destination's response to an import. A query in the disposable database verifies that the pending ceremony was preserved. Updating only its expiration timestamp lets the runner exercise the expired case without waiting five minutes. At the other destination, a loopback relay drops the response after the import commits. The runner stops that API process and verifies the records, attachment and import audit event through the surviving process.

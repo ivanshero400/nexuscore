@@ -241,3 +241,24 @@ The PostgreSQL-backed Go suite passed all 134 tests and subtests. The HTTP serve
 The rebuilt preview returned the same release recovery instructions through HTTP and read-only MCP. Its original database container, product schema and sample product readback were preserved. The core was healthy on `127.0.0.1:8080`.
 
 [Raw measurements](release-recovery.json) · [Reproduce](../tests/README.md#signed-release-recovery-across-replicas) · [Deployment and recovery instructions](../docs/releases.md#apply-the-signed-file)
+
+## Portable import recovery
+
+On revision `0a3d6f7`, an editor imported an archive into a version-zero destination despite an active passkey login ceremony started through its public API. The response was HTTP 200 and the project advanced to version 1. Independent database-backed HTTP regressions showed the same admission for active OAuth and phone challenges. An expired email challenge caused the opposite result, HTTP 409 on an otherwise eligible target.
+
+The corrected import checks users and unexpired email reservations, OAuth states, phone challenges and passkey ceremonies after acquiring the relevant database locks. It keeps the destination's authentication state and SMS usage counters. The baseline lock test also observed that an import waiting for the upload capacity lock had already blocked inserts into the attachment table. Import now acquires capacity before locking that table. The upload transaction completed, the competing import returned `409 target_not_empty`, and only the separately uploaded file remained on the version-zero target.
+
+Two end-to-end runs used fresh PostgreSQL 17 databases, two local core processes and three projects. Each run observed these results.
+
+| Operation | Result |
+| --- | --- |
+| Start an anonymous passkey sign-in, then attempt the import | HTTP 409 with `target_not_empty`. The stored ceremony fingerprint, empty export and version-zero schema matched their original values. |
+| Move just that fixture ceremony's expiry into the past using SQL and submit the archive again through HTTP | The destination installed version 1 with two rows and one attachment. |
+| Import on an independent empty destination, drop the successful HTTP response, then kill the serving process | A surviving process verified the schema, the two related rows including a decimal value, and all 33 attachment bytes. In the archived run, these reads completed 15.995 ms after requesting termination. |
+| Resubmit the same archive | HTTP 409 with `target_not_empty`. The audit log contained a single import event and the re-export matched the source archive. The frozen source's schema, history and exported data remained intact. |
+
+The identity-family regressions use synthetic rows in a disposable database to cover expiry and admission for each family. The passkey start in the recovery drill uses the HTTP API. The drill covers application process loss with the database online. Operators should drain active sign-in requests before a cutover because some providers complete an external exchange after consuming a challenge.
+
+All 141 PostgreSQL-backed Go tests and subtests passed. The HTTP server, store, files and identity packages passed with the race detector, and `go vet ./...` passed. The existing HTTP transfer round trip also passed. The rebuilt preview was healthy on loopback with the original database container. Its existing product schema and sample row matched the pre-update digest, and HTTP and read-only MCP returned identical transfer instructions.
+
+[Measured results](import-recovery.json) · [Reproduce](../tests/README.md#import-recovery-with-pending-sign-in-and-lost-confirmation) · [Transfer instructions](../docs/transfer.md)

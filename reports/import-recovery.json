@@ -1,0 +1,42 @@
+{
+  "started_utc": "2026-11-30T13:44:27.794112+00:00",
+  "core_sha256": "3ebc6d2acc19e0e95b452febec30755d809b824c98dc03c7ed1a9951625f8177",
+  "portable_format": "nexuscore.project.v1",
+  "project_count": 3,
+  "pending_passkey": {
+    "active_exact_row_before": 1,
+    "import_status": 409,
+    "error_code": "target_not_empty",
+    "same_active_row_after": true,
+    "target_version_after_rejection": 0,
+    "empty_export_unchanged": true
+  },
+  "expired_passkey": {
+    "expiry_simulation": "Only the selected disposable flow expiry was moved into the past with SQL.",
+    "import_rows": 2,
+    "import_files": 1,
+    "installed_version": 1
+  },
+  "interrupted_delivery": {
+    "separate_target_initial_version": 0,
+    "successful_upstream_result": {
+      "digest": "b014a4229dec04e9e8aad1bce64c9442fd698d94db8bd4eece4bc6115b7eff96",
+      "files": 1,
+      "rows": 2,
+      "version": 1
+    },
+    "downstream_response_lost": true,
+    "commit_and_drop_ms": 37.205,
+    "issuer_exit_signal": "SIGKILL",
+    "kill_to_verified_schema_rows_and_file_ms": 15.995,
+    "surviving_version": 1,
+    "repeat_http": 409,
+    "repeat_error_code": "target_not_empty",
+    "import_audit_events": 1
+  },
+  "recovered_attachment_bytes": 33,
+  "recovered_attachment_sha256": "d99e0911bff534554bca9326650d04a6b7e41fb0bbcba2277284cf4a6c386f9b",
+  "source_archive_and_history_unchanged": true,
+  "foreign_editor_export_http": 403,
+  "final_readiness": "ok"
+}

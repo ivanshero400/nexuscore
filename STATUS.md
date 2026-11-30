@@ -31,6 +31,7 @@
 - Chromium completed passkey enrollment and sign-in across native API replicas. Concurrent devices received a consistent enrollment-limit response and a signed login survived replacement of the issuing core. [Browser and restart results](reports/release.md#browser-passkeys-across-a-core-restart)
 - Stripe refund recovery now checks the exact checkout before sending a refund and verifies the refund ID before accepting a webhook. A local merchant applied one refund across three attempts and delivered one durable job across two frozen projects. [Refund recovery results](reports/release.md#stripe-refund-recovery-and-webhook-redelivery)
 - A frozen project's schema version stays fixed when a valid signed envelope carries its installed definition. Across an API process loss, the peer returned the original deployment receipt. Two simultaneous changes bound to the same base produced one new version. [Signed release recovery](reports/release.md#signed-release-recovery-across-replicas)
+- Portable imports check all four families of pending sign-in challenges and serialize with uploads. A surviving API process recovered the original referenced records and attachment after the import response was lost. [Import recovery measurements](reports/release.md#portable-import-recovery)
 
 ## Deployment-specific validation
 

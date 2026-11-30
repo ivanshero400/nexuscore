@@ -86,6 +86,13 @@ func fileID(name string, content []byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// LockCapacity serializes transactions that reserve attachment space in a project.
+// Acquire it before taking a table lock on nexus.files.
+func LockCapacity(ctx context.Context, t *sql.Tx) error {
+	_, err := t.ExecContext(ctx, "SELECT pg_advisory_xact_lock(6819342210)")
+	return err
+}
+
 func Put(ctx context.Context, t *sql.Tx, name string, b []byte) (Metadata, error) {
 	var m Metadata
 	if !nameRE.MatchString(name) || strings.Contains(name, "..") {
@@ -94,8 +101,7 @@ func Put(ctx context.Context, t *sql.Tx, name string, b []byte) (Metadata, error
 	if len(b) == 0 || len(b) > MaxFileBytes {
 		return m, ErrSize
 	}
-	// All writes claiming project capacity take this lock in the project's database.
-	if _, err := t.ExecContext(ctx, "SELECT pg_advisory_xact_lock(6819342210)"); err != nil {
+	if err := LockCapacity(ctx, t); err != nil {
 		return m, err
 	}
 	id := fileID(name, b)

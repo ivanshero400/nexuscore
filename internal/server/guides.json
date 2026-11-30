@@ -740,6 +740,7 @@
     "title": "Export or import a portable project snapshot",
     "security": [
       "Treat exports as sensitive. The archive includes application records, private fields, definitions and attachments. Store it on the trusted application host.",
+      "Reserve the destination for the move until verification. Files, users and unexpired email, OAuth, phone or passkey challenges block import. An expired challenge alone permits import. After a lost response, compare the exported destination with the original archive. A retry returning 409 target_not_empty alone does not identify the installed data.",
       "Use a fresh, empty development project for import. A portable transfer has a 32 MiB / 20,000-row limit. Use a cluster backup to restore identities, credentials, jobs and full operational state."
     ],
     "requests": [
