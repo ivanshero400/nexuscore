@@ -58,6 +58,7 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 
 | Task | Guide |
 |---|---|
+| Validate and renew the HTTPS ingress certificate | [TLS operations](docs/tls.md) |
 | Install from a clean host in Arabic | [Installation](docs/install-ar.md) |
 | Design typed fields, keys and relations | [Schema](docs/schema.md) · [Scoped queries and cursor pages](docs/query.md) |
 | Compile and apply a project definition from the command line | [nexusctl](docs/cli.md) |

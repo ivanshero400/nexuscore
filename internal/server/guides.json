@@ -3,7 +3,8 @@
     "title": "Start and discover NexusCore",
     "security": [
       "Set server credentials on the host and follow README.md for Docker Compose. Bind the API to loopback or terminate TLS at a trusted proxy.",
-      "Store issued keys as secrets. A deployment credential and offline release signing key authorize different steps."
+      "Store issued keys as secrets. A deployment credential and offline release signing key authorize different steps.",
+      "Before replacing an ingress certificate, check its PEM on the operator host with python3 ops/check_tls_bundle.py --bundle <private-file> --ca <client-roots> --host <api-hostname>. After activation, verify the served fingerprint and make an authenticated project read. See docs/tls.md."
     ],
     "requests": [
       {

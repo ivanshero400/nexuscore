@@ -2,13 +2,17 @@
 
 from contextlib import contextmanager
 import csv
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from hashlib import sha256
 from io import StringIO
 from ipaddress import ip_address
 import os
 from pathlib import Path
 import re
+import signal
 import socket
+import ssl
+import stat
 import subprocess
 import tempfile
 import time
@@ -28,6 +32,7 @@ class TLSIngress:
     check_interval_ms: int = 200
     fall: int = 2
     rise: int = 2
+    rotation: "CertificateRotation | None" = field(default=None, repr=False, compare=False)
 
     def _servers(self):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
@@ -60,32 +65,164 @@ def _target(origin):
     return f"[{address}]:{port}" if address.version == 6 else f"{address}:{port}"
 
 
-def _certificate(directory, env):
+def _certificate(directory, env, *, certificate_rotation=False):
     def openssl(*args):
         subprocess.run(["openssl", *args], cwd=directory, env=env, check=True,
                        timeout=15, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, umask=0o077)
 
-    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-sha256",
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30" if certificate_rotation else "1", "-sha256",
             "-subj", "/CN=NexusCore private ingress test CA", "-keyout", "ca.key", "-out", "ca.pem",
             "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
             "-addext", "keyUsage=critical,keyCertSign,cRLSign")
-    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=127.0.0.1",
-            "-keyout", "leaf.key", "-out", "leaf.csr")
     (directory / "leaf.ext").write_text(
         "subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\n"
         "keyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n",
         encoding="ascii",
     )
-    openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
-            "-set_serial", "1", "-days", "1", "-sha256", "-extfile", "leaf.ext", "-out", "leaf.pem")
-    with open(directory / "ingress.pem", "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as pem:
-        pem.write((directory / "leaf.pem").read_bytes())
-        pem.write((directory / "leaf.key").read_bytes())
+    def leaf(name, serial, days):
+        openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=127.0.0.1",
+                "-keyout", name + ".key", "-out", name + ".csr")
+        openssl("x509", "-req", "-in", name + ".csr", "-CA", "ca.pem", "-CAkey", "ca.key",
+                "-set_serial", str(serial), "-days", str(days), "-sha256", "-extfile", "leaf.ext", "-out", name + ".pem")
+
+    def bundle(destination, cert, key):
+        with open(directory / destination, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as pem:
+            pem.write((directory / (cert + ".pem")).read_bytes())
+            pem.write((directory / (key + ".key")).read_bytes())
+
+    leaf("leaf", 1, 1)
+    bundle("ingress.pem", "leaf", "leaf")
+    if certificate_rotation:
+        leaf("renewed", 2, 14)
+        leaf("independent", 3, 14)
+        bundle("renewal-bundle.pem", "renewed", "renewed")
+        bundle("mismatch-bundle.pem", "renewed", "independent")
+
+
+class CertificateRotation:
+    def __init__(self, directory, port, get_pid, restart):
+        self.active_bundle = directory / "ingress.pem"
+        self.renewed_bundle = directory / "renewal-bundle.pem"
+        self.mismatched_bundle = directory / "mismatch-bundle.pem"
+        self._admin = directory / "admin.sock"
+        self._get_pid = get_pid
+        self._restart = restart
+        self._port = port
+        self._tls = ssl.create_default_context(cafile=str(directory / "ca.pem"))
+        self.initial_sha256 = self._fingerprint(directory / "leaf.pem")
+        self.renewed_sha256 = self._fingerprint(directory / "renewed.pem")
+
+    @staticmethod
+    def _fingerprint(path):
+        return sha256(ssl.PEM_cert_to_DER_cert(path.read_text(encoding="ascii"))).hexdigest()
+
+    @property
+    def pid(self):
+        return self._get_pid()
+
+    @property
+    def pem_mode(self):
+        return stat.S_IMODE(self.active_bundle.stat().st_mode)
+
+    def _observed(self):
+        with socket.create_connection(("127.0.0.1", self._port), timeout=3) as stream:
+            with self._tls.wrap_socket(stream, server_hostname="127.0.0.1") as secure:
+                return sha256(secure.getpeercert(binary_form=True)).hexdigest()
+
+    def _command(self, verb, pem=None):
+        command = f"{verb} ssl cert {self.active_bundle}".encode("ascii")
+        if pem is not None:
+            # An empty line terminates HAProxy's multiline command payload.
+            command += b" <<\n" + b"\n".join(line for line in pem.splitlines() if line.strip()) + b"\n"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as control:
+            control.settimeout(5)
+            control.connect(str(self._admin))
+            control.sendall(command + b"\n")
+            control.shutdown(socket.SHUT_WR)
+            with control.makefile("rb") as stream:
+                return stream.read(65536).lower()
+
+    @staticmethod
+    def _staged(reply):
+        return b"transaction created" in reply or b"transaction updated" in reply
+
+    def _abort(self):
+        reply = self._command("abort")
+        if b"abort" not in reply and b"no ongoing transaction" not in reply:
+            raise FixtureError("HAProxy did not confirm certificate transaction cleanup")
+
+    def _apply(self, pem):
+        try:
+            if not self._staged(self._command("set", pem)):
+                raise FixtureError("HAProxy rejected the valid certificate proposal")
+            if b"success!" not in self._command("commit"):
+                raise FixtureError("HAProxy could not commit the certificate proposal")
+        except BaseException:
+            self._abort()
+            raise
+
+    def reject_mismatch(self):
+        active = self.active_bundle.read_bytes()
+        fingerprint = self._observed()
+        pid = self.pid
+        if not self._staged(self._command("set", self.renewed_bundle.read_bytes())):
+            raise FixtureError("HAProxy did not open the mismatch test transaction")
+        # First stage a good renewal, then replace that pending proposal with an
+        # inconsistent key. Aborting must discard the entire transaction.
+        committed = False
+        try:
+            reply = self._command("set", self.mismatched_bundle.read_bytes())
+            if self._staged(reply):
+                reply = self._command("commit")
+                committed = b"success!" in reply
+            mismatch = any(token in reply for token in (b"private key", b"key values mismatch", b"inconsisten", b"key mismatch"))
+        finally:
+            if committed:
+                self._apply(active)
+            else:
+                self._abort()
+        if committed or not mismatch or self.pid != pid or self._observed() != fingerprint or self.active_bundle.read_bytes() != active:
+            raise FixtureError("The mismatch trial did not leave the original certificate unchanged")
+        return True
+
+    def rotate(self):
+        renewal = self.renewed_bundle.read_bytes()
+        with tempfile.NamedTemporaryFile(dir=self.active_bundle.parent, delete=False) as pending:
+            pending_path = Path(pending.name)
+            try:
+                os.fchmod(pending.fileno(), 0o600)
+                pending.write(renewal)
+                pending.flush()
+                os.fsync(pending.fileno())
+            except BaseException:
+                pending_path.unlink(missing_ok=True)
+                raise
+        try:
+            self._apply(renewal)
+            if self._observed() != self.renewed_sha256:
+                raise FixtureError("The HTTPS listener did not present the committed renewal")
+            os.replace(pending_path, self.active_bundle)
+            directory_fd = os.open(self.active_bundle.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except BaseException:
+            # Reconcile even when a socket or signal interrupted commit or rename.
+            # The active file always identifies the last atomic installation.
+            self._apply(self.active_bundle.read_bytes())
+            raise
+        finally:
+            pending_path.unlink(missing_ok=True)
+        return self.renewed_sha256
+
+    def restart(self):
+        return self._restart()
 
 
 @contextmanager
-def tls_ingress(binary, primary_base, backup_base):
+def tls_ingress(binary, primary_base, backup_base, *, certificate_rotation=False):
     """Start a real HAProxy, wait for both HTTP health checks, then yield TLSIngress."""
     primary, backup = _target(primary_base), _target(backup_base)
     if primary == backup:
@@ -100,12 +237,13 @@ def tls_ingress(binary, primary_base, backup_base):
         raise FixtureError("The ingress fixture requires HAProxy 2.6 or newer")
     with tempfile.TemporaryDirectory(prefix="nx-ingress-", dir="/tmp") as tmp:
         directory = Path(tmp)
-        _certificate(directory, env)
+        _certificate(directory, env, certificate_rotation=certificate_rotation)
         ingress = TLSIngress(loopback_port(), directory / "ca.pem", release[1], directory / "stats.sock")
+        admin_line = f"    stats socket {directory}/admin.sock mode 600 level admin\n" if certificate_rotation else ""
         config = f"""global
     nbthread 1
     stats socket {ingress._stats} mode 600 level user
-    stats timeout 2s
+{admin_line}    stats timeout 2s
 
 defaults
     mode http
@@ -131,9 +269,12 @@ backend cores
 """
         config_path = directory / "haproxy.cfg"
         config_path.write_text(config, encoding="ascii")
-        process = subprocess.Popen([binary, "-db", "-f", str(config_path)], cwd=directory, env=env,
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        try:
+        process = None
+
+        def start():
+            nonlocal process
+            process = subprocess.Popen([binary, "-db", "-f", str(config_path)], cwd=directory, env=env,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 if process.poll() is not None:
@@ -150,6 +291,23 @@ backend cores
                 time.sleep(0.05)
             else:
                 raise FixtureError("Both loopback backends must pass HAProxy's /healthz check")
+        def restart():
+            # HAProxy soft-stop drains established sessions and releases listeners.
+            process.send_signal(signal.SIGUSR1)
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                stop(process)
+                raise FixtureError("HAProxy did not complete its graceful shutdown") from None
+            start()
+            return process.pid
+
+        if certificate_rotation:
+            rotation = CertificateRotation(directory, ingress.port, lambda: process.pid, restart)
+            ingress = replace(ingress, rotation=rotation)
+        try:
+            start()
             yield ingress
         finally:
-            stop(process)
+            if process is not None:
+                stop(process)

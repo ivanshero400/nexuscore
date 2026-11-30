@@ -106,6 +106,19 @@ A verified physical backup and three archived WAL segments restored two frozen p
 
 Two fresh logical restores tested the original master key, a different key and an absent key. Only the independently retained original opened the pinned vault. Both projects accepted a correctly signed local Stripe event using their restored secrets and rejected the other tenant's signature. The test also covered secret rotation, expired signatures and deployment-only metadata access. After the preview core update, HTTP and read-only MCP served the revised recovery guide and the existing store schema projection and sample product matched their original digest. The full Go suite passed against a separate disposable PostgreSQL instance. [Results and scope](recovery.md#recover-a-pinned-vault-and-use-its-project-credentials)
 
+### Live HTTPS certificate rotation
+
+A private CA issued two leaf certificates with different keys for the same loopback IP. Two frozen projects used HAProxy 3.0.11 and one disposable PostgreSQL instance. Before any update, the operator CLI verified both correct bundles and refused a mismatched key, a wrong hostname and a renewal that fell short of the requested 30-day minimum. A separate DNS test exercised an intermediate CA and rejected incomplete chains, unrelated roots and an encrypted key that would otherwise need a passphrase.
+
+| Phase | Observed result |
+|---|---|
+| Rejected candidate | HAProxy refused the mismatched key. Following transaction abort, the served fingerprint, persisted PEM and proxy PID still matched the original. |
+| Live renewal | The proxy PID stayed the same. Fresh connections switched to the expected renewed fingerprint under the original CA. An established authenticated HTTPS connection served the correct record before and after the update. |
+| Continuity | One background reader alternated between the two tenants using fresh connections. All 21 reads succeeded, 13 observed the old leaf and 8 observed the new one. Two read intervals overlapped the 4.755 ms renewal action. |
+| Persistence | A new HAProxy process on the same port loaded the mode-0600 renewed bundle. After the restart, both tenants' data, idempotency receipts and cross-project denials were verified in 188.582 ms from the restart command. An untrusted client failed its TLS handshake before sending HTTP credentials, both before the live changes and after restart. |
+
+Two runs used independent CAs and databases. The continuous reader covered the live transactions and stopped before the separate restart measurement. Public CA issuance, revocation services, DNS routing and coordination across multiple ingress hosts remain deployment-specific. The updated private preview served the first-run guidance over HTTP and read-only MCP and returned the original store schema projection and sample row. [Recorded result](tls-rotation.json) · [Operator instructions](../docs/tls.md) · [Repeat the tests](../tests/README.md#https-certificate-rotation)
+
 ## Selective discovery
 
 For the store fixture, fetching the complete schema took 1,303 response bytes. Selecting the product resource took 460 bytes, and selecting only its SKU and title definitions took 301 bytes. The measurement counted uncompressed HTTP response bodies. [Discovery measurements](discovery.json)

@@ -163,3 +163,16 @@ python3 tests/recovery.py --go "$(command -v go)" --output /tmp/nexus-vault-reco
 ```
 
 The test runs the shipped logical backup and restore scripts on dedicated databases. Two project deployments store different synthetic Stripe webhook secrets, and one rotates its secret before backup. The fixture retires its source master-key volume and attempts two private starts against the restored cluster, one without a master key and one with a different valid key file. It then provisions a fresh key volume from its separate escrow copy. Local HTTP callbacks authenticate signed, unsubscribed Stripe events without a merchant account, external requests or payment transactions. The JSON records the recovered credential revisions, authorization checks and file and data checks. The test removes its temporary keys, databases and dump after the run.
+
+### HTTPS certificate rotation
+
+On Linux with Docker, a cached `postgres:17-alpine` image, Go, OpenSSL, HAProxy 2.6+ built with TLS, and Python 3.10+, run from the repository root.
+
+```sh
+python3 tests/tls_bundle_chain.py
+bin_dir=$(mktemp -d)
+go build -trimpath -o "$bin_dir/nexus" ./cmd/nexus
+python3 tests/run_tls_rotation.py --core "$bin_dir/nexus" --haproxy "$(command -v haproxy)" --output /tmp/nexus-tls-rotation.json
+```
+
+The offline test uses a DNS certificate issued by an intermediate CA. It exercises the operator command with the complete chain, a missing intermediate, unrelated trust roots and a passphrase-protected private key. The live test generates a private CA and renews a loopback IP certificate on a temporary HAProxy in front of two disposable core processes. Its runtime administration socket is local to a private test directory. Fresh HTTPS connections observe the certificates served during renewal. The final restart checks that the persisted certificate and the authenticated project state are usable. [Operator procedure](../docs/tls.md)

@@ -11,6 +11,7 @@
 - [Transactional operations](docs/workflows.md)
 - [Instance backup and named recovery](docs/backup.md) (GET /v1/guides/backup-recovery)
 - [Restore project integration credentials](docs/vault.md#validate-a-recovered-vault)
+- [HTTPS certificate validation and rotation](docs/tls.md)
 - [Signing and promotion](docs/releases.md)
 - [Provider instructions](docs/integrations.md)
 - [Jobs and webhook delivery](docs/jobs.md)
