@@ -67,6 +67,11 @@ func isToken(s, prefix string) bool {
 	b, err := base64.RawURLEncoding.Strict().DecodeString(s[len(prefix):])
 	return err == nil && len(b) == 32
 }
+
+// IsSessionToken recognizes the wire format without authenticating the bearer.
+// Project keys are shorter and can also start with the session prefix.
+func IsSessionToken(value string) bool { return isToken(value, "nu_") }
+
 func getBearer(r *http.Request) string {
 	k, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
@@ -140,7 +145,7 @@ func issue(ctx context.Context, tx *sql.Tx, u User) (Session, error) {
 }
 func whom(ctx context.Context, tx *sql.Tx, t string) (User, error) {
 	var u User
-	if !isToken(t, "nu_") {
+	if !IsSessionToken(t) {
 		return u, denied
 	}
 	e := tx.QueryRowContext(ctx, `SELECT u.id::text,COALESCE(u.email,'') FROM nexus.auth_users u JOIN nexus.auth_sessions s ON s.user_id=u.id WHERE s.digest=$1 AND s.expires_at>now()`, hashToken(t)).Scan(&u.ID, &u.Email)
@@ -153,7 +158,7 @@ func whom(ctx context.Context, tx *sql.Tx, t string) (User, error) {
 	return u, nil
 }
 func (s *Service) Authenticate(ctx context.Context, project, t string) (string, error) {
-	if !isToken(t, "nu_") {
+	if !IsSessionToken(t) {
 		return "", denied
 	}
 	tx, e := s.begin(ctx, project)
@@ -198,7 +203,7 @@ func (s *Service) Handle(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if action == "logout" {
 		t := getBearer(r)
-		if !isToken(t, "nu_") {
+		if !IsSessionToken(t) {
 			return nil, denied
 		}
 		tx, e := s.begin(ctx, project)

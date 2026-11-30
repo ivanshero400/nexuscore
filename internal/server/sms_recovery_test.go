@@ -29,7 +29,7 @@ func (r smsRecoveryReply) require(t *testing.T, phase string, status int, code s
 	if detail, ok := r.body["error"].(obj); ok {
 		got, _ = detail["code"].(string)
 		switch got {
-		case "identity_unavailable", "invalid_credentials", "auth_rate_limited", "provider_unavailable":
+		case "identity_unavailable", "invalid_credentials", "auth_rate_limited", "provider_unavailable", "forbidden", "invalid_trust_bundle":
 		default:
 			got = "other"
 		}

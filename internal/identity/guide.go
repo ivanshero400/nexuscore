@@ -30,6 +30,7 @@ func guide(method string) (any, error) {
 		g["operator"] = []string{"Configure NEXUS_AUTH_<PROJECT_ID_UPPER>_TWILIO_ACCOUNT_SID, AUTH_TOKEN and VERIFY_SERVICE under the same TWILIO_ prefix. MAX_PER_HOUR defaults to 30 SMS verification starts across the project. Twilio sends a billable SMS when the route is used."}
 	case "passkeys":
 		g["steps"] = []string{"Sign in within the last five minutes. With that bearer session POST passkey_register_start to obtain challenge and options.publicKey.", "Call navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey)}). POST passkey_register_finish with challenge and credential.toJSON(), using the same bearer session.", "For login POST passkey_login_start, use parseRequestOptionsFromJSON and navigator.credentials.get, then POST passkey_login_finish with challenge and credential.toJSON().", "With a recent session GET passkeys to list IDs; POST passkey_remove with id to revoke one."}
+		g["enrollment"] = map[string]any{"max_credentials": maxPasskeys, "passkey_limit": "HTTP 409 at start or finish. With a recent session list registered passkeys, let the user choose one to remove, then begin a fresh registration. A rejected finish consumes its challenge."}
 		g["operator"] = []string{"Set NEXUS_AUTH_<PROJECT_ID_UPPER>_PASSKEY_ORIGIN to the exact HTTPS origin hosting the WebAuthn application. The RP ID is its hostname."}
 	default:
 		return nil, fault(400, "invalid_input", "Select email, oauth, phone or passkeys.")

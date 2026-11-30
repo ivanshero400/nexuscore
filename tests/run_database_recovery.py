@@ -35,6 +35,7 @@ class PrivateDatabaseCore:
     start_replica: Callable[[], tuple[str, subprocess.Popen]]
     _contains_credential: Callable[[str], bool] = field(repr=False)
     start_core_on_port: Callable[[int], tuple[str, subprocess.Popen]]
+    start_passkey_replica: Callable[[list[str], str, Path], tuple[str, subprocess.Popen]]
     start_smtp_replica: Callable[[dict, str], tuple[str, subprocess.Popen]]
     start_oidc_replica: Callable[[dict], tuple[str, subprocess.Popen]]
 
@@ -149,6 +150,21 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_
         def start_core_on_port(port):
             return launch_core(port, {})
 
+        def start_passkey_replica(project_ids, origin, mailbox):
+            app = urlsplit(origin)
+            if (app.scheme != "https" or app.hostname != "localhost" or app.username is not None
+                    or app.fragment or app.query or app.path):
+                raise ValueError("Passkey fixture requires a local HTTPS origin")
+            directory = Path(mailbox)
+            if not directory.is_absolute() or not directory.is_dir() or directory.stat().st_mode & 0o077:
+                raise ValueError("Passkey fixture requires a private local mailbox")
+            settings = {"NEXUS_AUTH_DEV_MAILBOX": str(directory)}
+            for project in project_ids:
+                if not re.fullmatch(r"[a-f0-9]{24}", project):
+                    raise ValueError("Invalid passkey fixture project")
+                settings[f"NEXUS_AUTH_{project.upper()}_PASSKEY_ORIGIN"] = origin
+            return launch_core(db_port, settings)
+
         def start_smtp_replica(settings, binary):
             keys = {"NEXUS_SMTP_ADDR", "NEXUS_SMTP_FROM", "NEXUS_SMTP_USER", "NEXUS_SMTP_PASSWORD",
                     "NEXUS_AUTH_LINK_URL", "SSL_CERT_FILE"}
@@ -201,7 +217,7 @@ def private_database_core(core, *, mirror_env=None, cors_origin=None, provision_
             base=base, admin=admin, container=cid, process=process,
             crash=crash, start_database=start_database, start_replica=start_replica,
             start_core_on_port=start_core_on_port, start_oidc_replica=start_oidc_replica,
-            start_smtp_replica=start_smtp_replica,
+            start_smtp_replica=start_smtp_replica, start_passkey_replica=start_passkey_replica,
             _contains_credential=lambda text: any(value in text for value in credentials),
         )
 

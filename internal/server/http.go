@@ -233,7 +233,7 @@ func (a *API) Handler() http.Handler {
 			var e error
 			token := bearer(r)
 			id := r.PathValue("id")
-			if strings.HasPrefix(token, "nu_") {
+			if identity.IsSessionToken(token) {
 				if r.PathValue("resource") == "" && r.Pattern != "GET /v1/projects/{id}/schema" && r.Pattern != "GET /v1/projects/{id}/openapi" && r.Pattern != "POST /v1/projects/{id}/query" && r.Pattern != "GET /v1/projects/{id}/notifications" && r.Pattern != "POST /v1/projects/{id}/notifications/{notice}/read" {
 					return nil, forbidden
 				}

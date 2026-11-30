@@ -16,6 +16,10 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
+const maxPasskeys = 16
+
+var passkeyLimit = fault(409, "passkey_limit", "Remove a passkey before registering another.")
+
 type passkeyUser struct {
 	User
 	credentials []webauthn.Credential
@@ -52,7 +56,7 @@ type passkeyInput struct {
 
 func recentUser(ctx context.Context, tx *sql.Tx, bearer string) (passkeyUser, error) {
 	var user passkeyUser
-	if !isToken(bearer, "nu_") {
+	if !IsSessionToken(bearer) {
 		return user, denied
 	}
 	// Sessions last eight hours. Enrollment and removal require fresh sign-in.
@@ -132,8 +136,8 @@ func (s *Service) passkey(r *http.Request, project, action string) (any, error) 
 		var options any
 		var ceremony *webauthn.SessionData
 		if action == "passkey_register_start" {
-			if len(user.credentials) >= 16 {
-				return nil, fault(409, "passkey_limit", "Remove a passkey before registering another.")
+			if len(user.credentials) >= maxPasskeys {
+				return nil, passkeyLimit
 			}
 			options, ceremony, e = w.BeginRegistration(user, webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired), webauthn.WithExclusions(webauthn.Credentials(user.credentials).CredentialDescriptors()))
 		} else {
@@ -173,23 +177,23 @@ func (s *Service) passkey(r *http.Request, project, action string) (any, error) 
 		if json.Unmarshal(raw, &cer) != nil {
 			return nil, unavailable
 		}
-		reject := func() (any, error) {
+		reject := func(reason error) (any, error) {
 			if err := tx.Commit(); err != nil {
 				return nil, unavailable
 			}
-			return nil, denied
+			return nil, reason
 		}
 		if action == "passkey_register_finish" {
-			if len(user.credentials) >= 16 {
-				return reject()
+			if len(user.credentials) >= maxPasskeys {
+				return reject(passkeyLimit)
 			}
 			parsed, e := protocol.ParseCredentialCreationResponseBytes(in.Credential)
 			if e != nil {
-				return reject()
+				return reject(denied)
 			}
 			c, e := w.CreateCredential(user, cer, parsed)
 			if e != nil {
-				return reject()
+				return reject(denied)
 			}
 			blob, e := json.Marshal(c)
 			if e != nil {
@@ -201,13 +205,13 @@ func (s *Service) passkey(r *http.Request, project, action string) (any, error) 
 			}
 			n, _ := res.RowsAffected()
 			if n != 1 {
-				return reject()
+				return reject(denied)
 			}
 			return map[string]bool{"registered": true}, tx.Commit()
 		}
 		parsed, e := protocol.ParseCredentialRequestResponseBytes(in.Credential)
 		if e != nil {
-			return reject()
+			return reject(denied)
 		}
 		load := func(rawID, handle []byte) (webauthn.User, error) {
 			var u passkeyUser
@@ -225,7 +229,7 @@ func (s *Service) passkey(r *http.Request, project, action string) (any, error) 
 		}
 		resolved, c, e := w.ValidatePasskeyLogin(load, cer, parsed)
 		if e != nil || c.Authenticator.CloneWarning {
-			return reject()
+			return reject(denied)
 		}
 		u := resolved.(passkeyUser)
 		blob, e := json.Marshal(c)

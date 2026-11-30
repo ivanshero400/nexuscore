@@ -54,6 +54,8 @@ Set `NEXUS_AUTH_<PROJECT_ID_IN_UPPERCASE>_PASSKEY_ORIGIN` to the exact HTTPS ori
 2. POST `passkey_login_start`, convert `options.publicKey` using `PublicKeyCredential.parseRequestOptionsFromJSON()`, and call `navigator.credentials.get({publicKey})`. POST `passkey_login_finish` with `challenge` and `credential`. A verified assertion issues a project session. On browsers lacking these conversion helpers use an equivalent WebAuthn client library.
 3. GET `passkeys` to list the current user's credential IDs. POST `passkey_remove` with `id` to remove one. Each user can register up to sixteen credentials.
 
+Registration checks the sixteen-key limit at both start and finish. Two enrollment flows can start while one slot remains. The first successful finish takes the slot and the other returns `409 passkey_limit`. Display the registered keys and let the user select one to remove. After a slot is free, begin a new registration. A failed finish at the limit consumes its challenge. Show enrollment as complete only after the API confirms registration.
+
 ### Using a session with project data
 
 Send `Authorization: Bearer <access_token>`. Sessions last eight hours. A resource with an `owner_field` referencing a required UUID field permits end-user CRUD on that user's rows. The server assigns it from the authenticated user. Mark the owner field private to omit it from responses. References to other owned resources require matching ownership. Resources without an owner field deny application sessions. Use a confidential backend to operate service credentials. Put the exact frontend origin in the core's CORS allowlist for cross-origin browser calls.

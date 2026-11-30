@@ -256,3 +256,15 @@ python3 tests/run_provider_recovery.py sms --output .nexus/sms-recovery.json
 ```
 
 The runner creates a disposable PostgreSQL instance and exercises the core's phone sign-in routes against a loopback HTTPS verification service. Two frozen projects use the same synthetic number and independent services. The report records public error codes, provider call counts, isolation and recovery. The provider credentials, phone number and verification codes stay out of the report.
+
+### Passkey enrollment and replica restart
+
+With Go, Python Playwright, Chromium and local Docker available, run the following from the checkout. The runner uses the locally cached `postgres:17-alpine` image and an isolated development mailbox.
+
+```sh
+mkdir -p .nexus
+go build -trimpath -o .nexus/passkey-core ./cmd/nexus
+python3 tests/run_passkey_recovery.py --core .nexus/passkey-core --chromium "$(command -v chromium)" --output .nexus/passkey-result.json
+```
+
+The runner provisions two frozen projects. Chromium performs WebAuthn registration and authentication with virtual CTAP2 devices and the browser's JSON conversion APIs. A local browser route supplies the HTTPS document origin. The test driver sends the resulting credentials to the native core over loopback HTTP. This covers browser credential serialization, server-side enrollment limits, revocation and restart. Physical authenticators and the deployment's HTTPS ingress require separate validation.
