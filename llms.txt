@@ -18,6 +18,7 @@
 - [Export scoped catalog data to Flask, PHP or Laravel](docs/standalone-catalog.md) (GET /v1/guides/standalone-catalog)
 - [Export selected expression functions to standalone Flask](docs/standalone-flask.md) (GET /v1/guides/standalone-flask)
 - [Complete price function definition](examples/price-function/spec.json) (positive quantity, server-owned price)
+- [Native multi-resource record batches and idempotent retry](docs/workflows.md#atomic-batches-of-record-operations) (GET /v1/guides/batch)
 - [Transactional operations](docs/workflows.md)
 - [Restore project service keys, recover the first editor and verify revocation](docs/backup.md#project-service-keys-after-logical-restore) (GET /v1/guides/restore-keys)
 - [Confirm a restored account mailbox and set a fresh password](docs/backup.md#restore-email-and-password-access) (GET /v1/guides/restore-passwords)

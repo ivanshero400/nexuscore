@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- Native five-table writes can safely retry across API replicas with a stable key and credential. A six-entry book sale replayed the same records after a lost reply, a write fence, and a PostgreSQL and API restart. Previous cores ignored the batch retry header. Upgrade all replicas before relying on the receipt. [Measurements](reports/release.md#retrying-a-native-multi-resource-batch) · [Client contract](docs/workflows.md#atomic-batches-of-record-operations)
+
 - A generated Laravel backend can return a book and up to three directly referenced records in one request. Each table applies its own field and row permissions. A detached reader resumed the next page after restart and after restoring a private database backup. [Verification](reports/release.md#scoped-relationship-reads-in-generated-laravel-projects) · [Example definition](sdk/standalone/examples/publisher-joins.json)
 
 - The Laravel project exporter emits indexed, restrictive foreign keys for UUID fields referencing a declared resource. On a fresh detached installation, 51 record API cases matched the native project. A second exercise tested simultaneous parent/child writes and restored 19 publishers and 33 books with their references and seller scopes intact. [Results](reports/release.md#foreign-keys-in-independent-laravel-projects) · [Project definition](sdk/standalone/examples/publisher-relations.json)
@@ -97,4 +99,4 @@ A frozen project's authorized signer can now advance a held definition by adding
 
 The project-wide Laravel preflight enumerates the frozen definition's resources, fields, role grants and business modules. The compiler generates the supported CRUD subset as a single application and refuses the export when it encounters an unsupported declaration. The verified deployment starts empty and issues new service credentials.
 
-The Laravel relationship checkpoint covers direct CRUD and one-hop reads, including hidden parent rows, projected nullable fields, grant rotation and cursor recovery. A next release can exercise multi-resource writes as one transaction, including rollback after failure and retry after commit. Transferring existing records, upgrading populated CRUD databases, end-user sign-in and payment workflows in the general Laravel export remain open.
+The Laravel relationship checkpoint covers direct CRUD and one-hop reads, including hidden parent rows, projected nullable fields, grant rotation and cursor recovery. The native service now has a tested multi-resource write and replay contract for built-in service credentials. The next export milestone is a separately scoped version for Laravel that checks each named grant and replays only authorized results. The general Laravel export still has no batch route. Transferring existing records, upgrading populated CRUD databases, end-user sign-in and payment workflows in the general Laravel export remain open.

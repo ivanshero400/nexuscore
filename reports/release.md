@@ -782,3 +782,25 @@ The size fixture linked 71 books to one publisher through two references per boo
 The previous 28 scalar CRUD cases and 51 direct foreign-key cases passed. The native PostgreSQL suite passed 324 tests and subtests, eight packages passed race checks, and the standalone Python suite passed 105 tests. The private preview retained its store data and served matching retrieval instructions through HTTP and MCP. Text range comparisons, full-text search, multi-hop reads and migration of populated CRUD installations remain outside this export profile.
 
 [Machine-readable verification](laravel-joined-reads.json) · [Example definition](../sdk/standalone/examples/publisher-joins.json) · [Reproduction commands](../tests/README.md#scoped-relationship-reads-in-generated-laravel-projects)
+
+## Retrying a native multi-resource batch
+
+In source revision `273cd88`, the native batch route accepted an `Idempotency-Key` without using it. An HTTP client submitted one six-entry book sale, observed its commit independently, closed the connection without reading the response, and retried the same request. All twelve postings were visible. Clients on that release have to reconcile ambiguous writes before retrying during an upgrade.
+
+The corrected native route stores the ordered response in the same PostgreSQL transaction as the writes, audit event and change publication. A retry with the same project credential, operations and schema version returns the original result. A conflicting mutation returns HTTP 409. A failed transaction leaves the key reusable. When a fence pauses new writes, the client can still retrieve a previously committed receipt. All participating API replicas must run the correction. Read-only batches continue to read current state. Batch access remains limited to built-in service credentials.
+
+The six-step sale created an order, recorded stock movement, charged an internal buyer ledger, credited the seller, booked the marketplace fee and granted a download right. A missing book on the final step rolled back all six entries. The corrected request then succeeded with the same key. The original six results survived a lost reply, write fencing and a forced restart of both the API and PostgreSQL. While fenced, a new sale was refused. A second authorized writer made a separate sale after the fence was released. No payment provider participated.
+
+Two replicas processed five-table purchases with three attempts per purchase. Each stage used a fresh project. In the matched 24-purchase exercise, all three concurrency levels produced 72 orders per stage before the fix and 24 after it. The larger fixed-binary exercise completed all 4,608 HTTP requests. Reading every table back confirmed exactly 1,536 purchases and 7,680 entries across the three projects. Every returned record ID matched a persisted entry.
+
+| Concurrent clients | Requests | Requests/s including retries | HTTP P50 / P95 / P99 (ms) |
+|---:|---:|---:|---:|
+| 1 | 1,536 | 288.65 | 2.463 / 5.430 / 11.753 |
+| 8 | 1,536 | 835.32 | 8.920 / 13.832 / 19.194 |
+| 24 | 1,536 | 1,149.74 | 18.372 / 33.675 / 60.950 |
+
+The fastest stage lasted 1.336 seconds. The client, APIs and database shared the machine. Five additional race-detector runs exercised competing requests and credential revocation. Two requests blocked on receipt locks were denied after the editor revoked their writer. A 17-operation batch replayed an exact 8 MiB compact result, including the maximum signed 64-bit integer. Increasing the result by one byte returned HTTP 413 and left zero new records. Python and TypeScript also replayed the same five-book receipt across SDKs.
+
+The local preview retained its database, existing product and schema. HTTP and read-only MCP served the same batch instructions. The general Laravel export still requires a separately implemented and verified policy-aware batch endpoint.
+
+[Machine-readable measurements](batch-retries.json) · [Reproduction commands](../tests/README.md#native-multi-resource-write-retries) · [Operator and SDK guidance](../docs/workflows.md#atomic-batches-of-record-operations)

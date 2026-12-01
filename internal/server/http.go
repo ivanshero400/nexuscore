@@ -410,17 +410,9 @@ func (a *API) create(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if b.Name == "" || len(b.Name) > 120 {
 		return nil, invalid
 	}
-	var idem string
-	if values := r.Header.Values("Idempotency-Key"); len(values) > 0 {
-		if len(values) != 1 || len(values[0]) == 0 || len(values[0]) > 128 {
-			return nil, invalid
-		}
-		for _, c := range values[0] {
-			if c < '!' || c > '~' {
-				return nil, invalid
-			}
-		}
-		idem = values[0]
+	idem, e := optionalIdempotencyKey(r.Header)
+	if e != nil {
+		return nil, e
 	}
 	p, k, d, e := a.DB.CreateWithKey(r.Context(), b.Name, idem, a.Root)
 	if errors.Is(e, store.ErrCreationConflict) {

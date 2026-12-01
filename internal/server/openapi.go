@@ -175,6 +175,34 @@ func recordPaths(paths, models obj, res engine.Resource, methods []string, manag
 		paths[path+"/{id}"] = item
 	}
 }
+func batchContract(role string) obj {
+	methods := []string{"GET"}
+	if role != "reader" {
+		methods = append(methods, "POST", "PATCH", "DELETE")
+	}
+	item := obj{"type": "object", "additionalProperties": false,
+		"required": []string{"method", "resource"}, "properties": obj{
+			"method":   obj{"type": "string", "enum": methods},
+			"resource": obj{"type": "string", "description": "Name from the installed project schema."},
+			"id":       obj{"type": "string", "format": "uuid", "description": "Required for PATCH and DELETE. Omit on POST."},
+			"query":    obj{"type": "object", "additionalProperties": obj{"type": "array", "items": obj{"type": "string"}}},
+			"body":     obj{"type": "object", "description": "Fields accepted by the resource's record route."},
+		}}
+	input := obj{"type": "object", "additionalProperties": false, "required": []string{"operations"},
+		"properties": obj{"operations": obj{"type": "array", "minItems": 1, "maxItems": 50, "items": item}}}
+	entry := contract("batch_records", obj{"type": "array", "items": obj{}}, input)
+	entry["description"] = "Execute ordered record operations in one PostgreSQL transaction. A failure rolls back every mutation. Result entries correspond to operations in request order."
+	if role != "reader" {
+		entry["parameters"] = []obj{{"name": "Idempotency-Key", "in": "header", "required": false,
+			"schema":      obj{"type": "string", "pattern": "^[!-~]{1,128}$"},
+			"description": "Persist the result of a batch containing a mutation. Retry the original operations with the same credential and key. Read-only batches return current data."}}
+		responses := entry["responses"].(obj)
+		responses["409"] = obj{"description": "A key already bound to another request or definition version returns idempotency_conflict. Database constraints and active write fences may also return conflicts. Inspect error.code."}
+		responses["413"] = obj{"description": "When the keyed batch result exceeds 8 MiB, batch_receipt_too_large rolls back the batch. Reduce the returned fields or the number of operations."}
+	}
+	return obj{"post": entry}
+}
+
 func catalogSnapshotContract(resource string) obj {
 	props := obj{
 		"format":             obj{"const": "nexuscore.catalog-scope.v1"},
@@ -242,6 +270,9 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 			return nil, err
 		}
 		paths, models := obj{}, obj{}
+		if role == "reader" || role == "writer" || role == "editor" {
+			paths["/batch"] = batchContract(role)
+		}
 		if role == "editor" || role == "deploy" {
 			paths["/releases/{sha256}"] = releaseReceiptContract()
 		}

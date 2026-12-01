@@ -152,7 +152,7 @@
     "title": "Read, filter, project and transact",
     "security": [
       "Select only authorized fields. Private fields stay unavailable to general readers/writers. Use the application session or an explicit policy key for finer grants.",
-      "Money uses decimal strings. A batch commits as a single transaction.",
+      "Money uses decimal strings. For atomic record operations and retry instructions retrieve GET /v1/guides/batch.",
       "Relationship queries enforce selection and row permissions independently on the base and related resources. Continue a cursor with the original query and credential. Pages see live data."
     ],
     "requests": [
@@ -250,7 +250,68 @@
     ],
     "related": [
       "permissions",
-      "workflows"
+      "workflows",
+      "batch"
+    ]
+  },
+  "batch": {
+    "title": "Commit and retry an ordered record batch",
+    "setup": [
+      "Use a trusted backend against the native NexusCore API. Inspect GET /v1/projects/{id}/schema for resource and field names. The example uses sdk/standalone/examples/publisher-project.json on the native source.",
+      "Upgrade every serving core replica before relying on batch receipts. Older replicas ignored the header. Reconcile any outstanding ambiguous writes served before the switch or sent without a key before attempting them again. Retain the project database, including its committed receipts, for subsequent retries."
+    ],
+    "security": [
+      "Built-in project credentials only. reader can submit GET operations. writer and editor can also submit POST, PATCH and DELETE. Writer respects private fields. Named policy keys and end-user sessions cannot invoke this route. Keep project credentials on the server.",
+      "Generate and persist one opaque Idempotency-Key with the ordered request before sending a mutation that may need retry. Use the same project and credential for every attempt. The receipt shares the credential's key namespace with record writes. Another credential has its own namespace.",
+      "A batch of reads always returns live results. A mutation submitted without a key can run again if repeated. A keyed batch that commits returns its original results on replay, including reads within that batch. A committed receipt remains readable during a source write fence. Batch items operate on database records. External payment calls, email and webhook delivery are outside the transaction."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/batch",
+        "credential": "reader (GET only), writer or editor",
+        "request": {
+          "header.Idempotency-Key": "One optional value of 1–128 visible ASCII bytes without spaces.",
+          "operations": "1–50 ordered objects with method and resource. Use id for a single record (required for PATCH and DELETE, omitted on POST), body for fields, and query for a map of string arrays."
+        },
+        "example": {
+          "operations": [
+            {
+              "method": "POST",
+              "resource": "books",
+              "body": {
+                "title": "Night Atlas",
+                "price": 1200,
+                "seller": "east"
+              }
+            },
+            {
+              "method": "POST",
+              "resource": "publishers",
+              "body": {
+                "name": "Harbor Press",
+                "seller": "east"
+              }
+            }
+          ]
+        },
+        "response": {
+          "body": "Array of results in operation order. Every operation and the receipt commit in the same transaction."
+        },
+        "on_error": {
+          "transport interruption": "Retry the original keyed request using the original credential. Preserve the operation order, IDs, fields, values and query.",
+          "409 idempotency_conflict": "This credential already committed a different request or definition version under the key. Reconcile the original operation before submitting a different business intent.",
+          "409 project_write_fenced": "New writes are paused for a source handoff. Coordinate with the operator.",
+          "413 batch_receipt_too_large": "The encoded result exceeds 8 MiB. The entire transaction rolled back. Select fewer fields or reduce the number of operations.",
+          "record validation or constraint failure": "All preceding mutations rolled back. No success receipt was committed for this attempt. Correct the cause, then retry."
+        }
+      }
+    ],
+    "related": [
+      "queries",
+      "permissions",
+      "workflows",
+      "write-fence"
     ]
   },
   "permissions": {

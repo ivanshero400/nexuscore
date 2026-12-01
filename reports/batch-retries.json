@@ -1,0 +1,416 @@
+{
+  "baseline_retry_load": {
+    "status": "duplicate_or_inconsistent_writes",
+    "completed_utc": "2026-12-01T23:45:23.450202+00:00",
+    "core_sha256": "4d5c53c5d28e45e341a2fa8219fa1b4f893af59f70a0a6859a312ea980c7e4a5",
+    "stages": [
+      {
+        "workers": 1,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.2839,
+        "requests_per_second": 253.64,
+        "http_latency_ms": {
+          "p50": 3.433,
+          "p95": 4.771,
+          "p99": 15.78
+        },
+        "api_cpu_seconds": 0.09,
+        "api_rss_bytes_after": [
+          19759104,
+          18649088
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "3": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 72,
+          "order_lines": 72,
+          "licenses": 72,
+          "royalties": 72,
+          "fulfillments": 72
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": false
+      },
+      {
+        "workers": 8,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.1463,
+        "requests_per_second": 492.22,
+        "http_latency_ms": {
+          "p50": 11.278,
+          "p95": 45.397,
+          "p99": 50.84
+        },
+        "api_cpu_seconds": 0.13,
+        "api_rss_bytes_after": [
+          20525056,
+          20480000
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "3": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 72,
+          "order_lines": 72,
+          "licenses": 72,
+          "royalties": 72,
+          "fulfillments": 72
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": false
+      },
+      {
+        "workers": 24,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.1591,
+        "requests_per_second": 452.67,
+        "http_latency_ms": {
+          "p50": 26.791,
+          "p95": 101.448,
+          "p99": 106.544
+        },
+        "api_cpu_seconds": 0.14,
+        "api_rss_bytes_after": [
+          22142976,
+          21348352
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "3": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 72,
+          "order_lines": 72,
+          "licenses": 72,
+          "royalties": 72,
+          "fulfillments": 72
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": false
+      }
+    ]
+  },
+  "retry_load": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:48:20.385543+00:00",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "stages": [
+      {
+        "workers": 1,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.4033,
+        "requests_per_second": 178.54,
+        "http_latency_ms": {
+          "p50": 4.418,
+          "p95": 11.833,
+          "p99": 19.321
+        },
+        "api_cpu_seconds": 0.1,
+        "api_rss_bytes_after": [
+          19652608,
+          18313216
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 24,
+          "order_lines": 24,
+          "licenses": 24,
+          "royalties": 24,
+          "fulfillments": 24
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      },
+      {
+        "workers": 8,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.1773,
+        "requests_per_second": 406.04,
+        "http_latency_ms": {
+          "p50": 13.595,
+          "p95": 54.502,
+          "p99": 59.004
+        },
+        "api_cpu_seconds": 0.11,
+        "api_rss_bytes_after": [
+          20721664,
+          20058112
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 24,
+          "order_lines": 24,
+          "licenses": 24,
+          "royalties": 24,
+          "fulfillments": 24
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      },
+      {
+        "workers": 24,
+        "replicas": 2,
+        "purchases": 24,
+        "attempts_per_purchase": 3,
+        "requests_completed": 72,
+        "elapsed_seconds": 0.1809,
+        "requests_per_second": 398.12,
+        "http_latency_ms": {
+          "p50": 47.986,
+          "p95": 87.545,
+          "p99": 99.589
+        },
+        "api_cpu_seconds": 0.11,
+        "api_rss_bytes_after": [
+          21721088,
+          21278720
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 24
+        },
+        "persisted_rows_by_table": {
+          "orders": 24,
+          "order_lines": 24,
+          "licenses": 24,
+          "royalties": 24,
+          "fulfillments": 24
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      }
+    ]
+  },
+  "extended_retry_load": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:49:17.014961+00:00",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "stages": [
+      {
+        "workers": 1,
+        "replicas": 2,
+        "purchases": 512,
+        "attempts_per_purchase": 3,
+        "requests_completed": 1536,
+        "elapsed_seconds": 5.3214,
+        "requests_per_second": 288.65,
+        "http_latency_ms": {
+          "p50": 2.463,
+          "p95": 5.43,
+          "p99": 11.753
+        },
+        "api_cpu_seconds": 2.36,
+        "api_rss_bytes_after": [
+          20586496,
+          20647936
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 512
+        },
+        "persisted_rows_by_table": {
+          "orders": 512,
+          "order_lines": 512,
+          "licenses": 512,
+          "royalties": 512,
+          "fulfillments": 512
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      },
+      {
+        "workers": 8,
+        "replicas": 2,
+        "purchases": 512,
+        "attempts_per_purchase": 3,
+        "requests_completed": 1536,
+        "elapsed_seconds": 1.8388,
+        "requests_per_second": 835.32,
+        "http_latency_ms": {
+          "p50": 8.92,
+          "p95": 13.832,
+          "p99": 19.194
+        },
+        "api_cpu_seconds": 1.78,
+        "api_rss_bytes_after": [
+          23060480,
+          22487040
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 512
+        },
+        "persisted_rows_by_table": {
+          "orders": 512,
+          "order_lines": 512,
+          "licenses": 512,
+          "royalties": 512,
+          "fulfillments": 512
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      },
+      {
+        "workers": 24,
+        "replicas": 2,
+        "purchases": 512,
+        "attempts_per_purchase": 3,
+        "requests_completed": 1536,
+        "elapsed_seconds": 1.336,
+        "requests_per_second": 1149.74,
+        "http_latency_ms": {
+          "p50": 18.372,
+          "p95": 33.675,
+          "p99": 60.95
+        },
+        "api_cpu_seconds": 1.46,
+        "api_rss_bytes_after": [
+          25591808,
+          25096192
+        ],
+        "purchase_count_by_distinct_receipt_count": {
+          "1": 512
+        },
+        "persisted_rows_by_table": {
+          "orders": 512,
+          "order_lines": 512,
+          "licenses": 512,
+          "royalties": 512,
+          "fulfillments": 512
+        },
+        "all_returned_ids_match_stored_rows": true,
+        "passed": true
+      }
+    ]
+  },
+  "crash_recovery": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:49:04.839616+00:00",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "schema_version": 1,
+    "writes_per_sale": 6,
+    "failed_final_operation": "constraint_conflict",
+    "durable_rows_after_failure": 0,
+    "corrected_retry_reused_key": true,
+    "first_response_discarded_after_independent_commit_observation": true,
+    "replayed_original_results_with_generated_ids": true,
+    "changed_payload": "idempotency_conflict",
+    "reader_write_status": 403,
+    "api_process_killed": true,
+    "postgres_process_killed": true,
+    "fence": {
+      "replayed_prior_receipt": true,
+      "fresh_request": "project_write_fenced",
+      "preserved_after_restart": true,
+      "postings_while_fenced": 6,
+      "active_generation": 1,
+      "released_generation": 2
+    },
+    "receipts_verified_after_restart": true,
+    "independent_writer_receipts": 2,
+    "final_posting_rows": 12,
+    "verified_totals": {
+      "orders_units": 2,
+      "stock_movements_units": -2,
+      "buyer_debits_cents": 2500,
+      "seller_credits_cents": 2300,
+      "marketplace_fees_cents": 200,
+      "download_rights_copies": 2
+    }
+  },
+  "receipt_size": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:47:40.715293+00:00",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "operations": 17,
+    "chapter_rows": 16,
+    "oversize": {
+      "compact_result_bytes": 8388609,
+      "http": 413,
+      "code": "batch_receipt_too_large",
+      "error_wire_bytes": 101,
+      "committed_editions": 0
+    },
+    "accepted": {
+      "compact_result_bytes": 8388608,
+      "committed_editions_after_replay": 1,
+      "reused_identical_key_and_payload": true,
+      "precision_preserved": "9223372036854775807",
+      "replay_preserved_original_chapters": true
+    }
+  },
+  "cross_sdk": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:47:38.746556+00:00",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "python_written_operations": 5,
+    "typescript_replayed_same_ids": true,
+    "changed_payload_status": 409,
+    "stored_rows": 5
+  },
+  "guide_and_openapi": {
+    "status": "passed",
+    "core_sha256": "e060e1ea454ebacf3f26e99b88c570f174c0a6873e5ba51100b03f691fc0ff7c",
+    "live_guide_matches_catalog": true,
+    "found_from_index_and_queries": true,
+    "openapi_batch_visible": {
+      "reader": true,
+      "writer": true,
+      "editor": true,
+      "deploy": false,
+      "role:east": false
+    },
+    "guide_example_rows": 2,
+    "guide_replay_returned_original_ids": true,
+    "row_counts_after_replay": {
+      "books": 1,
+      "publishers": 1
+    },
+    "write_denied_for": [
+      "reader",
+      "role:east",
+      "deploy"
+    ]
+  },
+  "preview": {
+    "status": "passed",
+    "healthy_loopback": true,
+    "core_container_replaced": true,
+    "database_container_retained": true,
+    "verified_guide": "batch",
+    "read_only_mcp_matches_http": true,
+    "prior_store_schema_and_product_digests_retained": true,
+    "image": "sha256:e07bd45b358dc8ab743e775d598d10c5f51a2fc0d5778929162a173282cfbb54"
+  },
+  "baseline_revision": "273cd88",
+  "status": "passed",
+  "checks": {
+    "native_go_tests_and_subtests_with_postgresql": 325,
+    "go_race_packages": 8,
+    "go_vet": "passed",
+    "go_mod_verify": "passed",
+    "targeted_batch_race_repetitions_with_waiting_revocation": 5,
+    "standalone_python": 105,
+    "mcp_protocol": 4,
+    "recovery_harness": 13,
+    "python_sdk": 2,
+    "typescript_sdk": 9
+  },
+  "scope": "Native built-in project credentials, local PostgreSQL, two API replicas and synthetic bookstore entries. HTTP throughput includes retries. Laravel export and external payment processing are separate."
+}

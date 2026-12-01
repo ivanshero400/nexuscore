@@ -75,7 +75,11 @@ class NexusClient:
         elif body is not None:
             headers["Content-Type"] = "application/json"
             data = json.dumps(body, allow_nan=False).encode()
-        if idempotency_key:
+        if path == self._project_path + "/batch" and idempotency_key is not None:
+            if not isinstance(idempotency_key, str) or not re.fullmatch(r"[!-~]{1,128}", idempotency_key):
+                raise ValueError("A batch idempotency key must contain 1 to 128 visible ASCII characters")
+            headers["Idempotency-Key"] = idempotency_key
+        elif idempotency_key:
             headers["Idempotency-Key"] = segment(idempotency_key)
         req = Request(url, data=data, headers=headers, method=method)
         try:
@@ -236,8 +240,11 @@ class NexusClient:
     def providers(self):
         return self._request("GET", self._project_path + "/auth/providers")
 
-    def batch(self, operations):
-        return self._request("POST", self._project_path + "/batch", {"operations": operations})
+    def batch(self, operations, *, idempotency_key=None):
+        # A stored receipt can fill 8 MiB. The JSON encoder appends one newline.
+        limit = (8 << 20) + 1 if idempotency_key is not None else 4 << 20
+        return self._request("POST", self._project_path + "/batch", {"operations": operations},
+                             idempotency_key=idempotency_key, limit=limit)
 
     def function(self, name, args):
         return self._request("POST", self._project_path + "/functions/" + segment(name), {"args": args})

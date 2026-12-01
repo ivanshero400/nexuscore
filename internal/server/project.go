@@ -508,23 +508,18 @@ func (a *API) data(r *http.Request, c store.Credential) (any, error) {
 			if e != nil {
 				return nil, e
 			}
-			if _, e = t.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", c.ID+"/"+idem); e != nil {
+			if e = lockMutationKey(ctx, t, c.ID, idem); e != nil {
 				return nil, e
 			}
-			var existing string
-			var raw json.RawMessage
-			e = t.QueryRowContext(ctx, "SELECT signature,result FROM nexus.idempotency WHERE actor=$1 AND key=$2", c.ID, idem).Scan(&existing, &raw)
-			if e == nil {
-				if existing != sig {
-					return nil, fail(409, "idempotency_conflict", "The key is bound to another request or schema version.")
-				}
+			raw, err := mutationReceipt(ctx, t, c.ID, idem, sig)
+			if err != nil {
+				return nil, err
+			}
+			if raw != nil {
 				if guardReceipt {
 					return replaySessionReceipt(ctx, t, s.Spec.Spec, s.Spec.Policies[sessionAlias][resource], c.ID, resource, r.Method, raw)
 				}
 				return raw, nil
-			}
-			if !errors.Is(e, sql.ErrNoRows) {
-				return nil, e
 			}
 		}
 		hideReceiptID := false
@@ -574,8 +569,7 @@ func (a *API) data(r *http.Request, c store.Credential) (any, error) {
 			if e != nil {
 				return nil, e
 			}
-			_, e = t.ExecContext(ctx, "INSERT INTO nexus.idempotency(actor,key,signature,result) VALUES($1,$2,$3,$4)", c.ID, idem, sig, raw)
-			if e != nil {
+			if e = storeMutationReceipt(ctx, t, c.ID, idem, sig, raw); e != nil {
 				return nil, e
 			}
 		}

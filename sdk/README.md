@@ -98,3 +98,17 @@ await core.setWriteFence({
 ```
 
 In Python use `core.write_fence()` and `core.set_write_fence(expected_generation, active, definition_version, definition_digest, fence_id=None)`. Omit the ID on acquire and supply the acquired ID on release. The live SDK/MCP test runs with `python3 tests/run_write_fence_clients.py --core /absolute/path/to/nexus`. [Handoff and recovery procedure](../docs/standalone-inventory.md)
+
+## Retry a native record batch
+
+Use a trusted backend with a built-in writer or editor credential. Save one key and its ordered operations with the business request before sending. Pass the same values when retrying after a timeout. A batch of GETs requires the built-in reader, writer or editor role and returns current data on every request.
+
+```python
+results = core.batch(operations, idempotency_key=saved_key)
+```
+
+```typescript
+const results = await core.batch(operations, savedKey);
+```
+
+Supply 1–50 record operations. Results follow input order. Inspect the machine-readable instructions at `GET /v1/guides/batch` for the HTTP request and error codes. [Two-resource example and recovery behavior](../docs/workflows.md#atomic-batches-of-record-operations)

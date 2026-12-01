@@ -829,3 +829,17 @@ python3 -B tests/run_laravel_join_size.py --core .nexus/project-core "${php_args
 ```
 
 The HTTP comparison checks the same queries against PostgreSQL and the independent SQLite application. The recovery test interrupts a Laravel process after the first page, restores a SQLite backup to a separate file, and checks credential and installation boundaries. The size test varies the limit and field projection over the same 71 books. On Linux it samples the server process's peak resident memory. [Request and limits](../docs/standalone-project.md) · [Recorded local results](../reports/laravel-joined-reads.json)
+
+### Native multi-resource write retries
+
+Use a local NexusCore binary, Python 3.11+ and a locally cached `postgres:17-alpine` Docker image. Each command below creates a private PostgreSQL container and temporary loopback service processes. The recovery test interrupts only those disposable processes.
+
+```bash
+mkdir -p .nexus
+go build -o .nexus/batch-core ./cmd/nexus
+python3 -B tests/run_batch_replay_recovery.py --core .nexus/batch-core --output .nexus/batch-recovery.json
+python3 -B tests/run_batch_retry_load.py --core .nexus/batch-core --output .nexus/batch-load.json
+python3 -B tests/run_batch_receipt_size.py --core .nexus/batch-core --output .nexus/batch-size.json
+```
+
+The load fixture submits each five-table purchase three times across two API replicas. It compares all returned record IDs with every stored row. Each stage uses a fresh project to keep counts independent. Throughput and HTTP latency describe a short closed-loop run, including local request connection setup. Pass `--purchases 512` to the load fixture to run the recorded 4,608-request campaign. The recovery fixture exercises six linked sale entries across response loss, an active write fence and process restarts. The size test checks rollback and retry at the receipt byte limit. [HTTP request and retry rules](../docs/workflows.md#atomic-batches-of-record-operations)

@@ -88,7 +88,12 @@ export class NexusClient {
     for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: "Bearer " + this.#token, Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = body instanceof Uint8Array && !path.endsWith("/import") ? "application/octet-stream" : "application/json";
-    if (idempotencyKey) headers["Idempotency-Key"] = segment(idempotencyKey);
+    if (path === this.base + "/batch" && idempotencyKey !== undefined) {
+      if (typeof idempotencyKey !== "string" || !idempotencyKey.length || idempotencyKey.length > 128 || /[^!-~]/.test(idempotencyKey)) {
+        throw new Error("A batch idempotency key must contain 1 to 128 visible ASCII characters");
+      }
+      headers["Idempotency-Key"] = idempotencyKey;
+    } else if (idempotencyKey) headers["Idempotency-Key"] = segment(idempotencyKey);
     const deadline = AbortSignal.timeout(timeout);
     const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
     const response = await fetch(url, { method, headers, body: body instanceof Uint8Array ? Uint8Array.from(body).buffer : body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal });
@@ -208,7 +213,10 @@ export class NexusClient {
   metrics() { return this.request("GET", this.base + "/metrics"); }
   identityInstructions(method: string) { return this.request("GET", this.base + "/auth/instructions", undefined, {method:segment(method)}); }
   providers() { return this.request("GET", this.base + "/auth/providers"); }
-  batch(operations: JSONValue[]) { return this.request("POST", this.base + "/batch", {operations}); }
+  async batch(operations: JSONValue[], idempotencyKey?: string) {
+    const response = await this.send("POST", this.base + "/batch", {operations}, undefined, idempotencyKey);
+    return this.readJSON<unknown>(response, idempotencyKey === undefined ? 4 * 1024 * 1024 : 8 * 1024 * 1024 + 1);
+  }
   runFunction(name: string, args: string[], signal?: AbortSignal) {
     return this.request("POST", this.base + "/functions/" + segment(name), {args}, undefined, undefined, signal);
   }
