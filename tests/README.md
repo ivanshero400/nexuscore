@@ -799,3 +799,18 @@ The preflight test submits the seven-resource ebook marketplace definition throu
 ### Cold-chain dispatch
 
 Run the dedicated fixture to exercise a frozen dispatch workflow, compare persisted records with its receipts, and test contention, retries and recovery on disposable PostgreSQL. [Local commands and request contract](../examples/coldchain/README.md)
+
+### Parent and child records in an exported Laravel project
+
+Use the native binary, PHP CLI, Composer and populated offline cache described under **Full-definition Laravel CRUD export**. From the repository root, reuse its Bash array of PHP and Composer arguments. Each command provisions a disposable PostgreSQL source and private SQLite destinations.
+
+```bash
+python3 -B tests/run_laravel_project_relations.py --core .nexus/project-core "${php_args[@]}" \
+  --example-out .nexus/related-publishers --output .nexus/relations-http.json
+python3 -B tests/run_laravel_relation_cycles.py --core .nexus/project-core "${php_args[@]}" \
+  --output .nexus/relations-cycles.json
+python3 -B tests/run_laravel_relation_recovery.py --core .nexus/project-core "${php_args[@]}" \
+  --rounds 24 --output .nexus/relations-recovery.json
+```
+
+Choose a fresh directory for the example. The first fixture compares native and detached record responses. The second tests deletion within cycles and independent parent permissions. The third races two real PHP HTTP processes, restores a SQLite backup to a new file, then verifies every record and the new credentials through the restored service. In the generated example, set `NEXUS_DEMO_RELATIONS=1` before following its README to run the publisher/book walkthrough.

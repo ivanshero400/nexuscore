@@ -27,6 +27,65 @@ ITEM = "abcdef12-3456-4abc-8def-1234567890ab"
 
 
 class SchemaTests(unittest.TestCase):
+    def test_required_reference_and_parent_restrictions(self):
+        m = manifest()
+        resources = m["profile"]["resources"]
+        resources["shops"] = {"fields": {}}
+        resources["books"]["fields"]["owner"] = {"type": "uuid", "required": True, "references": "shops"}
+        parent_id = "12345678-1234-4321-abcd-111111111111"
+        other_id = "23456789-1234-4321-abcd-222222222222"
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.executescript(render_schema(m))
+            db.execute("INSERT INTO r_shops(id) VALUES(?)", (parent_id,))
+            create = "INSERT INTO r_books(id,shop,quantity,owner) VALUES(?, 'store', 1, ?)"
+            for invalid in (None, other_id, parent_id.upper(), parent_id + "\0", "", parent_id.encode()):
+                with self.subTest(value=invalid), self.assertRaises(sqlite3.IntegrityError):
+                    db.execute(create, (ITEM, invalid))
+            db.execute(create, (ITEM, parent_id))
+            self.assertEqual(db.execute("SELECT owner FROM r_books WHERE owner=?", (parent_id.upper(),)).fetchone(), (parent_id,))
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("DELETE FROM r_shops WHERE id=?", (parent_id,))
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("UPDATE r_shops SET id=? WHERE id=?", (other_id, parent_id))
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("UPDATE r_books SET owner=? WHERE id=?", (other_id, ITEM))
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+            paths = list(db.execute("EXPLAIN QUERY PLAN SELECT id FROM r_books WHERE owner=?", (parent_id,)))
+            self.assertTrue(any("INDEX" in row[-1] and "owner" in row[-1] for row in paths))
+            db.execute("DELETE FROM r_books")
+            db.execute("DELETE FROM r_shops")
+
+    def test_optional_forward_cycle_and_self_reference(self):
+        m = manifest()
+        resources = m["profile"]["resources"] = {
+            "author": {"fields": {}}, "reward": {"fields": {}}}
+        resources["author"]["fields"]["reward"] = {"type": "uuid", "required": False, "references": "reward"}
+        resources["reward"]["fields"]["author_id"] = {"type": "uuid", "required": True, "references": "author"}
+        resources["reward"]["fields"]["next_id"] = {"type": "uuid", "required": False, "references": "reward"}
+        reward = "00000000-0000-4000-9000-000000000001"
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.executescript(render_schema(m))
+            db.execute("INSERT INTO r_author(id) VALUES(?)", (ITEM,))
+            db.execute("INSERT INTO r_reward(id, author_id, next_id) VALUES(?, ?, ?)", (reward, ITEM, reward))
+            db.execute("UPDATE r_author SET reward=? WHERE id=?", (reward, ITEM))
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("DELETE FROM r_reward")
+            db.execute("UPDATE r_author SET reward=NULL")
+            db.execute("DELETE FROM r_reward")
+            db.execute("DELETE FROM r_author")
+            self.assertEqual(list(db.execute("PRAGMA foreign_key_check")), [])
+
+    def test_reference_requires_valid_compiled_target(self):
+        m = manifest()
+        for kind, target in (("uuid", None), ("uuid", "unknown"), ("uuid", "bad name"), ("text", "books")):
+            with self.subTest(kind=kind, target=target):
+                m["profile"]["resources"]["books"]["fields"]["ref"] = {
+                    "type": kind, "required": False, "references": target}
+                with self.assertRaises(ValueError):
+                    render_schema(m)
+
     def test_typed_rows_and_identifiers(self):
         m = manifest()
         with closing(sqlite3.connect(":memory:")) as db:

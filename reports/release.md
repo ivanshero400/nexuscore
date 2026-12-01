@@ -758,3 +758,15 @@ Both APIs returned the expected result for all 4,416 dispatches. Reading every r
 The PostgreSQL-backed Go suite passed 324 tests and subtests, the race detector passed eight packages, and Go vet passed.
 
 [Machine-readable results](coldchain.json) · [Arabic guide, request and reproduction command](../examples/coldchain/README.md) · [Workflow definition](../examples/coldchain/spec.json)
+
+## Foreign keys in independent Laravel projects
+
+A frozen books project generated two indexed SQLite foreign keys. Every book requires a publisher and may have a distributor. An editor can export a definition with forward, cyclic or self references to declared resources. Direct record writes accept a hyphenated UUID in either case and store its canonical lowercase form. Both source and destination return HTTP 409 for a missing parent or a parent still in use. A separate record grant controls access to the parent's fields. A role allowed to set a reference can link a known parent ID even when it cannot read the parent. Applications requiring a shared owner need an ownership rule beyond a foreign key.
+
+The local exercise compared 51 HTTP results with the native PostgreSQL service, including 13 requests issued after restarting the detached Laravel gateway. A separate fixture created both a self-reference and a two-table cycle. Both services refused the two blocked deletes and allowed deletion after the cross-table edge was released. A restricted role could change the permitted child reference and received HTTP 403 when it tried to read the parent.
+
+Two independent PHP processes raced deletion of a publisher against 24 creates and 24 edits. For creates, parent deletion won 16 races and book creation won eight. For edits, deletion won 14 and the optional distributor assignment won ten. Each losing operation returned HTTP 409. A SQLite online backup was restored to a separate file with fresh grants. Both foreign key constraints were present, all 19 publishers and 33 books matched, SQLite reported zero foreign key violations, and all three previous credentials were refused. A publisher created after the backup was absent at the recovery point.
+
+The larger ebook marketplace definition now has ten recognized references and 30 remaining blockers including eleven workflows. Its preflight and export both refused to generate a partial backend. The previous scalar publisher exercise still matched on all 28 cases. The PostgreSQL-backed Go suite passed 324 tests and subtests, eight packages passed the race detector, Go vet and module verification passed. The standalone Python suite passed 101 tests, the harness passed 13, MCP passed four, and TypeScript passed seven. The updated private preview retained its store schema and product and served the same instructions over HTTP and read-only MCP.
+
+[Verification data](laravel-project-relations.json) · [Operational scope](../docs/standalone-project.md) · [Reproduction commands](../tests/README.md#parent-and-child-records-in-an-exported-laravel-project)

@@ -1,0 +1,26 @@
+{
+  "resources": [
+    {"name": "books", "fields": [
+      {"name": "title", "type": "text", "required": true},
+      {"name": "seller", "type": "text", "required": true},
+      {"name": "publisher_id", "type": "uuid", "required": true, "references": "publishers"},
+      {"name": "distributor_id", "type": "uuid", "references": "publishers"}
+    ]},
+    {"name": "publishers", "fields": [
+      {"name": "name", "type": "text", "required": true}
+    ]}
+  ],
+  "policies": {
+    "catalog": {
+      "publishers": {"methods": ["GET", "POST", "PATCH", "DELETE"], "fields": ["name"]}
+    },
+    "east": {
+      "books": {"methods": ["GET", "POST", "PATCH", "DELETE"], "fields": ["title", "publisher_id", "distributor_id"], "match": {"seller": "east"}},
+      "publishers": {"methods": ["GET"], "fields": ["name"]}
+    },
+    "west": {
+      "books": {"methods": ["GET", "POST", "PATCH", "DELETE"], "fields": ["title", "publisher_id", "distributor_id"], "match": {"seller": "west"}},
+      "publishers": {"methods": ["GET"], "fields": ["name"]}
+    }
+  }
+}

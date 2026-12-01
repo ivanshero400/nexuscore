@@ -5,7 +5,7 @@ from export_flask import ExportError
 from inventory_profile import NAME, RESERVED_FIELDS
 
 TYPES = {"text": "text", "string": "text", "int": "integer", "bigint": "integer",
-         "integer": "integer", "boolean": "boolean", "bool": "boolean"}
+         "integer": "integer", "boolean": "boolean", "bool": "boolean", "uuid": "uuid"}
 METHODS = ("GET", "POST", "PATCH", "DELETE")
 MODULES = ("workflows", "functions", "schedules", "triggers")
 SYSTEM_FIELDS = RESERVED_FIELDS | {"rowid", "oid", "_rowid_"}
@@ -31,9 +31,10 @@ def matches_type(value, kind):
 class Inspection:
     def __init__(self):
         self.issues = []
-        self.inventory = {k: [] for k in ("resources", "fields", "policies", "grants", *MODULES, "integrations")}
+        self.inventory = {k: [] for k in ("resources", "fields", "references", "policies", "grants", *MODULES, "integrations")}
         self.resources = {}
         self.policies = {}
+        self.references = {}
 
     def issue(self, path, code, message):
         self.issues.append({"path": path, "code": code, "message": message})
@@ -69,18 +70,31 @@ class Inspection:
         for i, field in enumerate(self.entries(res, "fields", path, 128, 1)):
             fp = f"{path}/fields/{i}"
             self.inventory["fields"].append(fp)
-            if not self.object(field, fp, {"name", "type", "private", "required"}):
+            if not self.object(field, fp, {"name", "type", "private", "required", "references"}):
                 continue
             n, kind = field.get("name"), field.get("type")
             valid_name = self.add_named(n, fp + "/name", fields, SYSTEM_FIELDS)
             kind = TYPES.get(kind) if isinstance(kind, str) else None
             if kind is None:
-                self.issue(fp + "/type", "unsupported_type", "Use a text, integer or boolean field.")
+                self.issue(fp + "/type", "unsupported_type", "Use text, integer, boolean or a UUID resource reference.")
+            definition = {"type": kind, "private": field.get("private", False), "required": field.get("required", False)}
+            if "references" in field:
+                ref_path = fp + "/references"
+                self.inventory["references"].append(ref_path)
+                if kind != "uuid":
+                    self.issue(ref_path, "invalid_reference", "A resource reference requires a UUID field.")
+                elif not name(field["references"]):
+                    self.issue(ref_path, "invalid_reference", "Expected the name of a declared resource.")
+                else:
+                    definition["references"] = field["references"]
+                    self.references[ref_path] = field["references"]
+            elif kind == "uuid":
+                self.issue(fp + "/type", "unsupported_uuid_without_reference", "UUID fields must reference a declared resource.")
             for flag in ("required", "private"):
                 if type(field.get(flag, False)) is not bool:
                     self.issue(fp + "/" + flag, "invalid_flag", "Expected a boolean field flag.")
             if valid_name:
-                fields[n] = {"type": kind, "private": field.get("private", False), "required": field.get("required", False)}
+                fields[n] = definition
 
     def grants(self, policies, path):
         if not isinstance(policies, dict) or not 1 <= len(policies) <= 64:
@@ -114,7 +128,10 @@ class Inspection:
                     self.issue(gp + "/match", "invalid_match", "Expected up to 16 fixed predicates.")
                     continue
                 for n, v in sorted(match.items()):
-                    if n not in fields or not matches_type(v, fields[n]["type"]):
+                    if n in fields and fields[n]["type"] == "uuid":
+                        self.issue(pointer(gp + "/match", n), "unsupported_uuid_match",
+                                   "Fixed UUID predicates cannot be exported to a fresh database.")
+                    elif n not in fields or not matches_type(v, fields[n]["type"]):
                         self.issue(pointer(gp + "/match", n), "invalid_match", "Use a non-null literal matching the field type.")
                 self.policies[role][resource] = {"methods": list(methods), "fields": list(visible), "match": dict(match)}
 
@@ -151,6 +168,9 @@ class Inspection:
                     self.issue(item, "unsupported_module", "This definition item has no target implementation.")
         for i, res in enumerate(self.entries(spec, "resources", "/spec", 128, 1)):
             self.resource(res, f"/spec/resources/{i}")
+        for path, target in self.references.items():
+            if target not in self.resources:
+                self.issue(path, "unknown_reference", "The referenced resource is missing from the definition.")
         self.grants(spec.get("policies"), "/spec/policies")
 
 

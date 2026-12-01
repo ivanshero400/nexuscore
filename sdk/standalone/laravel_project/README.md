@@ -4,7 +4,7 @@ This release contains the frozen project's resource definitions and named servic
 
 ## Install
 
-Start in the directory containing `artisan` and `manifest.json`. Use 64-bit PHP 8.3 or newer supported by the Composer lock, Composer and PDO SQLite linked to SQLite 3.37 or newer for STRICT tables. The tested system uses Linux and a local filesystem supporting SQLite locks and hard links. Run the commands as the service owner.
+Start in the directory containing `artisan` and `manifest.json`. The HTTP walkthrough uses curl 7.82+ and Bash. Use 64-bit PHP 8.3 or newer supported by the Composer lock, Composer and PDO SQLite linked to SQLite 3.37 or newer for STRICT tables. The tested system uses Linux and a local filesystem supporting SQLite locks and hard links. Run the commands as the service owner.
 
 ```sh
 composer install --no-dev --prefer-dist --no-interaction
@@ -14,7 +14,7 @@ php artisan --version
 
 ## Initialize and grant access
 
-The following Bash commands create a private state directory for this deployment. Save the two absolute paths in your service configuration. All workers and restarts must use the same database and grant file. Run the initialization command once.
+The following Bash commands create a private state directory for this deployment. Save the two absolute paths in your service configuration. All workers and restarts must use the same database and grant file. Run the initialization command once. For a release generated from `publisher-relations.json`, first enter `export NEXUS_DEMO_RELATIONS=1` in this shell. Leave the variable unset for the basic `publisher-project.json` example.
 
 ```bash
 umask 077
@@ -24,9 +24,11 @@ export NEXUS_PROJECT_GRANTS_FILE="$state/grants.json"
 php bin/init-project.php
 ```
 
-For a durable deployment, place `state` in persistent storage outside the release and its web root. Each property of the grant file maps one declared role to its fresh bearer. Select only the roles the deployment will use. For the publisher example, create credentials for `east` and `west` with the block below. For another project, substitute its role names. A caller receives its own credential through a private channel. Keep the complete file on the server.
+For a durable deployment, place `state` in persistent storage outside the release and its web root. Each property of the grant file maps one declared role to its fresh bearer. Select only the roles the deployment will use. The example creates credentials for sellers `east` and `west`. Relations mode also issues a separate `catalog` service credential to manage shared publishers. For another project, substitute its role names. A caller receives its own credential through a private channel. Keep the complete file on the server.
 
 ```bash
+roles=(east west)
+if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 ]]; then roles+=(catalog); fi
 php -r '
   $m = json_decode(file_get_contents("manifest.json"), true, 512, JSON_THROW_ON_ERROR);
   $grants = [];
@@ -39,10 +41,12 @@ php -r '
   if (!$out) { exit(1); }
   fwrite($out, json_encode($grants, JSON_THROW_ON_ERROR));
   fclose($out);
-' east west
+' "${roles[@]}"
 ```
 
 ## Try the publisher example
+
+The basic fixture creates a book with a price and a publication flag. Relations mode first creates a shared publisher, links the book to its ID and verifies that deleting the publisher returns HTTP 409 with `constraint_conflict`.
 
 Continue in the same shell. This creates one book through the east seller's backend, reads it back, then checks the west seller's list. The service derives the seller column from the authenticated role. The terminal displays the projected book and the empty west list. Set `NEXUS_DEMO_PORT` to a free loopback port if needed. The block stops its temporary server when it finishes.
 
@@ -68,16 +72,43 @@ Continue in the same shell. This creates one book through the east seller's back
     sleep 0.1
   done
   kill -0 "$pid"
-  auth east | curl --silent --show-error --fail-with-body --header @- \
-    --header 'Content-Type: application/json' --data '{"title":"Example","price":1200,"published":false}' \
-    "$books" > "$state/east-created.json"
-  id=$(php -r 'echo json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR)["id"];' "$state/east-created.json")
-  auth east | curl --silent --show-error --fail-with-body --header @- "$books/$id"
+  request() {
+    local role=$1
+    shift
+    auth "$role" | curl --silent --show-error --header @- "$@"
+  }
+  record_id() {
+    php -r 'echo json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR)["id"];' "$1"
+  }
+  body='{"title":"Example","price":1200,"published":false}'
+  if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 ]]; then
+    publishers="$origin/v1/projects/$project/data/publishers"
+    request catalog --fail-with-body --json '{"name":"Harbor Press"}' "$publishers" > "$state/publisher.json"
+    publisher=$(record_id "$state/publisher.json")
+    body=$(php -r 'echo json_encode(["title"=>"Coastal Atlas","publisher_id"=>$argv[1]], JSON_THROW_ON_ERROR);' "$publisher")
+  fi
+  request east --fail-with-body --json "$body" "$books" > "$state/east-created.json"
+  id=$(record_id "$state/east-created.json")
+  if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 ]]; then
+    status=$(request catalog --request DELETE --output "$state/delete.json" --write-out '%{http_code}' "$publishers/$publisher")
+    [[ $status == 409 ]]
+    php -r 'exit(json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR)["error"]["code"] === "constraint_conflict" ? 0 : 1);' "$state/delete.json"
+  fi
+  request east --fail-with-body "$books/$id"
   printf '\n'
-  auth west | curl --silent --show-error --fail-with-body --header @- "$books"
-  printf '\n'
+  west=$(request west --fail-with-body "$books")
+  [[ $west == '[]' ]]
+  printf '%s\n' "$west"
 )
 ```
+
+## Use a foreign key
+
+Inspect the fields under `profile.resources` in `manifest.json`. A field with `type: uuid` and `references` holds a record ID in the named resource. Supply an existing parent ID when creating a child with a required reference. An optional reference may be omitted or set to JSON `null`. PATCH can replace either reference with another existing ID or clear an optional one. Deleting a parent still in use returns HTTP 409. Change or remove the referencing records first.
+
+With the `publisher-relations.json` fixture, relations mode includes the `catalog` grant. Using the `catalog` token, POST `{"name":"Harbor Press"}` to `/v1/projects/{id}/data/publishers`. Using the `east` token, POST `{"title":"Coastal Atlas","publisher_id":"<returned UUID>"}` to the books collection. Omit the optional distributor or clear it later with PATCH and `{"distributor_id":null}`. To read the name, use the publisher record route with that UUID and `?fields=name`. This fixture explicitly grants sellers that read on the shared publisher table.
+
+A role's permission to read a child reference exposes the parent ID. Reading parent fields takes a separate grant on the parent row. The reference constraint checks existence. It allows a client that can write the child to link a known parent ID independently of the parent's visibility. An application that requires both records to have the same seller needs a separate ownership check. This profile supports direct record operations. Nested joins, the native relationship-query route, bare UUID fields, fixed UUID row predicates and live upgrades of this database are outside its scope.
 
 ## Connect another backend
 

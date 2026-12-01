@@ -30,7 +30,7 @@ class ProjectProfileTests(unittest.TestCase):
         original = copy.deepcopy(source)
         report = preflight(source, PROJECT)
         self.assertTrue(report["supported"], report)
-        self.assertEqual(report["counts"], {"resources": 2, "fields": 5, "policies": 2, "grants": 2,
+        self.assertEqual(report["counts"], {"resources": 2, "fields": 5, "references": 0, "policies": 2, "grants": 2,
                          "functions": 0, "workflows": 0, "schedules": 0, "triggers": 0, "integrations": 0})
         profile = compile_profile(source, PROJECT)
         self.assertEqual(profile["resources"]["books"]["fields"]["copies"],
@@ -102,11 +102,68 @@ class ProjectProfileTests(unittest.TestCase):
         source["spec"]["resources"][1]["name"] = "books"
         source["spec"]["resources"][0]["fields"].extend([
             {"name": "rowid", "type": "int"}, {"name": "title", "type": "text"},
-            {"name": "copies_foreign", "type": "uuid", "references": "books"}])
+            {"name": "copies_foreign", "type": "integer", "references": "books"}])
         report = self.refused(source, "/spec/resources/1/name")
         issues = [issue["path"] for issue in report["issues"]]
-        for key in ("4/name", "5/name", "6/type", "6/references"):
+        for key in ("4/name", "5/name", "6/references"):
             self.assertIn("/spec/resources/0/fields/" + key, issues)
+
+    def test_forward_self_and_cyclic_references_preserve_visibility_and_nullability(self):
+        source = frozen()
+        books, notices = source["spec"]["resources"]
+        books["fields"].extend([{"name": "notice", "type": "uuid", "references": "notices", "required": True},
+                                {"name": "parent", "type": "uuid", "references": "books", "private": True}])
+        notices["fields"].append({"name": "book", "type": "uuid", "references": "books"})
+        grant = source["spec"]["policies"]["east"]["books"]
+        grant["fields"].append("notice")
+        original = copy.deepcopy(source)
+        report = preflight(source, PROJECT)
+        self.assertTrue(report["supported"], report["issues"])
+        self.assertEqual(report["counts"]["references"], 3)
+        self.assertEqual(report["inventory"]["references"], [
+            "/spec/resources/0/fields/4/references", "/spec/resources/0/fields/5/references",
+            "/spec/resources/1/fields/1/references"])
+        profile = compile_profile(source, PROJECT)
+        compiled = profile["resources"]["books"]["fields"]
+        self.assertEqual(compiled["notice"], {"type": "uuid", "references": "notices", "required": True, "private": False})
+        self.assertEqual(compiled["parent"], {"type": "uuid", "references": "books", "required": False, "private": True})
+        self.assertEqual(profile["resources"]["notices"]["fields"]["book"],
+                         {"type": "uuid", "references": "books", "required": False, "private": False})
+        self.assertEqual(profile["policies"]["east"], {"books": grant})
+        self.assertEqual(source, original)
+        grant["fields"].append("parent")
+        self.refused(source, "/spec/policies/east/books/fields/3")
+
+    def test_reference_errors_identify_field_and_do_not_compile(self):
+        cases = [
+            ({"type": "uuid"}, "type", "unsupported_uuid_without_reference"),
+            ({"type": "text", "references": "books"}, "references", "invalid_reference"),
+            ({"type": "uuid", "references": "missing"}, "references", "unknown_reference"),
+            ({"type": "uuid", "references": "books", "on_delete": "cascade"}, "on_delete", "unsupported_member"),
+            ({"type": "uuid", "references": "books", "indexed": True}, "indexed", "unsupported_member"),
+            ({"type": "uuid", "references": "books", "unique": True}, "unique", "unsupported_member"),
+            ({"type": "uuid", "references": "books", "required": 1}, "required", "invalid_flag"),
+            ({"type": "uuid", "references": "books", "nullable": True}, "nullable", "unsupported_member"),
+        ]
+        for ref in (None, "", 1, [], {"resource": "books"}, "Books", "books.id", "books/refs"):
+            cases.append(({"type": "uuid", "references": ref}, "references", "invalid_reference"))
+        for field, attr, code in cases:
+            with self.subTest(field=field):
+                source = frozen()
+                source["spec"]["resources"][0]["fields"].append({"name": "parent", **field})
+                path = "/spec/resources/0/fields/4/" + attr
+                report = self.refused(source, path)
+                self.assertEqual([(e["path"], e["code"]) for e in report["issues"]], [(path, code)])
+
+    def test_fixed_uuid_match_fails_closed_without_disclosing_row_identity(self):
+        source = frozen()
+        source["spec"]["resources"][0]["fields"].append({"name": "notice", "type": "uuid", "references": "notices"})
+        grant = source["spec"]["policies"]["east"]["books"]
+        uid = "dd98e729-9e0c-4339-989c-c7f69693fe85"
+        grant["match"]["notice"] = uid
+        report = self.refused(source, "/spec/policies/east/books/match/notice")
+        self.assertEqual([i["code"] for i in report["issues"]], ["unsupported_uuid_match"])
+        self.assertNotIn(uid, str(report))
 
     def test_absent_grant_map_is_not_implicit_public_access(self):
         source = frozen()

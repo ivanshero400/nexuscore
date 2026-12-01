@@ -117,9 +117,11 @@ function project_database(string $release): PDO
     $db = new PDO('sqlite:' . $path, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READWRITE,
+        PDO::SQLITE_ATTR_EXTENDED_RESULT_CODES => true,
     ]);
     $db->exec('PRAGMA busy_timeout=5000; PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL');
-    if (!in_array($db->query('PRAGMA journal_mode')->fetchColumn(), ['delete', 'wal', 'truncate', 'persist'], true)) {
+    if ($db->query('PRAGMA foreign_keys')->fetchColumn() !== 1 ||
+        !in_array($db->query('PRAGMA journal_mode')->fetchColumn(), ['delete', 'wal', 'truncate', 'persist'], true)) {
         throw new RuntimeException();
     }
     clearstatcache(true, $path);
@@ -170,10 +172,21 @@ function project_options(string $query, array $visible, bool $list): array
     return [$fields, ...$page];
 }
 
+function project_uuid(mixed $value): string
+{
+    if (!is_string($value) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $value)) {
+        project_invalid('A UUID is required.');
+    }
+    return strtolower($value);
+}
+
 function project_input_value(stdClass $f, mixed $v): mixed
 {
     if ($v === null && !$f->required) {
         return null;
+    }
+    if ($f->type === 'uuid') {
+        return project_uuid($v);
     }
     $valid = match ($f->type) {
         'integer' => is_int($v),
@@ -330,8 +343,8 @@ function project_response(string $release, string $method, string $uri, string $
             if (($method === 'POST' && $id !== null) || (in_array($method, ['PATCH', 'DELETE'], true) && $id === null)) {
                 project_invalid('Select the correct record or collection endpoint.');
             }
-            if ($id !== null && !preg_match('/\A[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\z/i', $id)) {
-                project_invalid('A UUID is required.');
+            if ($id !== null) {
+                $id = project_uuid($id);
             }
             if ($unsupportedHeaders) {
                 project_invalid('Idempotency, conditional requests, ranges and method overrides are unsupported.');
@@ -362,6 +375,11 @@ function project_response(string $release, string $method, string $uri, string $
             $db->exec('COMMIT');
         } catch (Throwable $error) {
             $db->exec('ROLLBACK');
+            // SQLITE_CONSTRAINT_FOREIGNKEY covers missing and still-referenced records.
+            if ($error instanceof PDOException && ($error->errorInfo[1] ?? null) === 787) {
+                throw new ProjectRequestError(409, 'constraint_conflict',
+                    'The operation conflicts with a uniqueness or relationship constraint.');
+            }
             throw $error;
         }
         $headers['Nexus-Definition-Version'] = (string)$m->definition_version;

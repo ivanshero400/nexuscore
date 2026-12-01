@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- The Laravel project exporter emits indexed, restrictive foreign keys for UUID fields referencing a declared resource. On a fresh detached installation, 51 record API cases matched the native project. A second exercise tested simultaneous parent/child writes and restored 19 publishers and 33 books with their references and seller scopes intact. [Results](reports/release.md#foreign-keys-in-independent-laravel-projects) · [Project definition](sdk/standalone/examples/publisher-relations.json)
+
 - A frozen cold-chain dispatch project executes eight or nine synchronous business operations per request. Two API processes reconciled all 4,416 measured dispatches, including shared inventory, transport capacity and credit. PostgreSQL crash recovery preserved 24,467 business records and the original dispatch receipt. [Definition and local run](examples/coldchain/README.md) · [Measured results](reports/release.md#cold-chain-dispatch)
 
 - A complete frozen definition within the Laravel CRUD profile generates independent resource tables, record routes and role policies. In the publisher exercise, the native and generated services agreed on 28 HTTP cases for two sellers, including creation, updates, deletion and forbidden reads/writes. The generated service ran after the source shut down. With two PHP-FPM workers and one SQLite database, two short runs completed 361 and 512 requests/s at 1,000 offered requests/s. The bounded client queue dropped 1,885 and 1,416 arrivals in those stages. [Supported declarations](docs/standalone-project.md) · [Reproduce the checks](tests/README.md#full-definition-laravel-crud-export)
@@ -93,4 +95,4 @@ A frozen project's authorized signer can now advance a held definition by adding
 
 The project-wide Laravel preflight enumerates the frozen definition's resources, fields, role grants and business modules. The compiler generates the supported CRUD subset as a single application and refuses the export when it encounters an unsupported declaration. The verified deployment starts empty and issues new service credentials.
 
-Next, extend the definition exporter to foreign-key relations. Check native and detached Laravel behavior for insertion, updates and deletion of referenced records under separate roles before extending the supported profile. Source data transfer, upgrades of live CRUD databases, end-user sign-in, payments, arbitrary workflows and administration screens remain separate work.
+The foreign-key checkpoint covers direct CRUD, nullable and required references, cycles, scoped reads and recovery to a separate SQLite file. For the next relationship milestone, exercise native and detached relationship queries, including field projection and parents hidden by row policies, before adding joined reads to the export contract. Transferring existing records, upgrading live CRUD databases, end-user sign-in, payments, arbitrary workflows and administration screens remain open.

@@ -1,0 +1,1139 @@
+{
+  "subject": "Generated Laravel record relationships and independent SQLite recovery",
+  "platform": "Local Linux amd64; disposable PostgreSQL, private SQLite files and offline Composer",
+  "native_and_detached_http": {
+    "status": "passed",
+    "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+    "spec_file_sha256": "c7c4d094afd668b8f9e7cd129a21ff9763a4b72af7fb1a8a5782eb3c734c6127",
+    "definition_digest": "1a42203a070ad6dad09c05b02a2a36c079dd6573a2ba6aecba48280140a6f823",
+    "source_process_and_database_removed": true,
+    "source_data_and_credentials_excluded": true,
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "project_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "php": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "references": [
+      "/spec/resources/0/fields/2/references",
+      "/spec/resources/0/fields/3/references"
+    ],
+    "http_cases_compared": 51,
+    "after_laravel_restart": 13,
+    "sqlite_foreign_keys_verified": 2,
+    "sqlite_foreign_key_check": "clean",
+    "normalized_http_outcomes": {
+      "empty_publishers_catalog": [
+        200,
+        []
+      ],
+      "empty_publishers_east": [
+        200,
+        []
+      ],
+      "empty_publishers_west": [
+        200,
+        []
+      ],
+      "create_press": [
+        200,
+        {
+          "id": "@press",
+          "name": "Morning Press"
+        }
+      ],
+      "create_group": [
+        200,
+        {
+          "id": "@group",
+          "name": "Riverside"
+        }
+      ],
+      "create_agent": [
+        200,
+        {
+          "id": "@agent",
+          "name": "Book Distribution"
+        }
+      ],
+      "shared_parent_visible": [
+        200,
+        {
+          "id": "@press",
+          "name": "Morning Press"
+        }
+      ],
+      "update_parent": [
+        200,
+        {
+          "id": "@press",
+          "name": "Morning Books"
+        }
+      ],
+      "seller_parent_write_denied": [
+        403,
+        "forbidden"
+      ],
+      "seller_parent_delete_denied": [
+        403,
+        "forbidden"
+      ],
+      "catalog_cannot_read_books": [
+        403,
+        "forbidden"
+      ],
+      "create_east_both_refs": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": "@agent",
+          "publisher_id": "@press",
+          "title": "Amber"
+        }
+      ],
+      "create_west_optional_omitted": [
+        200,
+        {
+          "id": "@blue",
+          "distributor_id": null,
+          "publisher_id": "@group",
+          "title": "Blue"
+        }
+      ],
+      "uppercase_child_id": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": "@agent",
+          "publisher_id": "@press",
+          "title": "Amber"
+        }
+      ],
+      "uppercase_parent_id": [
+        200,
+        {
+          "id": "@press",
+          "name": "Morning Books"
+        }
+      ],
+      "east_scoped_books": [
+        200,
+        [
+          {
+            "id": "@amber",
+            "distributor_id": "@agent",
+            "publisher_id": "@press",
+            "title": "Amber"
+          }
+        ]
+      ],
+      "west_scoped_books": [
+        200,
+        [
+          {
+            "id": "@blue",
+            "distributor_id": null,
+            "publisher_id": "@group",
+            "title": "Blue"
+          }
+        ]
+      ],
+      "west_read_other_child": [
+        404,
+        "not_found"
+      ],
+      "west_reassign_other_child": [
+        404,
+        "not_found"
+      ],
+      "east_delete_other_child": [
+        404,
+        "not_found"
+      ],
+      "ref_projection": [
+        200,
+        {
+          "publisher_id": "@press",
+          "distributor_id": "@agent"
+        }
+      ],
+      "partition_not_writable": [
+        400,
+        "invalid_input"
+      ],
+      "required_parent_missing": [
+        400,
+        "invalid_input"
+      ],
+      "required_parent_null": [
+        400,
+        "invalid_input"
+      ],
+      "invalid_ref_compact": [
+        400,
+        "invalid_input"
+      ],
+      "invalid_ref_braced": [
+        400,
+        "invalid_input"
+      ],
+      "invalid_ref_numeric": [
+        400,
+        "invalid_input"
+      ],
+      "unknown_required_ref_insert": [
+        409,
+        "constraint_conflict"
+      ],
+      "unknown_optional_ref_insert": [
+        409,
+        "constraint_conflict"
+      ],
+      "unknown_ref_rollback": [
+        409,
+        "constraint_conflict"
+      ],
+      "failed_writes_preserved_book": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": "@agent",
+          "publisher_id": "@press",
+          "title": "Amber"
+        }
+      ],
+      "failed_inserts_absent": [
+        200,
+        [
+          {
+            "id": "@blue",
+            "distributor_id": null,
+            "publisher_id": "@group",
+            "title": "Blue"
+          }
+        ]
+      ],
+      "required_ref_prevents_delete": [
+        409,
+        "constraint_conflict"
+      ],
+      "optional_ref_prevents_delete": [
+        409,
+        "constraint_conflict"
+      ],
+      "clear_optional_ref": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": null,
+          "publisher_id": "@press",
+          "title": "Amber"
+        }
+      ],
+      "released_optional_parent": [
+        200,
+        {
+          "id": "@agent"
+        }
+      ],
+      "switch_required_parent": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": null,
+          "publisher_id": "@group",
+          "title": "Amber"
+        }
+      ],
+      "released_required_parent": [
+        200,
+        {
+          "id": "@press"
+        }
+      ],
+      "persisted_east": [
+        200,
+        [
+          {
+            "id": "@amber",
+            "distributor_id": null,
+            "publisher_id": "@group",
+            "title": "Amber"
+          }
+        ]
+      ],
+      "persisted_west": [
+        200,
+        [
+          {
+            "id": "@blue",
+            "distributor_id": null,
+            "publisher_id": "@group",
+            "title": "Blue"
+          }
+        ]
+      ],
+      "deleted_parent_stays_absent": [
+        404,
+        "not_found"
+      ],
+      "parent_still_in_use": [
+        409,
+        "constraint_conflict"
+      ],
+      "create_new_parent": [
+        200,
+        {
+          "id": "@new",
+          "name": "North Press"
+        }
+      ],
+      "move_after_restart": [
+        200,
+        {
+          "id": "@amber",
+          "distributor_id": null,
+          "publisher_id": "@new",
+          "title": "Amber"
+        }
+      ],
+      "west_still_holds_parent": [
+        409,
+        "constraint_conflict"
+      ],
+      "west_deletes_own_child": [
+        200,
+        {
+          "id": "@blue"
+        }
+      ],
+      "parent_released_by_delete": [
+        200,
+        {
+          "id": "@group"
+        }
+      ],
+      "cannot_link_deleted_parent": [
+        409,
+        "constraint_conflict"
+      ],
+      "new_child_after_restart": [
+        200,
+        {
+          "id": "@ochre",
+          "distributor_id": "@new",
+          "publisher_id": "@new",
+          "title": "Ochre"
+        }
+      ],
+      "east_cannot_read_new_west_book": [
+        404,
+        "not_found"
+      ],
+      "west_final_state": [
+        200,
+        [
+          {
+            "id": "@ochre",
+            "distributor_id": "@new",
+            "publisher_id": "@new",
+            "title": "Ochre"
+          }
+        ]
+      ]
+    },
+    "started_utc": "2026-12-01T15:49:04.811345+00:00",
+    "completed_utc": "2026-12-01T15:49:17.256703+00:00"
+  },
+  "cycle_and_parent_visibility": {
+    "status": "passed",
+    "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+    "definition_digest": "9cdddf63a2ad7dafc8d06da9c923fefeca468594d96d530acac3b03cbc2701d2",
+    "native": {
+      "created_cross_table_cycle": true,
+      "created_self_reference": true,
+      "restricted_deletes": {
+        "folder": "constraint_conflict",
+        "shelf": "constraint_conflict"
+      },
+      "parent_read_by_indexer": 403,
+      "child_reference_visible_to_indexer": true,
+      "released_one_edge": true,
+      "self_referencing_row_deleted": true,
+      "final_rows": 0
+    },
+    "detached": {
+      "created_cross_table_cycle": true,
+      "created_self_reference": true,
+      "restricted_deletes": {
+        "folder": "constraint_conflict",
+        "shelf": "constraint_conflict"
+      },
+      "parent_read_by_indexer": 403,
+      "child_reference_visible_to_indexer": true,
+      "released_one_edge": true,
+      "self_referencing_row_deleted": true,
+      "final_rows": 0
+    }
+  },
+  "recovery": {
+    "status": "passed",
+    "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+    "definition_digest": "1a42203a070ad6dad09c05b02a2a36c079dd6573a2ba6aecba48280140a6f823",
+    "generated_file_sha256": {
+      "project.php": "4e01ccf1a031d74222c7267f4970f4cdad0e2b878ad9977abc48e6b6f6709a3b",
+      "database/migrations/001_initial.sql": "a8012778fc85e6e7ecd8c63047ee046a09928e3486c63fdd836f23605cdf3093",
+      "bin/init-project.php": "1175f708ba093adf819ba53fcc58f9fd16992fb2cc169a99612c00074128ea36",
+      "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161"
+    },
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "project_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "php": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "http_workers": 2,
+    "concurrent_pairs_per_method": 24,
+    "serial_outcomes": {
+      "POST": {
+        "parent_deleted": 16,
+        "child_write_committed": 8
+      },
+      "PATCH": {
+        "parent_deleted": 14,
+        "child_write_committed": 10
+      }
+    },
+    "rows_checked_by_scope": {
+      "publishers": 19,
+      "east": 15,
+      "west": 18
+    },
+    "identical_after_restart": true,
+    "exact_snapshot_restored": true,
+    "post_backup_parent_absent": true,
+    "restored_foreign_key_violations": 0,
+    "restored_declared_foreign_keys": 2,
+    "old_grants_refused": 3,
+    "restored_constraint_conflicts": [
+      "delete_referenced_parent",
+      "create_orphan",
+      "patch_optional_orphan"
+    ],
+    "backup_method": "SQLite backup API; new independent file and grants",
+    "scope": "Two localhost PHP CLI HTTP servers, one generated Laravel project and disposable SQLite databases",
+    "completed_utc": "2026-12-01T15:48:32.355086+00:00"
+  },
+  "preflight": {
+    "status": "passed",
+    "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+    "completed_utc": "2026-12-01T15:46:51.365602+00:00",
+    "unsupported_definition_digest": "ff8f6cee3753ece9d3521da31aa443f0790de27fdfb83660acf2d551dde9abd1",
+    "unsupported_plan": {
+      "format": "nexuscore.laravel-project-preflight.v1",
+      "supported": false,
+      "counts": {
+        "resources": 7,
+        "fields": 33,
+        "references": 10,
+        "policies": 5,
+        "grants": 10,
+        "workflows": 11,
+        "functions": 0,
+        "schedules": 0,
+        "triggers": 0,
+        "integrations": 0
+      },
+      "inventory": {
+        "resources": [
+          "/spec/resources/0",
+          "/spec/resources/1",
+          "/spec/resources/2",
+          "/spec/resources/3",
+          "/spec/resources/4",
+          "/spec/resources/5",
+          "/spec/resources/6"
+        ],
+        "fields": [
+          "/spec/resources/0/fields/0",
+          "/spec/resources/0/fields/1",
+          "/spec/resources/0/fields/2",
+          "/spec/resources/0/fields/3",
+          "/spec/resources/1/fields/0",
+          "/spec/resources/1/fields/1",
+          "/spec/resources/1/fields/2",
+          "/spec/resources/1/fields/3",
+          "/spec/resources/2/fields/0",
+          "/spec/resources/2/fields/1",
+          "/spec/resources/2/fields/2",
+          "/spec/resources/2/fields/3",
+          "/spec/resources/2/fields/4",
+          "/spec/resources/2/fields/5",
+          "/spec/resources/3/fields/0",
+          "/spec/resources/3/fields/1",
+          "/spec/resources/3/fields/2",
+          "/spec/resources/3/fields/3",
+          "/spec/resources/3/fields/4",
+          "/spec/resources/3/fields/5",
+          "/spec/resources/3/fields/6",
+          "/spec/resources/3/fields/7",
+          "/spec/resources/4/fields/0",
+          "/spec/resources/4/fields/1",
+          "/spec/resources/4/fields/2",
+          "/spec/resources/4/fields/3",
+          "/spec/resources/4/fields/4",
+          "/spec/resources/4/fields/5",
+          "/spec/resources/5/fields/0",
+          "/spec/resources/5/fields/1",
+          "/spec/resources/5/fields/2",
+          "/spec/resources/6/fields/0",
+          "/spec/resources/6/fields/1"
+        ],
+        "references": [
+          "/spec/resources/1/fields/0/references",
+          "/spec/resources/2/fields/2/references",
+          "/spec/resources/2/fields/4/references",
+          "/spec/resources/3/fields/1/references",
+          "/spec/resources/3/fields/2/references",
+          "/spec/resources/3/fields/5/references",
+          "/spec/resources/4/fields/1/references",
+          "/spec/resources/4/fields/2/references",
+          "/spec/resources/4/fields/5/references",
+          "/spec/resources/6/fields/1/references"
+        ],
+        "policies": [
+          "/spec/policies/catalog",
+          "/spec/policies/customer",
+          "/spec/policies/market_read",
+          "/spec/policies/reviewer",
+          "/spec/policies/titles_desk"
+        ],
+        "grants": [
+          "/spec/policies/catalog/books",
+          "/spec/policies/customer/wishlist",
+          "/spec/policies/market_read/books",
+          "/spec/policies/market_read/entitlements",
+          "/spec/policies/market_read/market_members",
+          "/spec/policies/market_read/orders",
+          "/spec/policies/market_read/shop_uploads",
+          "/spec/policies/market_read/shops",
+          "/spec/policies/reviewer/shops",
+          "/spec/policies/titles_desk/books"
+        ],
+        "workflows": [
+          "/spec/workflows/apply_shop",
+          "/spec/workflows/approve_shop",
+          "/spec/workflows/bind_checkout",
+          "/spec/workflows/edit_book_title",
+          "/spec/workflows/grant_download",
+          "/spec/workflows/market_grant_reviewer",
+          "/spec/workflows/market_register_member",
+          "/spec/workflows/market_revoke_reviewer",
+          "/spec/workflows/open_order",
+          "/spec/workflows/publish_book",
+          "/spec/workflows/register_shop_upload"
+        ],
+        "functions": [],
+        "schedules": [],
+        "triggers": [],
+        "integrations": []
+      },
+      "issues": [
+        {
+          "path": "/spec/resources/0/fields/1/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/0/fields/1/unique",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/0/fields/2/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/1/fields/1/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/2/fields/3/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/2/fields/4/unique",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/3/fields/0/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/3/fields/7/unique",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/3/indexes",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/4/fields/0/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/4/fields/5/unique",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/4/indexes",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/5/fields/0/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/5/fields/0/unique",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/5/fields/1/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/6/fields/0/type",
+          "code": "unsupported_uuid_without_reference",
+          "message": "UUID fields must reference a declared resource."
+        },
+        {
+          "path": "/spec/resources/6/indexes",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/resources/6/owner_field",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/session_access",
+          "code": "unsupported_member",
+          "message": "This member has no implementation in the target."
+        },
+        {
+          "path": "/spec/workflows/apply_shop",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/approve_shop",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/bind_checkout",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/edit_book_title",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/grant_download",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/market_grant_reviewer",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/market_register_member",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/market_revoke_reviewer",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/open_order",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/publish_book",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        },
+        {
+          "path": "/spec/workflows/register_shop_upload",
+          "code": "unsupported_module",
+          "message": "This definition item has no target implementation."
+        }
+      ],
+      "scope": "Frozen definition and named service-role CRUD on a fresh database. Existing rows, accounts, credentials, files and integrations configured outside the definition are outside this export."
+    },
+    "partial_release_published": false,
+    "development_export_refused": true,
+    "scoped_schema_export_refused": true,
+    "concurrent_publishers": 4,
+    "published": 1
+  },
+  "generated_archive": {
+    "sha256": "6e070f49f30462c1f49b67fcdcba7fc2b28773d8e20da5467be6c52b29843363",
+    "file_sha256": {
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "README.md": "40c86657dd830a752b173a4c766471a8336027859da83cf7ec515a37615591c8",
+      "project.php": "4e01ccf1a031d74222c7267f4970f4cdad0e2b878ad9977abc48e6b6f6709a3b",
+      "manifest.json": "c06d9d1f6792ac4c2cf7bb1d29eab66883020110cc97ed013b3a2171f0d9bc76",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "composer.json": "69fb71329c9744cc9bce7ec17cfca75091fa769945b73c96edf5e4def15f8619",
+      "routes/project.php": "b70feaeea2296d449caebe54f73c108f3909ea4113a43556e0df57be4a1aa6c6",
+      "public/index.php": "1760c0c1755b86574c007c780ac2524ead36a8915b90a7e96052344f885c55bb",
+      "bin/init-project.php": "1175f708ba093adf819ba53fcc58f9fd16992fb2cc169a99612c00074128ea36",
+      "bootstrap/app.php": "5e6a9c129fd8048833000aa865ad6a4d2c63c740902aa5a504838921ea55b925",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "database/migrations/001_initial.sql": "a8012778fc85e6e7ecd8c63047ee046a09928e3486c63fdd836f23605cdf3093",
+      "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161"
+    },
+    "tested_from_zip": true,
+    "readme_blocks_run": 4,
+    "publisher_delete_refused": true,
+    "stored_link_checked": true,
+    "composer_offline": true
+  },
+  "walkthroughs": {
+    "basic": {
+      "status": "passed",
+      "completed_utc": "2026-12-01T15:49:15.050376+00:00",
+      "mode": "basic",
+      "manifest_sha256": "5a7f6e315dd1f2bd4300a0d67e4cdb1ea5d53c8217e58c534626819e51e23c1a",
+      "readme_sha256": "40c86657dd830a752b173a4c766471a8336027859da83cf7ec515a37615591c8",
+      "original_example_readme_matched": false,
+      "executed_blocks": 4,
+      "composer_offline": true,
+      "database_integrity": "ok",
+      "foreign_key_check": [],
+      "activated_roles": [
+        "east",
+        "west"
+      ],
+      "east_retrieved_created_record": true,
+      "west_rows": 0
+    },
+    "relations": {
+      "status": "passed",
+      "completed_utc": "2026-12-01T15:49:31.408438+00:00",
+      "mode": "relations",
+      "manifest_sha256": "c06d9d1f6792ac4c2cf7bb1d29eab66883020110cc97ed013b3a2171f0d9bc76",
+      "readme_sha256": "40c86657dd830a752b173a4c766471a8336027859da83cf7ec515a37615591c8",
+      "original_example_readme_matched": true,
+      "executed_blocks": 4,
+      "composer_offline": true,
+      "database_integrity": "ok",
+      "foreign_key_check": [],
+      "activated_roles": [
+        "catalog",
+        "east",
+        "west"
+      ],
+      "east_retrieved_created_record": true,
+      "west_rows": 0,
+      "publisher_delete_http": 409,
+      "publisher_delete_code": "constraint_conflict",
+      "publisher_and_link_persist": true
+    }
+  },
+  "regression": {
+    "scalar_publisher": {
+      "status": "passed",
+      "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+      "definition_sha256": "6b09d5193f4d8a6d3dfe52b8429624127a943099ac25c13bd6acb57c5e4e425b",
+      "framework": {
+        "framework": "Laravel Framework 13.44.1",
+        "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "project_controller_registered": true,
+        "composer_network_disabled": true
+      },
+      "php": {
+        "php": "8.4.27",
+        "sqlite": "3.46.1",
+        "pdo_driver": "sqlite"
+      },
+      "exported_files_sha256": {
+        "README.md": "40c86657dd830a752b173a4c766471a8336027859da83cf7ec515a37615591c8",
+        "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161",
+        "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+        "bin/init-project.php": "1175f708ba093adf819ba53fcc58f9fd16992fb2cc169a99612c00074128ea36",
+        "bootstrap/app.php": "5e6a9c129fd8048833000aa865ad6a4d2c63c740902aa5a504838921ea55b925",
+        "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+        "composer.json": "69fb71329c9744cc9bce7ec17cfca75091fa769945b73c96edf5e4def15f8619",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+        "database/migrations/001_initial.sql": "d354ec9c78bc5ad54e6e4bea68039644b564c9eb63c0acd08c16e3e7df3e6d62",
+        "manifest.json": "c13f853e372d32c8c596ce3b24f2be5a30d3499eeeab10f6cb07a41ebe072007",
+        "project.php": "4e01ccf1a031d74222c7267f4970f4cdad0e2b878ad9977abc48e6b6f6709a3b",
+        "public/index.php": "1760c0c1755b86574c007c780ac2524ead36a8915b90a7e96052344f885c55bb",
+        "routes/project.php": "b70feaeea2296d449caebe54f73c108f3909ea4113a43556e0df57be4a1aa6c6"
+      },
+      "source_process_and_database_removed": true,
+      "source_data_and_credentials_excluded": true,
+      "preflight": {
+        "format": "nexuscore.laravel-project-preflight.v1",
+        "supported": true,
+        "counts": {
+          "resources": 2,
+          "fields": 7,
+          "references": 0,
+          "policies": 2,
+          "grants": 4,
+          "workflows": 0,
+          "functions": 0,
+          "schedules": 0,
+          "triggers": 0,
+          "integrations": 0
+        },
+        "inventory": {
+          "resources": [
+            "/spec/resources/0",
+            "/spec/resources/1"
+          ],
+          "fields": [
+            "/spec/resources/0/fields/0",
+            "/spec/resources/0/fields/1",
+            "/spec/resources/0/fields/2",
+            "/spec/resources/0/fields/3",
+            "/spec/resources/0/fields/4",
+            "/spec/resources/1/fields/0",
+            "/spec/resources/1/fields/1"
+          ],
+          "references": [],
+          "policies": [
+            "/spec/policies/east",
+            "/spec/policies/west"
+          ],
+          "grants": [
+            "/spec/policies/east/books",
+            "/spec/policies/east/publishers",
+            "/spec/policies/west/books",
+            "/spec/policies/west/publishers"
+          ],
+          "workflows": [],
+          "functions": [],
+          "schedules": [],
+          "triggers": [],
+          "integrations": []
+        },
+        "issues": [],
+        "scope": "Frozen definition and named service-role CRUD on a fresh database. Existing rows, accounts, credentials, files and integrations configured outside the definition are outside this export."
+      },
+      "rejected_preflight": {
+        "format": "nexuscore.laravel-project-preflight.v1",
+        "supported": false,
+        "counts": {
+          "resources": 2,
+          "fields": 5,
+          "references": 1,
+          "policies": 2,
+          "grants": 2,
+          "workflows": 1,
+          "functions": 0,
+          "schedules": 0,
+          "triggers": 0,
+          "integrations": 0
+        },
+        "inventory": {
+          "resources": [
+            "/spec/resources/0",
+            "/spec/resources/1"
+          ],
+          "fields": [
+            "/spec/resources/0/fields/0",
+            "/spec/resources/0/fields/1",
+            "/spec/resources/0/fields/2",
+            "/spec/resources/1/fields/0",
+            "/spec/resources/1/fields/1"
+          ],
+          "references": [
+            "/spec/resources/1/fields/0/references"
+          ],
+          "policies": [
+            "/spec/policies/east",
+            "/spec/policies/west"
+          ],
+          "grants": [
+            "/spec/policies/east/books",
+            "/spec/policies/west/books"
+          ],
+          "workflows": [
+            "/spec/workflows/reserve_book"
+          ],
+          "functions": [],
+          "schedules": [],
+          "triggers": [],
+          "integrations": []
+        },
+        "issues": [
+          {
+            "path": "/spec/workflows/reserve_book",
+            "code": "unsupported_module",
+            "message": "This definition item has no target implementation."
+          }
+        ],
+        "scope": "Frozen definition and named service-role CRUD on a fresh database. Existing rows, accounts, credentials, files and integrations configured outside the definition are outside this export."
+      },
+      "unsupported_emitted_no_partial_output": true,
+      "roles": [
+        "east",
+        "west"
+      ],
+      "http_cases_compared": 28,
+      "normalized_http_outcomes": {
+        "empty_east": [
+          200,
+          []
+        ],
+        "empty_west": [
+          200,
+          []
+        ],
+        "create_east": [
+          200,
+          {
+            "id": "@amber",
+            "price": 1200,
+            "published": false,
+            "title": "Amber"
+          }
+        ],
+        "create_west": [
+          200,
+          {
+            "id": "@blue",
+            "price": 900,
+            "published": null,
+            "title": "Blue"
+          }
+        ],
+        "create_publisher": [
+          200,
+          {
+            "id": "@press",
+            "name": "Eastern Press"
+          }
+        ],
+        "west_create_publisher_refused": [
+          403,
+          "forbidden"
+        ],
+        "east_cannot_delete_publisher": [
+          403,
+          "forbidden"
+        ],
+        "west_publisher_list": [
+          200,
+          []
+        ],
+        "east_read_book": [
+          200,
+          {
+            "id": "@amber",
+            "price": 1200,
+            "published": false,
+            "title": "Amber"
+          }
+        ],
+        "west_patch_east": [
+          404,
+          "not_found"
+        ],
+        "west_read_east": [
+          404,
+          "not_found"
+        ],
+        "east_delete_west": [
+          404,
+          "not_found"
+        ],
+        "east_write_private": [
+          400,
+          "invalid_input"
+        ],
+        "east_project_private": [
+          400,
+          "invalid_input"
+        ],
+        "east_change_owner": [
+          400,
+          "invalid_input"
+        ],
+        "east_create_foreign": [
+          400,
+          "invalid_input"
+        ],
+        "missing_required_field": [
+          400,
+          "invalid_input"
+        ],
+        "reject_integer_as_text": [
+          400,
+          "invalid_input"
+        ],
+        "reject_boolean_as_integer": [
+          400,
+          "invalid_input"
+        ],
+        "reject_required_null": [
+          400,
+          "invalid_input"
+        ],
+        "signed_64bit": [
+          200,
+          {
+            "id": "@amber",
+            "price": 9223372036854775807,
+            "published": false,
+            "title": "Amber"
+          }
+        ],
+        "clear_optional_boolean": [
+          200,
+          {
+            "id": "@amber",
+            "price": 9223372036854775807,
+            "published": null,
+            "title": "Amber"
+          }
+        ],
+        "east_update": [
+          200,
+          {
+            "id": "@amber",
+            "price": 1350,
+            "published": true,
+            "title": "Amber"
+          }
+        ],
+        "east_list_price": [
+          200,
+          [
+            {
+              "id": "@amber",
+              "price": 1350
+            }
+          ]
+        ],
+        "empty_page": [
+          200,
+          []
+        ],
+        "west_delete": [
+          200,
+          {
+            "id": "@blue"
+          }
+        ],
+        "deleted_book": [
+          404,
+          "not_found"
+        ],
+        "confirmed_east_books": [
+          200,
+          [
+            {
+              "id": "@amber",
+              "price": 1350,
+              "published": true,
+              "title": "Amber"
+            }
+          ]
+        ]
+      },
+      "restart_read_verified": true,
+      "initializer_preserved_live_db": true,
+      "unsupported_write_headers_refused_without_mutation": {
+        "If-Match": 400,
+        "Idempotency-Key": 400
+      },
+      "started_utc": "2026-12-01T15:49:25.907581+00:00",
+      "completed_utc": "2026-12-01T15:49:37.882332+00:00"
+    },
+    "service_grant_isolation": {
+      "status": "passed",
+      "started_utc": "2026-12-01T15:49:25.935935+00:00",
+      "completed_utc": "2026-12-01T15:49:41.616991+00:00",
+      "core_sha256": "9bc071bc560454609cb122b90d89e6205bb6befe7e9e2dbbd11543b4798fe9e9",
+      "different_project_ids": true,
+      "same_definition_digest": true,
+      "queued_rotation_http": 403,
+      "queued_role_reassignment_http": 403,
+      "runtime_sha256": {
+        "project.php": "4e01ccf1a031d74222c7267f4970f4cdad0e2b878ad9977abc48e6b6f6709a3b",
+        "bootstrap/app.php": "5e6a9c129fd8048833000aa865ad6a4d2c63c740902aa5a504838921ea55b925",
+        "routes/project.php": "b70feaeea2296d449caebe54f73c108f3909ea4113a43556e0df57be4a1aa6c6",
+        "public/index.php": "1760c0c1755b86574c007c780ac2524ead36a8915b90a7e96052344f885c55bb",
+        "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161",
+        "bin/init-project.php": "1175f708ba093adf819ba53fcc58f9fd16992fb2cc169a99612c00074128ea36",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d"
+      },
+      "role_denied_method_http": 403,
+      "unsupported_method_http": 405,
+      "ambiguous_grants_http": 503,
+      "wrong_project_database_health_http": 503,
+      "remaining_orders_per_project": [
+        1,
+        1
+      ],
+      "acknowledged_price_after_restart": 15,
+      "neighbor_price_after_restart_check": 25
+    },
+    "go_postgres_tests_and_subtests": 324,
+    "race_packages": 8,
+    "go_vet": true,
+    "go_mod_verify": true,
+    "standalone_python_tests": 101,
+    "python_harness": 13,
+    "mcp_tests": 4,
+    "typescript_tests": 7
+  },
+  "preview": {
+    "status": "passed",
+    "healthy_loopback": true,
+    "core_container_replaced": true,
+    "database_container_retained": true,
+    "verified_guide": "standalone-laravel-project",
+    "read_only_mcp_matches_http": true,
+    "prior_store_schema_and_product_digests_retained": true,
+    "image": "sha256:4b7a10f26b57568e1f93b0d45544782feda89435ee3f7c9179c48812d6902f1d"
+  }
+}
