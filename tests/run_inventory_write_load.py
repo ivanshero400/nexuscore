@@ -60,12 +60,16 @@ def seed(core, app, work):
     return project.path + "/operations/" + WORKFLOW, items, str(version)
 
 
-def reconcile(dbfile, items, expected):
-    with closing(sqlite3.connect(dbfile.as_uri() + "?mode=ro", uri=True)) as db:
+def reconcile(dbfile, items, expected, *, immutable=False):
+    with closing(sqlite3.connect(dbfile.as_uri() + ("?mode=ro&immutable=1" if immutable else "?mode=ro"), uri=True)) as db:
         verify(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)] and
                not db.execute("PRAGMA foreign_key_check").fetchall(), "Reservation database integrity check failed")
         reservations = db.execute("SELECT id, principal, scope, item_id, quantity FROM reservations").fetchall()
-        receipts = db.execute("SELECT idempotency_key, reservation_id, principal, scope, item_id, quantity FROM receipts").fetchall()
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        verify(version in (0, 2), "Unexpected ledger version")
+        receipts_table = "receipts" if version == 0 else "inventory_receipts_v2"
+        receipts = db.execute("SELECT idempotency_key, reservation_id, principal, scope, item_id, quantity FROM "
+                              + receipts_table).fetchall()
         verify(len(reservations) == len(receipts) == len(expected)
                and set(reservations) == set(expected.values())
                and {row[0]: row[1:] for row in receipts} == expected,
@@ -79,14 +83,16 @@ def reconcile(dbfile, items, expected):
             "remaining_units_by_scope": stocks, "sqlite_integrity": "ok"}
 
 
-def measure_writes(gateway, state, route, items, grants, version, seconds):
+def measure_writes(gateway, state, route, items, grants, version, seconds, *, expected=None, key_prefix="sale"):
     fpm_workers = gateway.workers()
     nginx_workers = direct_children(gateway.nginx)
     verify(len(fpm_workers) == 2 and len(nginx_workers) == 1, "Expected exactly two FPM workers and one Nginx worker")
     pids = (gateway.master.pid, gateway.nginx.pid, *fpm_workers, *nginx_workers)
     headers = {s: {"Authorization": "Bearer " + grants[s + "_buyer"]["token"]} for s in SCOPES}
     stages = []
-    expected = {}
+    if expected is None:
+        expected = {}
+    previous_count = len(expected)
     lock = threading.Lock()
 
     def warm(api):
@@ -94,7 +100,7 @@ def measure_writes(gateway, state, route, items, grants, version, seconds):
 
     for stage, rate in enumerate(RATES, 1):
         def purchase(api, scope, sequence):
-            key = f"sale-{stage}-{sequence}"
+            key = f"{key_prefix}-{stage}-{sequence}"
             units = 1 + (sequence // len(SCOPES)) % 2
             status, raw, reply = api.raw_with_headers("POST", route, {"book": items[scope], "qty": units},
                                                       {**headers[scope], "Idempotency-Key": key})
@@ -118,7 +124,7 @@ def measure_writes(gateway, state, route, items, grants, version, seconds):
         verify(gateway.workers() == fpm_workers and direct_children(gateway.nginx) == nginx_workers,
                "Gateway worker changed during the timed write stages")
     total = sum(s["valid_responses"] for s in stages)
-    verify(total == len(expected) and total > 0, "Write validation did not retain every unique client request")
+    verify(total == len(expected) - previous_count and total > 0, "Write validation did not retain every unique client request")
     before = reconcile(state, items, expected)
     key, (rid, alias, scope, item, units) = next(iter(expected.items()))
     stop(gateway.master)

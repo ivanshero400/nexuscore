@@ -195,7 +195,8 @@ def detached(args, app, items, route, old_source_key, work):
         denied(execute(origin, route, c, items["empty"], 1, "wrong-shop"), 409, "condition_failed")
         with closing(Api(origin, a)) as client:
             client.call("GET", route, expect=(405,))
-            for path in ("/seed.sqlite", "/manifest.json", "/bin/init-inventory.php", "/vendor/autoload.php"):
+            for path in ("/seed.sqlite", "/manifest.json", "/bin/init-inventory.php", "/bin/migrate-inventory.py",
+                         "/bin/ledger_backup.py", "/bin/inventory-schema-v1.sql", "/vendor/autoload.php"):
                 client.call("GET", path, expect=(404,))
         check_store(state, items, balances, [])
         log = gateway.run_dir / "fpm-access.log"
@@ -253,13 +254,27 @@ def detached(args, app, items, route, old_source_key, work):
                "Restart did not replay the committed reservation")
         west_result = execute(origin, route, c, items["west"], 1, "last-copy")
         verify(west_result == (200, lost), "Buyer did not recover the committed result lost before restart")
+
+        # An unknown future ledger format must refuse even a previously accepted purchase.
+        with closing(sqlite3.connect(state)) as db:
+            db.execute("PRAGMA user_version=3")
+            with closing(Api(origin)) as health:
+                response = health.call("GET", "/healthz", expect=(503,))
+                verify(response["error"]["code"] == "inventory_unavailable", "Unexpected layout health response")
+            for key in ("last-copy", "new-sale-on-unknown-layout"):
+                denied(execute(origin, route, c, items["west"], 1, key), 503, "inventory_unavailable")
+            check_store(state, items, balances, rows)
+            db.execute("PRAGMA user_version=0")
+        verify(execute(origin, route, c, items["west"], 1, "last-copy") == west_result,
+               "Unknown layout check changed the prior receipt")
         check_store(state, items, balances, rows)
     return {"framework": installation, "final_item_race_http": [200, 409], "concurrent_workers_observed": 2,
             "concurrent_retries": len(duplicates), "same_retry_result": True, "new_key_recovered_same_receipt": True,
             "lost_reply_original_receipt_recovered_after_restart": True, "new_scope_refused_old_receipt_http": 409, "reread_after_fpm_restart": True,
             "cross_scope_undisclosed_http": 409, "source_credential_refused_http": 403,
             "reinitialization_refused": True, "balances": balances, "reservations": len(rows),
-            "matching_persistent_receipts": len(rows), "sqlite_integrity": "ok"}
+            "matching_persistent_receipts": len(rows), "sqlite_integrity": "ok",
+            "unknown_ledger_layout_http": {"health": 503, "write": 503, "replay": 503}}
 
 
 def run(args):

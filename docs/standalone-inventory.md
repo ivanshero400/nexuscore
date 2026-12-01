@@ -61,3 +61,33 @@ A key is one to 128 ASCII letters, digits, dots, underscores, tildes or hyphens.
 Take a consistent SQLite online backup of the live database and retain the matching release and current grant mapping. A successful transaction's receipt is in the same backup snapshot as the change to its stock. For restore, drain the old writers. Restore to a new private file, verify SQLite integrity and foreign keys, set the new absolute database path and check `/healthz`. Replay a known acknowledged reservation and verify its original UUID. Retire the old writer before admitting live traffic.
 
 The seed is opening inventory. A backup taken before a later sale also predates that sale's receipt. Reconcile the missing interval with a trusted transaction record before reopening purchases. A fresh export carries a new dataset identifier. Replacing a deployed release with one bound to a different dataset requires an explicit ledger migration.
+
+## Upgrade a live Laravel ledger
+
+Use this path for a generated reservation service that has already taken orders. The target release supplies the migration command. The existing ledger supplies the current stock, reservations and retry history. Each untouched seed describes the site's original opening inventory. Keep the native source retired throughout. Verify both release archives against digests obtained through your trusted delivery channel.
+
+| How the two releases were captured | Requirement |
+|---|---|
+| Both with a NexusCore write fence | Same project, acquisition ID, generation and frozen definition. Retain both original `handoff.json` files. |
+| Both with an independently enforced native write drain | The operator must confirm that the drain held for both captures and remains in force. Add `--allow-manual-source` to plan, apply and retry. A newer definition may include changes that preserve the compiled reservation contract. |
+| Mixed modes, changed item ownership, altered opening balances, changed purchase inputs or definition downgrade | The migration refuses the pair. Keep the existing installation serving its ledger. |
+
+Both releases must describe the same operation, inputs, steps, resources, seller scopes and opening inventory with distinct dataset IDs. Use Linux and Python 3.11+ with SQLite deserialization on the operator host. Keep the same current grant mapping and stable caller aliases. Use a filesystem that supports SQLite locking, fsync and atomic no-replace rename. Allow room for a full staged snapshot, the live database's growth and its journal. The command may stage another snapshot to check an earlier interrupted attempt.
+
+From the new release directory, point the command at the previous release, the actual live database and a fresh backup filename. The database must be a private 0600 regular file. Keep it and the backup outside both release trees in directories with mode 0700.
+
+```bash
+upgrade=(python3 bin/migrate-inventory.py --from-release "/srv/books/previous"
+         --database "/srv/books/state/live.sqlite" --backup "/srv/books/state/pre-upgrade.sqlite")
+"${upgrade[@]}" --plan
+# After a successful plan, stop incoming sales and drain the old gateway.
+"${upgrade[@]}"
+```
+
+A plan reports counts without publishing a backup or changing the ledger. Apply verifies a durable 0400 copy, updates the live database in one write transaction and returns `migrated` with `backup_sha256`. Retain that digest independently. Start the new gateway on the **same database path**, check its `/healthz`, then replay a known order using the buyer's current grant and original idempotency key. Compare the exact reservation ID before resuming sales.
+
+After a timeout, use the same release pair, live path, backup and options. A committed transition returns `already_applied` with the original checksum, even after more orders on that target. If an incomplete attempt left a backup and the predecessor then took new orders, keep the old copy and choose a new backup filename for the retry. A release older than the current ledger cannot authorize fresh sales.
+
+To restore, stop all buyers and writers and verify the retained rollback file against its recorded digest. Reconcile any sales acknowledged after the snapshot against a trusted transaction record before reopening checkout. Copy the backup to a **new** private 0600 file using exclusive creation. Run the matching predecessor release with that restored path and the currently approved grants. Check health and replay a known pre-upgrade receipt. Keep the more recent ledger available for reconciliation and keep only one ledger accepting writes.
+
+Agents can request this procedure from the running core with `GET /v1/guides/standalone-ledger-migration` or MCP `guide` with `{"topic":"standalone-ledger-migration"}`. [Generated command and grant examples](../sdk/standalone/laravel_inventory/README.md) · [Reproducible tests](../tests/README.md#upgrading-a-live-laravel-ledger)

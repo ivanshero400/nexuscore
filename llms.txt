@@ -10,6 +10,7 @@
 - [HTTP and MCP](mcp/README.md)
 - [Client SDKs](sdk/README.md)
 - [Server-side project functions through HTTP and SDKs](docs/worker.md) (GET /v1/guides/functions, MCP guide then run_function)
+- [Plan, apply and recover an upgrade of a live Laravel reservation ledger](docs/standalone-inventory.md#upgrade-a-live-laravel-ledger) (GET /v1/guides/standalone-ledger-migration, MCP guide)
 - [Pause source record writes, resume capture and verify the handoff](docs/standalone-inventory.md#hand-over-the-stock) (GET /v1/guides/write-fence, MCP write_fence)
 - [Export one frozen reservation workflow to writable Laravel](docs/standalone-inventory.md) (GET /v1/guides/standalone-inventory)
 - [Export scoped catalog data to Flask, PHP or Laravel](docs/standalone-catalog.md) (GET /v1/guides/standalone-catalog)

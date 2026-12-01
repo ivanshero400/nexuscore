@@ -734,3 +734,29 @@ python3 -B tests/run_write_fence_clients.py --core .nexus/inventory-core --outpu
 The first test compares confirmed source sales against the generated seed, interrupts a scoped export, restarts both native API replicas and submits a new sale to the independent Laravel service. The second interrupts a database trigger installation and checks an older API writer during an upgrade. The logical restore uses the shipped backup and restore scripts and a second backup of the restored installation. The client drill calls the actual Python and TypeScript SDKs and read-only MCP.
 
 To reproduce the open-loop comparison, run `python3 -B tests/run_write_fence_load.py --core .nexus/inventory-core --output .nexus/handoff-read-load.json` on an otherwise idle host. The runner alternates the order of normal and held states on the same two-replica dataset and checks every transmitted response. It records generator drops, latency from scheduled arrival and dispatch, process resources, sampled database connections and post-restart stock.
+
+### Upgrading a live Laravel ledger
+
+Use the Bash `runtime` array and the offline Composer setup above. Set `PREVIOUS_SOURCE` to the verified `NexusCore-ce124b2-source.zip` or its unpacked source root. The HTTP drill checks the original exporter's file digests before executing it. Use fresh output paths and run these checks as an unprivileged Linux user. The first command produces the old example used for the capacity and interruption checks.
+
+```bash
+go build -o .nexus/inventory-core ./cmd/nexus
+go build -o .nexus/inventory-signer ./cmd/nexus-sign
+python3 -B tests/run_inventory_ledger_migration.py --core .nexus/inventory-core "${runtime[@]}" \
+  --previous-source "$PREVIOUS_SOURCE" --previous-example-out .nexus/ledger-before \
+  --example-out .nexus/ledger-after --output .nexus/ledger-http.json
+python3 -B tests/run_inventory_ledger_recovery.py --example .nexus/ledger-before "${runtime[@]}" \
+  --journal-mode both --output .nexus/ledger-recovery.json
+python3 -B tests/run_inventory_ledger_capacity.py --example .nexus/ledger-before "${runtime[@]}" \
+  --output .nexus/ledger-capacity.json
+python3 -B tests/run_signed_ledger_upgrade.py --core .nexus/inventory-core \
+  --signer .nexus/inventory-signer "${runtime[@]}" --output .nexus/ledger-signed.json
+python3 -B tests/run_inventory_migration_scale.py --output .nexus/ledger-scale.json
+for mode in delete wal; do
+  python3 -B tests/run_inventory_ledger_load.py --core .nexus/inventory-core "${runtime[@]}" \
+    --previous-source "$PREVIOUS_SOURCE" --journal-mode "$mode" --seconds 3 \
+    --output ".nexus/ledger-load-$mode.json" || exit 1
+done
+```
+
+The HTTP fixture starts a disposable native PostgreSQL instance, generates the releases and removes the source before testing the Laravel gateways. The signed-update test brings the native source up to install each revision. The recovery runner places reproducible barriers in a child migration process, checks live SQLite writer contention, and interrupts the process. The capacity runner limits only its child process's file growth. Both use a separate private database per scenario. The scale runner preloads 10,000 and 100,000 sales using SQL and times the offline operator command. The two final runs create new purchases over HTTP, record unsent requests and reconcile every acknowledged receipt to the backup or successor. See the [release measurements](../reports/release.md#upgrade-a-live-laravel-ledger).

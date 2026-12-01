@@ -683,7 +683,8 @@
     "security": [
       "Only the operator creates independent runtime grants. Source snapshot credentials and editor authority stay with the source. Give callers only their own scoped credentials and keep the grant file owner-readable.",
       "Keep the source fence active after cutover. Resolve an uncertain native sale against its original source receipt. After an interrupted export resume with --fence-generation N --fence-id ID. See write-fence for the exact contract.",
-      "The seed contains opening units. The target starts a new reservation ledger. Back up the live database and protect the manifest, seed and grant file. Reinitializing a second database from the opening seed creates a separate ledger."
+      "The seed contains opening units. The target starts a new reservation ledger. Back up the live database and protect the manifest, seed and grant file. Reinitializing a second database from the opening seed creates a separate ledger.",
+      "For an existing independent ledger use the standalone-ledger-migration guide. The operator can verify the release pair and migrate the database in place while preserving purchases and receipts."
     ],
     "requests": [
       {
@@ -704,7 +705,8 @@
     "related": [
       "write-fence",
       "standalone-catalog",
-      "permissions"
+      "permissions",
+      "standalone-ledger-migration"
     ]
   },
   "standalone-catalog": {
@@ -1779,6 +1781,40 @@
     ],
     "related": [
       "standalone-inventory",
+      "backup-recovery"
+    ]
+  },
+  "standalone-ledger-migration": {
+    "title": "Upgrade an existing standalone Laravel reservation ledger",
+    "setup": [
+      "Fetch standalone-inventory for the export recipe. Keep the original trusted release, the new trusted release and the current private grant mapping. Use the existing live SQLite database path. Python 3.11 or later with SQLite is required only on the migration host.",
+      "In the new release directory run python3 bin/migrate-inventory.py --from-release /absolute/old-release --database /private/live.sqlite --backup /private/pre-upgrade.sqlite --plan. Both releases must carry receipts for the same native fence acquisition and definition revision. The project, purchase contract, item IDs, scopes and opening balances must match.",
+      "Only for two trusted exports intentionally made with the native writers independently stopped, add --allow-manual-source to plan, apply and retry. Both missing receipts otherwise return manual_source_approval_required. Two manual exports may span a compatible forward definition revision. A mixed pair or different native acquisitions are rejected even with the flag.",
+      "Drain callers, keep the native source retired and repeat the command without --plan. It reserves the SQLite writer, saves a consistent pre-upgrade backup and commits the dataset change and its migration record together. Keep the same live database path for every target worker. Restart the target gateway, check its health and replay one known purchase with the original principal and key.",
+      "After a lost reply, rerun the same command with the exact release pair and backup. After a committed upgrade, already_applied identifies the original transition even if subsequent sales have changed the live balance. If a previous incomplete attempt left a backup and the source has since recorded new sales, retain that file and supply a fresh backup path."
+    ],
+    "security": [
+      "Migration is a local operator operation. Verify the release archive checksums against a trusted delivery channel. Local manifest and handoff fingerprints bind the transition to the supplied files. The host operator controls private backup paths and current grants.",
+      "The ledger keeps the authoritative balances and purchase receipts, including the original reservation UUIDs and principal aliases. Use the existing current grant mapping. After the new runtime accepts a purchase, returning to an earlier backup requires reconciling later purchases and keeping a single writer."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/guides/standalone-inventory",
+        "credential": "public guide",
+        "purpose": "Discover how to export the source and target packages."
+      },
+      {
+        "method": "GET",
+        "path": "/healthz",
+        "credential": "local generated service health check",
+        "origin": "active Laravel gateway",
+        "purpose": "Check the gateway can open the upgraded dataset."
+      }
+    ],
+    "related": [
+      "standalone-inventory",
+      "write-fence",
       "backup-recovery"
     ]
   }

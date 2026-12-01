@@ -1,0 +1,1489 @@
+{
+  "status": "passed",
+  "baseline_revision": "ce124b21005ef06a130bd68a70228743159367a9",
+  "previous_source_zip_sha256": "d93ff7ac82997c774e062c6c1745f2a79e2f0d50bf5d3d926de627fb2ec9728b",
+  "binary_sha256": {
+    "core": "4d21661ed3618e7fbcae6d3c7165e73ddec238dc0ac1ad82a917063c20786db9",
+    "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "signer": "60b861ec89e1b1ef7812c8c11b5132a87cdfbe1d885ae47f3f6ce4be3a73a440"
+  },
+  "migration_http": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T03:57:47.938197+00:00",
+    "core_sha256": "4d21661ed3618e7fbcae6d3c7165e73ddec238dc0ac1ad82a917063c20786db9",
+    "capture_receipt": {
+      "dataset_id": "c03de8f2b0fc1bc970edc3b881dd908cf676990e3e30cce094f51bd2d03c6db2",
+      "definition_digest": "19a468984d275a5e18daeeddb52d1038732d3a1b03d93732616d2e8ac24fe815",
+      "definition_version": 1,
+      "fence_id": "9dbf2bfa46266626c4e7a911870c6875",
+      "format": "nexuscore.inventory-handoff.v1",
+      "generation": 1,
+      "project_id": "921c18ae28331d1879459635",
+      "seed_sha256": "70fd0c1bd09a8f2f0a586de039e4f4b334fe86bea01b8ef40d4ba3e26e1411ae"
+    },
+    "source_final_and_seed_units": {
+      "east": 42,
+      "west": 65
+    },
+    "generated_files_sha256": {
+      "README.md": "4f990337e2b864d8d17d46abd279da93f3d62af421add5e60390795a3a980173",
+      "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+      "bin/inventory-schema-v1.sql": "f7cf28b5934787b63420e8fecfcfad11a30aef84bfee026ac4397dc8608d29e1",
+      "bin/ledger_backup.py": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+      "bin/ledger_verify.py": "6905cd2cd90e0d9999ab13268225800cca23c82de84b1f7a8a5f59c4dffec888",
+      "bin/migrate-inventory.py": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+      "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "handoff.json": "9bd9e38393799e713827aadc244d96485c2d8e6e814ea86985002f02d9aef80c",
+      "inventory.php": "1ac6bae386fe0ec597fb726f5d8d280c16b3df2ac3ff90c52639098c7be428cf",
+      "manifest.json": "d24c9a220e3be7f0b15fa862a370e67689980506b6fa7b841e9d24f0a5e195b6",
+      "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+      "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+      "seed.sqlite": "70fd0c1bd09a8f2f0a586de039e4f4b334fe86bea01b8ef40d4ba3e26e1411ae"
+    },
+    "previous_generated_files_sha256": {
+      "README.md": "0f6c9fb5dcd326acc734fb30f29248f93276e6e4f647e3d0c2cf597b800c2148",
+      "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+      "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "handoff.json": "c78011753d117d3947e426aa96e572f67cb924ff7465ca4b9b4ba193899e6698",
+      "inventory.php": "a0f4af581e2763193d476cf33e41f0365b38bb5e6e09fbc4d67d35e133db291c",
+      "manifest.json": "0cb03864eca240091e05f3736f8d5bf15bd77c2d1c67371dc6f59acc38308c79",
+      "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+      "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+      "seed.sqlite": "356d6a18a8c5335369cdb0c5cbabbb791498fa6e5a665574ae3bfc56482b98d3"
+    },
+    "previous_capture_receipt": {
+      "dataset_id": "a6df14b9a17e28d7dcb52de164969313e6c879f7fc8719d26a67a9f9ecacf4fb",
+      "definition_digest": "19a468984d275a5e18daeeddb52d1038732d3a1b03d93732616d2e8ac24fe815",
+      "definition_version": 1,
+      "fence_id": "9dbf2bfa46266626c4e7a911870c6875",
+      "format": "nexuscore.inventory-handoff.v1",
+      "generation": 1,
+      "project_id": "921c18ae28331d1879459635",
+      "seed_sha256": "356d6a18a8c5335369cdb0c5cbabbb791498fa6e5a665574ae3bfc56482b98d3"
+    },
+    "previous_runtime_sha256": "a0f4af581e2763193d476cf33e41f0365b38bb5e6e09fbc4d67d35e133db291c",
+    "previous_sdk_sha256": "0836d762d8db451f7560408ad63678e7e7f9c54348355c36f7792a246d75c928",
+    "source_database_removed": true,
+    "export_dataset_count": 3,
+    "detached": {
+      "framework": {
+        "framework": "Laravel Framework 13.44.1",
+        "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "inventory_controller_registered": true,
+        "composer_network_disabled": true
+      },
+      "old_storage_user_version": 0,
+      "new_storage_user_version": 2,
+      "plan_elapsed_ms": 48.781,
+      "first_migration_ms": 55.525,
+      "second_migration_ms": 56.43,
+      "plan_created_no_backup": true,
+      "balances_before_upgrade": {
+        "east": 35,
+        "west": 63
+      },
+      "balances_after_both_upgrades_and_sales": {
+        "east": 34,
+        "west": 58
+      },
+      "initial_reservations_and_exact_receipts": 3,
+      "final_reservations_and_exact_receipts": 5,
+      "same_key_distinct_principals": true,
+      "lost_reply_replayed_with_rotated_grant": true,
+      "invalidated_grant_http": 403,
+      "cross_scope_http": 409,
+      "original_receipt_conflict_http": 409,
+      "retired_gateways_new_sale_http": [
+        503,
+        503
+      ],
+      "second_release_replay_after_fpm_restart": true,
+      "trusted_backups_verified_read_only": 2,
+      "operator_retry_after_sale": "already_applied",
+      "reassigned_native_seller_scopes_error": "invalid_release",
+      "rollback_copy": {
+        "private_restored_file_mode": "0600",
+        "original_receipts_replayed_over_http": 3,
+        "later_purchases_absent": 2,
+        "old_token_http": 403,
+        "current_receipt_replayed_after_retiring_restored_gateway": true,
+        "current_ledger_retained_all_sales": true
+      },
+      "stale_command_error": "ledger_conflict",
+      "ancestor_return_error": "ledger_conflict",
+      "same_live_inode": true
+    }
+  },
+  "crash_recovery": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T03:56:23.013956+00:00",
+    "in_flight_legacy_commit": {
+      "legacy_writer_lock_observed": true,
+      "migration_opened_while_sale_pending": true,
+      "legacy_response_dropped": true,
+      "backup_contains_committed_sale": true,
+      "new_gateway_replayed_original_receipt": true,
+      "reservations": 1,
+      "receipts": 1
+    },
+    "fixture": "previous guarded export and compatible local successor seeds with independent dataset IDs",
+    "previous_runtime_sha256": "a0f4af581e2763193d476cf33e41f0365b38bb5e6e09fbc4d67d35e133db291c",
+    "reference_seed_sha256": "319cc6d11f9caeaa92e9b1e9e7ce91bb696f16ff5dbc93ab08277fa8eb7e7eb4",
+    "migration_cli_sha256": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+    "installed_assets_sha256": {
+      "bin/migrate-inventory.py": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+      "bin/ledger_backup.py": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+      "bin/ledger_verify.py": "6905cd2cd90e0d9999ab13268225800cca23c82de84b1f7a8a5f59c4dffec888",
+      "bin/inventory-schema-v1.sql": "f7cf28b5934787b63420e8fecfcfad11a30aef84bfee026ac4397dc8608d29e1",
+      "inventory.php": "1ac6bae386fe0ec597fb726f5d8d280c16b3df2ac3ff90c52639098c7be428cf"
+    },
+    "framework": "Laravel Framework 13.44.1",
+    "campaigns": [
+      {
+        "journal_mode": "delete",
+        "interrupted_before_backup_publication": 1,
+        "private_unpublished_stage_after_kill": true,
+        "interrupted_before_commit": 2,
+        "committed_response_lost": 1,
+        "published_rollback_mode": "0400",
+        "release_bytecode_files": 0,
+        "backup_failure_file_limit_bytes": 8192,
+        "backup_failure_code": "backup_unavailable",
+        "source_receipt_replayed_after_backup_failure": true,
+        "two_fpm_workers_observed_sleeping_on_each_migration": true,
+        "old_backup_refused_after_intervening_sale": true,
+        "current_backup_reused_without_overwrite": true,
+        "queued_legacy_fresh_and_replay_http": [
+          503,
+          503
+        ],
+        "queued_v2_fresh_and_replay_http": [
+          503,
+          503
+        ],
+        "competing_successors": 2,
+        "successful_successors": 1,
+        "unchanged_live_inode": true,
+        "old_runtime_health_after_commit_http": 503,
+        "retained_migration_snapshots_verified": 2,
+        "superseded_rollback_verified": true,
+        "original_receipt_replayed_on_b_and_c": true,
+        "committed_purchases": 4,
+        "final_reservations": 4,
+        "final_receipts": 4,
+        "opening_item_units": 387,
+        "closing_item_units": 383
+      },
+      {
+        "journal_mode": "wal",
+        "interrupted_before_backup_publication": 1,
+        "private_unpublished_stage_after_kill": true,
+        "interrupted_before_commit": 2,
+        "committed_response_lost": 1,
+        "published_rollback_mode": "0400",
+        "release_bytecode_files": 0,
+        "backup_failure_file_limit_bytes": 8192,
+        "backup_failure_code": "backup_unavailable",
+        "source_receipt_replayed_after_backup_failure": true,
+        "two_fpm_workers_observed_sleeping_on_each_migration": true,
+        "old_backup_refused_after_intervening_sale": true,
+        "current_backup_reused_without_overwrite": true,
+        "queued_legacy_fresh_and_replay_http": [
+          503,
+          503
+        ],
+        "queued_v2_fresh_and_replay_http": [
+          503,
+          503
+        ],
+        "competing_successors": 2,
+        "successful_successors": 1,
+        "unchanged_live_inode": true,
+        "old_runtime_health_after_commit_http": 503,
+        "retained_migration_snapshots_verified": 2,
+        "superseded_rollback_verified": true,
+        "original_receipt_replayed_on_b_and_c": true,
+        "committed_purchases": 4,
+        "final_reservations": 4,
+        "final_receipts": 4,
+        "opening_item_units": 387,
+        "closing_item_units": 383
+      }
+    ]
+  },
+  "capacity": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T03:57:24.962676+00:00",
+    "fixture": "guarded predecessor and a compatible local successor dataset",
+    "predecessor_runtime_sha256": "a0f4af581e2763193d476cf33e41f0365b38bb5e6e09fbc4d67d35e133db291c",
+    "migration_cli_sha256": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+    "backup_helper_sha256": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+    "journal_mode": "delete",
+    "child_file_size_limit_bytes": 32768,
+    "backup_bytes": 32768,
+    "successor_database_bytes": 45056,
+    "limited_cli_error": "storage_unavailable",
+    "original_receipt_http_before_and_after_failure": [
+      200,
+      200
+    ],
+    "same_command_after_capacity_restored": true,
+    "backup_inode_and_sha_preserved": true,
+    "live_inode_preserved": true,
+    "confirmed_reservations": 1,
+    "matching_receipts": 1,
+    "target_replay_http": 200,
+    "confirmed_balance_matches_rollback": true
+  },
+  "signed_upgrade": {
+    "result": "passed",
+    "capture": "manual; all native application writers drained on a private fixture",
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "inventory_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "definition_digests": [
+      "19a468984d275a5e18daeeddb52d1038732d3a1b03d93732616d2e8ac24fe815",
+      "9b2c582db5193a6568ae5eb6fbba661afef923526d116da5704f4df16f051a10",
+      "20503080bd13889572c39743700cdc3c6f3aca3666bb513532e77037088bb940"
+    ],
+    "signed_envelope_file_sha256": {
+      "v2": "0773cda0b5def7efed26b8c3333406bdd7ee078bceca8fc5fec7a03eae67b10c",
+      "v3": "dc988685e11d6df9e08f505419fd0edcd4ec69d8d209cfeaf34e1826953fab11"
+    },
+    "signed_native_replays": 2,
+    "opening_units": {
+      "east": 42,
+      "west": 65
+    },
+    "before_upgrade_units": {
+      "east": 39,
+      "west": 61
+    },
+    "final_units": {
+      "east": 39,
+      "west": 56
+    },
+    "purchase_response_versions": [
+      1,
+      1,
+      2
+    ],
+    "v2_replays_before_refusal": 2,
+    "v2_replays_after_refusal": 3,
+    "backed_up_receipts": 2,
+    "final_live_receipts": 3,
+    "manual_source_without_approval": {
+      "plan": {
+        "error": "manual_source_approval_required"
+      },
+      "apply": {
+        "error": "manual_source_approval_required"
+      }
+    },
+    "plan": {
+      "items": 2,
+      "ledger_version": 1,
+      "receipts": 2,
+      "reservations": 2,
+      "sequence": 1,
+      "source_dataset": "9eeb41ca336c8b82572d6c789155eea52953f76b1631556164ab8dcfddbb552d",
+      "status": "planned",
+      "target_dataset": "5276e82ebdc43e8915b3552de0d52c9a0a9e959b422c3ad9f8caab57fd2ad676",
+      "observed_elapsed_ms": 45.037
+    },
+    "migration": {
+      "backup_sha256": "6e767cd823a7d3cd365bc8532f28c8f574f4ae22dc53468bf456709ff680c41b",
+      "items": 2,
+      "ledger_version": 2,
+      "receipts": 2,
+      "reservations": 2,
+      "sequence": 1,
+      "source_dataset": "9eeb41ca336c8b82572d6c789155eea52953f76b1631556164ab8dcfddbb552d",
+      "status": "migrated",
+      "target_dataset": "5276e82ebdc43e8915b3552de0d52c9a0a9e959b422c3ad9f8caab57fd2ad676",
+      "observed_elapsed_ms": 52.523
+    },
+    "refusals": {
+      "contract_plan": {
+        "error": "invalid_release"
+      },
+      "contract_apply": {
+        "error": "invalid_release"
+      },
+      "downgrade_apply": {
+        "error": "invalid_release"
+      }
+    },
+    "backup_unchanged_after_refusals": true,
+    "started_utc": "2026-12-01T03:57:46.634158+00:00",
+    "completed_utc": "2026-12-01T03:57:55.781028+00:00",
+    "binary_sha256": {
+      "core": "4d21661ed3618e7fbcae6d3c7165e73ddec238dc0ac1ad82a917063c20786db9",
+      "signer": "60b861ec89e1b1ef7812c8c11b5132a87cdfbe1d885ae47f3f6ce4be3a73a440"
+    }
+  },
+  "offline_scale": {
+    "status": "passed",
+    "started_utc": "2026-12-01T03:55:30.202276+00:00",
+    "completed_utc": "2026-12-01T03:55:36.276130+00:00",
+    "fixture": "offline SQL-prepopulated v1 ledger, DELETE journal, one CLI process at a time",
+    "python": "3.12.14",
+    "sqlite": "3.53.1",
+    "platform": "linux",
+    "business_hash_input": "all inventory, reservation and receipt columns in primary-key order",
+    "scenarios": [
+      {
+        "items": 128,
+        "purchases": 10000,
+        "principals": 64,
+        "seller_scopes": 2,
+        "debit_units": 19999,
+        "closing_units": 12769,
+        "pre_migration_file_bytes": 4100096,
+        "rollback_file_bytes": 4100096,
+        "post_migration_file_bytes": 4112384,
+        "matching_business_sha256": "403f4373868366484c3c0dfae9c749f3e6d262050083cf64ba90eb5b7fc44b6a",
+        "stages": {
+          "planned": {
+            "wall_seconds": 0.0948,
+            "user_cpu_seconds": 0.0808,
+            "system_cpu_seconds": 0.0073,
+            "peak_rss_bytes": 19210240
+          },
+          "migrated": {
+            "wall_seconds": 0.1729,
+            "user_cpu_seconds": 0.1334,
+            "system_cpu_seconds": 0.0275,
+            "peak_rss_bytes": 21102592
+          },
+          "already_applied": {
+            "wall_seconds": 0.1117,
+            "user_cpu_seconds": 0.093,
+            "system_cpu_seconds": 0.015,
+            "peak_rss_bytes": 19210240
+          }
+        }
+      },
+      {
+        "items": 1000,
+        "purchases": 100000,
+        "principals": 64,
+        "seller_scopes": 2,
+        "debit_units": 199999,
+        "closing_units": 122001,
+        "pre_migration_file_bytes": 39755776,
+        "rollback_file_bytes": 39755776,
+        "post_migration_file_bytes": 39768064,
+        "matching_business_sha256": "222454e35a97ef0de20f5a83fca9d46c8a6256369891af6586fe241c5f99815c",
+        "stages": {
+          "planned": {
+            "wall_seconds": 0.6306,
+            "user_cpu_seconds": 0.4362,
+            "system_cpu_seconds": 0.187,
+            "peak_rss_bytes": 19435520
+          },
+          "migrated": {
+            "wall_seconds": 1.4314,
+            "user_cpu_seconds": 1.0336,
+            "system_cpu_seconds": 0.3724,
+            "peak_rss_bytes": 21536768
+          },
+          "already_applied": {
+            "wall_seconds": 0.6475,
+            "user_cpu_seconds": 0.475,
+            "system_cpu_seconds": 0.1654,
+            "peak_rss_bytes": 19435520
+          }
+        }
+      }
+    ]
+  },
+  "http_load": {
+    "delete": {
+      "status": "passed",
+      "started_utc": "2026-12-01T03:59:27.594728+00:00",
+      "completed_utc": "2026-12-01T04:00:03.679044+00:00",
+      "core_sha256": "4d21661ed3618e7fbcae6d3c7165e73ddec238dc0ac1ad82a917063c20786db9",
+      "host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "two_native_exports": 2,
+      "journal_mode": "delete",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "seconds_per_stage": 3,
+      "before_upgrade_stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 300,
+          "sent_requests": 300,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 300,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 150,
+            "west": 150
+          },
+          "elapsed_with_drain_seconds": 3,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 4.486,
+            "p95": 7.334,
+            "p99": 12.725
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 4.315,
+            "p95": 6.28,
+            "p99": 12.082
+          },
+          "server_cpu_seconds": 1.08,
+          "server_cpu_percent_of_one_core": 36.0,
+          "server_start_rss_bytes": 82432000,
+          "server_peak_sampled_rss_bytes": 82821120,
+          "server_end_rss_bytes": 82821120,
+          "ledger_after_stage": {
+            "reservations": 300,
+            "matching_receipts": 300,
+            "consumed_units_by_scope": {
+              "east": 225,
+              "west": 225
+            },
+            "remaining_units_by_scope": {
+              "east": 19775,
+              "west": 19775
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 1500,
+          "sent_requests": 1342,
+          "dropped_requests": 158,
+          "drop_reasons": {
+            "full_client_queue": 158
+          },
+          "valid_responses": 1342,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 676,
+            "east": 666
+          },
+          "elapsed_with_drain_seconds": 3.1153,
+          "valid_responses_per_second": 430.77,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 101.902,
+            "p95": 137.81,
+            "p99": 155.386
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 33.781,
+            "p95": 47.543,
+            "p99": 93.225
+          },
+          "server_cpu_seconds": 4.66,
+          "server_cpu_percent_of_one_core": 149.58,
+          "server_start_rss_bytes": 82821120,
+          "server_peak_sampled_rss_bytes": 82927616,
+          "server_end_rss_bytes": 82927616,
+          "ledger_after_stage": {
+            "reservations": 1642,
+            "matching_receipts": 1642,
+            "consumed_units_by_scope": {
+              "east": 1223,
+              "west": 1231
+            },
+            "remaining_units_by_scope": {
+              "east": 18777,
+              "west": 18769
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 3000,
+          "sent_requests": 1353,
+          "dropped_requests": 1647,
+          "drop_reasons": {
+            "full_client_queue": 1647
+          },
+          "valid_responses": 1353,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 668,
+            "east": 685
+          },
+          "elapsed_with_drain_seconds": 3.1004,
+          "valid_responses_per_second": 436.39,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 103.856,
+            "p95": 132.736,
+            "p99": 212.011
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 33.999,
+            "p95": 46.723,
+            "p99": 98.118
+          },
+          "server_cpu_seconds": 4.52,
+          "server_cpu_percent_of_one_core": 145.79,
+          "server_start_rss_bytes": 82927616,
+          "server_peak_sampled_rss_bytes": 82956288,
+          "server_end_rss_bytes": 82956288,
+          "ledger_after_stage": {
+            "reservations": 2995,
+            "matching_receipts": 2995,
+            "consumed_units_by_scope": {
+              "east": 2259,
+              "west": 2235
+            },
+            "remaining_units_by_scope": {
+              "east": 17741,
+              "west": 17765
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 6000,
+          "sent_requests": 1324,
+          "dropped_requests": 4676,
+          "drop_reasons": {
+            "full_client_queue": 4676
+          },
+          "valid_responses": 1324,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 656,
+            "west": 668
+          },
+          "elapsed_with_drain_seconds": 3.0922,
+          "valid_responses_per_second": 428.18,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 103.881,
+            "p95": 186.563,
+            "p99": 213.993
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 33.865,
+            "p95": 47.677,
+            "p99": 114.855
+          },
+          "server_cpu_seconds": 4.5,
+          "server_cpu_percent_of_one_core": 145.53,
+          "server_start_rss_bytes": 82956288,
+          "server_peak_sampled_rss_bytes": 82989056,
+          "server_end_rss_bytes": 82989056,
+          "ledger_after_stage": {
+            "reservations": 4319,
+            "matching_receipts": 4319,
+            "consumed_units_by_scope": {
+              "east": 3230,
+              "west": 3214
+            },
+            "remaining_units_by_scope": {
+              "east": 16770,
+              "west": 16786
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "after_upgrade_stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 300,
+          "sent_requests": 300,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 300,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 150,
+            "east": 150
+          },
+          "elapsed_with_drain_seconds": 3,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 4.859,
+            "p95": 7.936,
+            "p99": 11.751
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 4.703,
+            "p95": 7.421,
+            "p99": 11.445
+          },
+          "server_cpu_seconds": 1.16,
+          "server_cpu_percent_of_one_core": 38.67,
+          "server_start_rss_bytes": 82620416,
+          "server_peak_sampled_rss_bytes": 83021824,
+          "server_end_rss_bytes": 83021824,
+          "ledger_after_stage": {
+            "reservations": 4619,
+            "matching_receipts": 4619,
+            "consumed_units_by_scope": {
+              "east": 3455,
+              "west": 3439
+            },
+            "remaining_units_by_scope": {
+              "east": 16545,
+              "west": 16561
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 1500,
+          "sent_requests": 1249,
+          "dropped_requests": 251,
+          "drop_reasons": {
+            "full_client_queue": 251
+          },
+          "valid_responses": 1249,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 627,
+            "west": 622
+          },
+          "elapsed_with_drain_seconds": 3.1685,
+          "valid_responses_per_second": 394.19,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 109.281,
+            "p95": 166.322,
+            "p99": 185.476
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 36.852,
+            "p95": 61.609,
+            "p99": 74.743
+          },
+          "server_cpu_seconds": 4.52,
+          "server_cpu_percent_of_one_core": 142.65,
+          "server_start_rss_bytes": 83021824,
+          "server_peak_sampled_rss_bytes": 83120128,
+          "server_end_rss_bytes": 83120128,
+          "ledger_after_stage": {
+            "reservations": 5868,
+            "matching_receipts": 5868,
+            "consumed_units_by_scope": {
+              "east": 4384,
+              "west": 4372
+            },
+            "remaining_units_by_scope": {
+              "east": 15616,
+              "west": 15628
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 3000,
+          "sent_requests": 1249,
+          "dropped_requests": 1751,
+          "drop_reasons": {
+            "full_client_queue": 1751
+          },
+          "valid_responses": 1249,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 636,
+            "east": 613
+          },
+          "elapsed_with_drain_seconds": 3.1089,
+          "valid_responses_per_second": 401.75,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 114.191,
+            "p95": 145.268,
+            "p99": 200.133
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.652,
+            "p95": 51.585,
+            "p99": 102.327
+          },
+          "server_cpu_seconds": 4.6,
+          "server_cpu_percent_of_one_core": 147.96,
+          "server_start_rss_bytes": 83120128,
+          "server_peak_sampled_rss_bytes": 83181568,
+          "server_end_rss_bytes": 83181568,
+          "ledger_after_stage": {
+            "reservations": 7117,
+            "matching_receipts": 7117,
+            "consumed_units_by_scope": {
+              "east": 5299,
+              "west": 5317
+            },
+            "remaining_units_by_scope": {
+              "east": 14701,
+              "west": 14683
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 6000,
+          "sent_requests": 1273,
+          "dropped_requests": 4727,
+          "drop_reasons": {
+            "full_client_queue": 4727
+          },
+          "valid_responses": 1273,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 688,
+            "west": 585
+          },
+          "elapsed_with_drain_seconds": 3.114,
+          "valid_responses_per_second": 408.8,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 109.51,
+            "p95": 163.543,
+            "p99": 216.375
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 36.465,
+            "p95": 53.384,
+            "p99": 114.243
+          },
+          "server_cpu_seconds": 4.65,
+          "server_cpu_percent_of_one_core": 149.33,
+          "server_start_rss_bytes": 83185664,
+          "server_peak_sampled_rss_bytes": 83185664,
+          "server_end_rss_bytes": 83185664,
+          "ledger_after_stage": {
+            "reservations": 8390,
+            "matching_receipts": 8390,
+            "consumed_units_by_scope": {
+              "east": 6365,
+              "west": 6193
+            },
+            "remaining_units_by_scope": {
+              "east": 13635,
+              "west": 13807
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "predecessor_confirmed": {
+        "reservations": 4319,
+        "matching_receipts": 4319,
+        "consumed_units_by_scope": {
+          "east": 3230,
+          "west": 3214
+        },
+        "remaining_units_by_scope": {
+          "east": 16770,
+          "west": 16786
+        },
+        "sqlite_integrity": "ok"
+      },
+      "successor_confirmed": {
+        "reservations": 8390,
+        "matching_receipts": 8390,
+        "consumed_units_by_scope": {
+          "east": 6365,
+          "west": 6193
+        },
+        "remaining_units_by_scope": {
+          "east": 13635,
+          "west": 13807
+        },
+        "sqlite_integrity": "ok"
+      },
+      "same_live_inode": true,
+      "backup_matches_all_predecessor_receipts": true,
+      "backup_bytes": 1789952,
+      "operator_command_wall_ms": {
+        "plan": 64.489,
+        "migrate_including_snapshot": 89.7,
+        "retry": 93.91
+      },
+      "old_purchase_replayed_on_target_after_restart": true,
+      "backup_unchanged_after_new_sales": true
+    },
+    "wal": {
+      "status": "passed",
+      "started_utc": "2026-12-01T04:00:03.932491+00:00",
+      "completed_utc": "2026-12-01T04:00:41.340460+00:00",
+      "core_sha256": "4d21661ed3618e7fbcae6d3c7165e73ddec238dc0ac1ad82a917063c20786db9",
+      "host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "two_native_exports": 2,
+      "journal_mode": "wal",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "seconds_per_stage": 3,
+      "before_upgrade_stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 300,
+          "sent_requests": 300,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 300,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 150,
+            "west": 150
+          },
+          "elapsed_with_drain_seconds": 3,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 5.42,
+            "p95": 14.694,
+            "p99": 51.16
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 5.299,
+            "p95": 13.716,
+            "p99": 50.728
+          },
+          "server_cpu_seconds": 1.46,
+          "server_cpu_percent_of_one_core": 48.67,
+          "server_start_rss_bytes": 82632704,
+          "server_peak_sampled_rss_bytes": 82968576,
+          "server_end_rss_bytes": 82968576,
+          "ledger_after_stage": {
+            "reservations": 300,
+            "matching_receipts": 300,
+            "consumed_units_by_scope": {
+              "east": 225,
+              "west": 225
+            },
+            "remaining_units_by_scope": {
+              "east": 19775,
+              "west": 19775
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 1500,
+          "sent_requests": 1283,
+          "dropped_requests": 217,
+          "drop_reasons": {
+            "full_client_queue": 217
+          },
+          "valid_responses": 1283,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 644,
+            "east": 639
+          },
+          "elapsed_with_drain_seconds": 3.1057,
+          "valid_responses_per_second": 413.11,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 111.753,
+            "p95": 126.383,
+            "p99": 150.314
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.715,
+            "p95": 44.737,
+            "p99": 61.413
+          },
+          "server_cpu_seconds": 4.52,
+          "server_cpu_percent_of_one_core": 145.54,
+          "server_start_rss_bytes": 82968576,
+          "server_peak_sampled_rss_bytes": 83083264,
+          "server_end_rss_bytes": 83050496,
+          "ledger_after_stage": {
+            "reservations": 1583,
+            "matching_receipts": 1583,
+            "consumed_units_by_scope": {
+              "east": 1198,
+              "west": 1193
+            },
+            "remaining_units_by_scope": {
+              "east": 18802,
+              "west": 18807
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 3000,
+          "sent_requests": 1162,
+          "dropped_requests": 1838,
+          "drop_reasons": {
+            "full_client_queue": 1838
+          },
+          "valid_responses": 1162,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 568,
+            "east": 594
+          },
+          "elapsed_with_drain_seconds": 3.113,
+          "valid_responses_per_second": 373.28,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 112.04,
+            "p95": 276.202,
+            "p99": 307.924
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.734,
+            "p95": 50.94,
+            "p99": 214.057
+          },
+          "server_cpu_seconds": 4.74,
+          "server_cpu_percent_of_one_core": 152.27,
+          "server_start_rss_bytes": 83050496,
+          "server_peak_sampled_rss_bytes": 83148800,
+          "server_end_rss_bytes": 83120128,
+          "ledger_after_stage": {
+            "reservations": 2745,
+            "matching_receipts": 2745,
+            "consumed_units_by_scope": {
+              "east": 2101,
+              "west": 2044
+            },
+            "remaining_units_by_scope": {
+              "east": 17899,
+              "west": 17956
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 6000,
+          "sent_requests": 1141,
+          "dropped_requests": 4859,
+          "drop_reasons": {
+            "full_client_queue": 4859
+          },
+          "valid_responses": 1141,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 541,
+            "east": 600
+          },
+          "elapsed_with_drain_seconds": 3.1445,
+          "valid_responses_per_second": 362.86,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 122.368,
+            "p95": 159.21,
+            "p99": 311.878
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 40.466,
+            "p95": 53.329,
+            "p99": 194.455
+          },
+          "server_cpu_seconds": 4.59,
+          "server_cpu_percent_of_one_core": 145.97,
+          "server_start_rss_bytes": 83136512,
+          "server_peak_sampled_rss_bytes": 83230720,
+          "server_end_rss_bytes": 83165184,
+          "ledger_after_stage": {
+            "reservations": 3886,
+            "matching_receipts": 3886,
+            "consumed_units_by_scope": {
+              "east": 2965,
+              "west": 2857
+            },
+            "remaining_units_by_scope": {
+              "east": 17035,
+              "west": 17143
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "after_upgrade_stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 300,
+          "sent_requests": 300,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 300,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 150,
+            "east": 150
+          },
+          "elapsed_with_drain_seconds": 3,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 6.458,
+            "p95": 82.094,
+            "p99": 161.111
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 6.28,
+            "p95": 63.094,
+            "p99": 144.706
+          },
+          "server_cpu_seconds": 1.75,
+          "server_cpu_percent_of_one_core": 58.33,
+          "server_start_rss_bytes": 82329600,
+          "server_peak_sampled_rss_bytes": 82706432,
+          "server_end_rss_bytes": 82706432,
+          "ledger_after_stage": {
+            "reservations": 4186,
+            "matching_receipts": 4186,
+            "consumed_units_by_scope": {
+              "east": 3190,
+              "west": 3082
+            },
+            "remaining_units_by_scope": {
+              "east": 16810,
+              "west": 16918
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 1500,
+          "sent_requests": 1062,
+          "dropped_requests": 438,
+          "drop_reasons": {
+            "full_client_queue": 438
+          },
+          "valid_responses": 1062,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 545,
+            "west": 517
+          },
+          "elapsed_with_drain_seconds": 3.1215,
+          "valid_responses_per_second": 340.22,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 134.763,
+            "p95": 155.325,
+            "p99": 247.756
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 44.809,
+            "p95": 54.45,
+            "p99": 139.864
+          },
+          "server_cpu_seconds": 4.55,
+          "server_cpu_percent_of_one_core": 145.76,
+          "server_start_rss_bytes": 82706432,
+          "server_peak_sampled_rss_bytes": 82767872,
+          "server_end_rss_bytes": 82735104,
+          "ledger_after_stage": {
+            "reservations": 5248,
+            "matching_receipts": 5248,
+            "consumed_units_by_scope": {
+              "east": 4005,
+              "west": 3852
+            },
+            "remaining_units_by_scope": {
+              "east": 15995,
+              "west": 16148
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 3000,
+          "sent_requests": 993,
+          "dropped_requests": 2007,
+          "drop_reasons": {
+            "full_client_queue": 2007
+          },
+          "valid_responses": 993,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 514,
+            "east": 479
+          },
+          "elapsed_with_drain_seconds": 3.1329,
+          "valid_responses_per_second": 316.96,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 136.67,
+            "p95": 242.31,
+            "p99": 282.718
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 45.298,
+            "p95": 70.22,
+            "p99": 185.927
+          },
+          "server_cpu_seconds": 4.45,
+          "server_cpu_percent_of_one_core": 142.04,
+          "server_start_rss_bytes": 82735104,
+          "server_peak_sampled_rss_bytes": 82866176,
+          "server_end_rss_bytes": 82833408,
+          "ledger_after_stage": {
+            "reservations": 6241,
+            "matching_receipts": 6241,
+            "consumed_units_by_scope": {
+              "east": 4727,
+              "west": 4637
+            },
+            "remaining_units_by_scope": {
+              "east": 15273,
+              "west": 15363
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 6000,
+          "sent_requests": 1076,
+          "dropped_requests": 4924,
+          "drop_reasons": {
+            "full_client_queue": 4924
+          },
+          "valid_responses": 1076,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 534,
+            "east": 542
+          },
+          "elapsed_with_drain_seconds": 3.122,
+          "valid_responses_per_second": 344.65,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 133.55,
+            "p95": 165.451,
+            "p99": 248.074
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 44.518,
+            "p95": 56.75,
+            "p99": 145.993
+          },
+          "server_cpu_seconds": 4.42,
+          "server_cpu_percent_of_one_core": 141.58,
+          "server_start_rss_bytes": 82833408,
+          "server_peak_sampled_rss_bytes": 82898944,
+          "server_end_rss_bytes": 82857984,
+          "ledger_after_stage": {
+            "reservations": 7317,
+            "matching_receipts": 7317,
+            "consumed_units_by_scope": {
+              "east": 5549,
+              "west": 5443
+            },
+            "remaining_units_by_scope": {
+              "east": 14451,
+              "west": 14557
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "predecessor_confirmed": {
+        "reservations": 3886,
+        "matching_receipts": 3886,
+        "consumed_units_by_scope": {
+          "east": 2965,
+          "west": 2857
+        },
+        "remaining_units_by_scope": {
+          "east": 17035,
+          "west": 17143
+        },
+        "sqlite_integrity": "ok"
+      },
+      "successor_confirmed": {
+        "reservations": 7317,
+        "matching_receipts": 7317,
+        "consumed_units_by_scope": {
+          "east": 5549,
+          "west": 5443
+        },
+        "remaining_units_by_scope": {
+          "east": 14451,
+          "west": 14557
+        },
+        "sqlite_integrity": "ok"
+      },
+      "same_live_inode": true,
+      "backup_matches_all_predecessor_receipts": true,
+      "backup_bytes": 1630208,
+      "operator_command_wall_ms": {
+        "plan": 97.536,
+        "migrate_including_snapshot": 120.394,
+        "retry": 108.052
+      },
+      "old_purchase_replayed_on_target_after_restart": true,
+      "backup_unchanged_after_new_sales": true
+    }
+  },
+  "regressions": {
+    "postgresql_backed_go_tests_and_subtests_passed": 305,
+    "race_checked_go_packages": 8,
+    "go_vet": "passed",
+    "go_mod_verify": "passed",
+    "mcp_tests_passed": 3,
+    "typescript_tests_passed": 6,
+    "standalone_python_tests_passed": 72,
+    "test_harness_python_tests_passed": 12,
+    "legacy_laravel_reservation": {
+      "framework": {
+        "framework": "Laravel Framework 13.44.1",
+        "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "inventory_controller_registered": true,
+        "composer_network_disabled": true
+      },
+      "final_item_race_http": [
+        200,
+        409
+      ],
+      "concurrent_workers_observed": 2,
+      "concurrent_retries": 6,
+      "same_retry_result": true,
+      "new_key_recovered_same_receipt": true,
+      "lost_reply_original_receipt_recovered_after_restart": true,
+      "new_scope_refused_old_receipt_http": 409,
+      "reread_after_fpm_restart": true,
+      "cross_scope_undisclosed_http": 409,
+      "source_credential_refused_http": 403,
+      "reinitialization_refused": true,
+      "balances": {
+        "final": 0,
+        "bulk": 0,
+        "empty": 0,
+        "west": 1
+      },
+      "reservations": 5,
+      "matching_persistent_receipts": 5,
+      "sqlite_integrity": "ok",
+      "unknown_ledger_layout_http": {
+        "health": 503,
+        "write": 503,
+        "replay": 503
+      }
+    },
+    "native_fenced_handoff": [
+      200,
+      200
+    ],
+    "catalog_admission": "passed",
+    "flask_expression_cases": {
+      "unit_price": {
+        "http": 200,
+        "result": "125",
+        "definition_version": "1"
+      },
+      "quantity_discount": {
+        "http": 200,
+        "result": "338",
+        "definition_version": "1"
+      },
+      "signed_decimal": {
+        "http": 200,
+        "result": "125",
+        "definition_version": "1"
+      },
+      "signed_min": {
+        "http": 200,
+        "result": "-9223372036854775808",
+        "definition_version": "1"
+      },
+      "signed_max": {
+        "http": 200,
+        "result": "9223372036854775807",
+        "definition_version": "1"
+      },
+      "arithmetic_overflow": {
+        "http": 422,
+        "code": "function_arithmetic"
+      },
+      "empty_order": {
+        "http": 422,
+        "code": "function_precondition"
+      },
+      "fee_empty_array": {
+        "http": 200,
+        "result": "125",
+        "definition_version": "1"
+      },
+      "body_at_limit": {
+        "http": 200,
+        "result": "125",
+        "definition_version": "1"
+      },
+      "body_over_limit": {
+        "http": 400,
+        "code": "invalid_request"
+      },
+      "wrong_arity": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "wrong_scalar_type": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "out_of_range": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "wrong_case": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "duplicate_member": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "unknown_member": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "invalid_json": {
+        "http": 400,
+        "code": "invalid_arguments"
+      },
+      "quote_token_for_fee": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "fee_token_for_quote": {
+        "http": 403,
+        "code": "forbidden"
+      }
+    },
+    "signed_pricing": "passed",
+    "ebook_verified_accounts": 6,
+    "ebook_checks": {
+      "verified_members": 6,
+      "native_account_review": {
+        "pending_before_approval": 2,
+        "pending_after_first_approval": 1,
+        "pending_after_final_approval": 0,
+        "ordinary_buyer_http": 403,
+        "same_session_after_revoke_http": 403
+      },
+      "merchant_and_reviewer_policy": {
+        "pending_upload": 403,
+        "pending_publish": 403,
+        "revoked_reviewer": 403
+      },
+      "publication": {
+        "public_books": 2,
+        "foreign_claim": 409,
+        "duplicate_claim": 409,
+        "accepted_epub_bytes": 1048576,
+        "oversized_bytes": 1048577,
+        "oversized_http": 413
+      },
+      "orders_and_entitlements": {
+        "create_attempts": 3,
+        "settle_attempts": 3,
+        "unconfirmed_settle": 409,
+        "buyers": 2,
+        "distinct_orders": 2,
+        "epub_content_verified": 2,
+        "merchant_sales_minor": [
+          1299,
+          799
+        ],
+        "units_per_book": 1
+      },
+      "native_protection": {
+        "protected_collections": 6,
+        "protected_operations": 2,
+        "financial_writes_denied": 2,
+        "native_storage_denied": true
+      },
+      "native_wishlist": {
+        "independent_owners": 2,
+        "private_owner_omitted": true,
+        "foreign_writes_denied": 2
+      },
+      "session_revocation": {
+        "gateway_http": 401,
+        "other_buyers_receipt_retained": true
+      },
+      "epub_integrity": {
+        "orchard": {
+          "bytes": 1048576,
+          "sha256": "f4d8e188a31b7310a0f0e39a1cfa4a0e4109f63c6c7e6b451796541477d07105"
+        },
+        "birch": {
+          "bytes": 1915,
+          "sha256": "bd9da83c90df17c79554e7b2799e1023185a068318267f849a279f0d536dc4f9"
+        }
+      }
+    },
+    "ebook_payment_provider": "private loopback simulator"
+  },
+  "preview": {
+    "loopback_health": "passed",
+    "database_container_retained": true,
+    "store_schema_and_product_digests_retained": true,
+    "read_only_mcp_guide_equal_to_http": true
+  },
+  "bounds": [
+    "Guarded captures must share an acquisition and frozen definition.",
+    "Manually drained releases require explicit operator attestation, identical reservation contract, seller ownership and original opening units.",
+    "Performance observations use local finite stages and offline preloaded SQL measurements; caller credentials, payments and general application workflows are separate."
+  ]
+}

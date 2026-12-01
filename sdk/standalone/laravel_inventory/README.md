@@ -21,7 +21,25 @@ export NEXUS_INVENTORY_KEYS_FILE="$state_dir/grants.json"
 php bin/init-inventory.php
 ```
 
-Initialize once. The command checks the seed and its relationships and requires a new destination. If interrupted while publishing the initial seed, rerun the command with the same paths. It finishes an identifiable pending seed publication and refuses to replace a live ledger. A restart must reuse the same database. A new export has its own dataset identifier and opening balances. Migrating a running ledger requires an operator-managed transfer of balances, reservations and receipts. To back up the live database, use SQLite's online backup facility or stop writers and use a consistent offline copy. Restore the matching release and current grants alongside it.
+Initialize once. The command checks the seed and its relationships and requires a new destination. If interrupted while publishing the initial seed, rerun the command with the same paths. It finishes an identifiable pending seed publication and refuses to replace a live ledger. A restart must reuse the same database. A fresh export has its own dataset identifier. Use the migration command below to attach a compatible release to your existing live ledger. To back up the live database, use SQLite's online backup facility or stop writers and use a consistent offline copy. Restore the matching release and current grants alongside it.
+
+## Upgrade an existing inventory service
+
+Use Linux and Python 3.11 or newer with the standard SQLite module and its deserialize support on the database host. Keep both trusted release directories with their original manifests, seeds and any handoff receipts. Install the target's locked Composer dependencies first. Keep the same absolute database path, grant file and stable principal aliases. Each release must represent the same project, reservation contract, seller scopes, item IDs and original opening balances. For two guarded exports the generation, fence ID and frozen revision must match. The command requires both handoff receipts by default. For two genuine manual exports, independently verify that the native writers were drained and remain stopped, then add `--allow-manual-source` to every plan, apply and retry command. This flag attests the operator’s verification because older manifests omit the capture mode. Manual exports may move to a newer compatible definition. A mixed guarded/manual pair is rejected. The target must carry a fresh dataset ID. The migrator checks that every existing receipt agrees with its reservation and that the live units reconcile with all sales.
+
+Run these commands from the **target** release. Supply the old release's canonical directory, the existing 0600 database and a new rollback filename in a private 0700 directory outside both releases.
+
+```sh
+old_release=/srv/bookstore/releases/previous
+export NEXUS_INVENTORY_DB=/srv/bookstore/state/live.sqlite
+rollback=/srv/bookstore/state/pre-upgrade.sqlite
+python3 bin/migrate-inventory.py --from-release "$old_release" --database "$NEXUS_INVENTORY_DB" --backup "$rollback" --plan
+python3 bin/migrate-inventory.py --from-release "$old_release" --database "$NEXUS_INVENTORY_DB" --backup "$rollback"
+```
+
+A plan reports the source, target and ledger counts. Schedule a brief checkout pause for apply. Applying the change waits for admitted SQLite writes, saves a private 0400 rollback snapshot, and commits the new dataset identity and receipt layout in the original database. Keep that same database on all target workers. Route purchases to the target after its `GET /healthz` succeeds, then replay one known purchase with its original principal and idempotency key. The original receipt should return. Requests using the retired release's dataset receive `503 inventory_unavailable` after cutover.
+
+If the command is interrupted, retry it from the same release with the same arguments. A committed migration returns `already_applied` after verifying its retained backup. A busy ledger can be retried. If a rollback snapshot was published before an interrupted commit and more sales occurred on the original service, keep the snapshot and use a new backup filename. To restore an earlier state, first stop writers, reconcile all later sales and receipts, and restore the snapshot to a fresh private 0600 database with its matching release and current grants. Keep a single writable ledger for the stock.
 
 ## Issue one service grant
 

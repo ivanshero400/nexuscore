@@ -187,6 +187,24 @@ function nexus_inventory_database(string $directory, string $dataset): PDO
     return $db;
 }
 
+/** Select the receipt layout against the transaction snapshot used by the caller. */
+function nexus_inventory_receipt_table(PDO $db, string $dataset): string
+{
+    if ($db->query('SELECT dataset_id FROM meta LIMIT 2')->fetchAll(PDO::FETCH_COLUMN) !== [$dataset]) {
+        throw new RuntimeException('The ledger belongs to a different release.');
+    }
+    $version = $db->query('PRAGMA user_version')->fetchColumn();
+    if ($version === 0) {
+        return 'receipts';
+    }
+    if ($version === 2 && $db->query(
+        'SELECT target_dataset FROM inventory_migrations ORDER BY sequence DESC LIMIT 1'
+    )->fetchColumn() === $dataset) {
+        return 'inventory_receipts_v2';
+    }
+    throw new RuntimeException('Unsupported inventory ledger revision.');
+}
+
 function nexus_inventory_inputs(stdClass $m, string $raw): array
 {
     if (strlen($raw) > 8192) {
@@ -217,18 +235,19 @@ function nexus_inventory_uuid(): string
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
 }
 
-function nexus_inventory_reserve(PDO $db, array $scopes, string $digest, array $grant, string $key, string $item, int $qty): string
+function nexus_inventory_reserve(PDO $db, stdClass $manifest, string $digest, array $grant, string $key, string $item, int $qty): string
 {
-    // A writer can wait here while the operator rotates or withdraws a grant.
+    // A migration or a grant change may commit while this request waits.
     $db->exec('BEGIN IMMEDIATE');
     try {
-        if ((nexus_inventory_grants($scopes)[$digest] ?? null) !== $grant) {
+        $receipts = nexus_inventory_receipt_table($db, $manifest->dataset_id);
+        if ((nexus_inventory_grants($manifest->scopes)[$digest] ?? null) !== $grant) {
             throw new NexusInventoryRefusal(403, 'forbidden', 'Operation access denied.');
         }
         [$actor, $scope] = $grant;
-        $lookup = $db->prepare('SELECT r.scope, r.item_id, r.quantity, r.reservation_id,
+        $lookup = $db->prepare("SELECT r.scope, r.item_id, r.quantity, r.reservation_id,
                                        EXISTS(SELECT 1 FROM inventory i WHERE i.id = r.item_id AND i.scope = r.scope) AS item_in_scope
-                                FROM receipts r WHERE r.principal = ? AND r.idempotency_key = ?');
+                                FROM $receipts r WHERE r.principal = ? AND r.idempotency_key = ?");
         $lookup->execute([$actor, $key]);
         $receipt = $lookup->fetch(PDO::FETCH_ASSOC);
         $lookup->closeCursor();
@@ -252,8 +271,8 @@ function nexus_inventory_reserve(PDO $db, array $scopes, string $digest, array $
             $reservation = nexus_inventory_uuid();
             $order = $db->prepare('INSERT INTO reservations(id, item_id, quantity, principal, scope) VALUES(?, ?, ?, ?, ?)');
             $order->execute([$reservation, $item, $qty, $actor, $scope]);
-            $save = $db->prepare('INSERT INTO receipts(principal, idempotency_key, scope, item_id, quantity, reservation_id)
-                                  VALUES(?, ?, ?, ?, ?, ?)');
+            $save = $db->prepare("INSERT INTO $receipts(principal, idempotency_key, scope, item_id, quantity, reservation_id)
+                                  VALUES(?, ?, ?, ?, ?, ?)");
             $save->execute([$actor, $key, $scope, $item, $qty, $reservation]);
         }
         $db->exec('COMMIT');
@@ -288,9 +307,12 @@ function nexus_inventory_response(string $directory, string $method, string $uri
         }
         if ($health) {
             $db = nexus_inventory_database($directory, $m->dataset_id);
-            $db->query('SELECT i.id, i.scope, i.units, r.id, r.item_id, r.quantity, r.principal, r.scope,
+            $db->beginTransaction();
+            $receipts = nexus_inventory_receipt_table($db, $m->dataset_id);
+            $db->query("SELECT i.id, i.scope, i.units, r.id, r.item_id, r.quantity, r.principal, r.scope,
                                k.principal, k.idempotency_key, k.scope, k.item_id, k.quantity, k.reservation_id
-                        FROM inventory i, reservations r, receipts k LIMIT 0')->closeCursor();
+                        FROM inventory i, reservations r, $receipts k LIMIT 0")->closeCursor();
+            $db->commit();
             return [200, $headers, $method === 'HEAD' ? '' : '{"status":"ok"}'];
         }
         $digest = hash('sha256', $authorization[1]);
@@ -303,7 +325,7 @@ function nexus_inventory_response(string $directory, string $method, string $uri
         }
         [$item, $quantity] = nexus_inventory_inputs($m, $raw);
         $db = nexus_inventory_database($directory, $m->dataset_id);
-        $id = nexus_inventory_reserve($db, $m->scopes, $digest, $grant, $idempotency, $item, $quantity);
+        $id = nexus_inventory_reserve($db, $m, $digest, $grant, $idempotency, $item, $quantity);
         $headers['Nexus-Definition-Version'] = (string)$m->definition_version;
         return [200, $headers, json_encode(['steps' => [$m->take_step => $item, $m->insert_step => $id]], JSON_THROW_ON_ERROR)];
     } catch (NexusInventoryRefusal $error) {

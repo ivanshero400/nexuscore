@@ -150,6 +150,9 @@ class InventoryExport(unittest.TestCase):
                     self.assertNotIn(secret.encode(), raw)
         self.assertTrue(os.access(self.out / "artisan", os.X_OK))
         self.assertTrue(os.access(self.out / "bin/init-inventory.php", os.X_OK))
+        for name in ("migrate-inventory.py", "ledger_backup.py", "ledger_verify.py", "inventory-schema-v1.sql"):
+            self.assertEqual((self.out / "bin" / name).read_bytes(),
+                             (exporter.INVENTORY_TEMPLATES / "bin" / name).read_bytes())
         self.assertTrue((self.out / "storage/framework/cache/data").is_dir())
 
     def test_acquire_binds_generation_to_exact_seed_and_never_reopens_source(self):

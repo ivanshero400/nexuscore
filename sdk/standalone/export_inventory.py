@@ -22,44 +22,13 @@ from inventory_profile import compile_profile
 INVENTORY_TEMPLATES = Path(__file__).resolve().with_name("laravel_inventory")
 FENCE_ID = re.compile(r"[0-9a-f]{32}")
 SHARED_FILES = ("composer.lock", "artisan", "bootstrap/providers.php", "config/cache.php")
-INVENTORY_FILES = ("README.md", "inventory.php", "bin/init-inventory.php", "bootstrap/app.php", "routes/inventory.php",
-                   "app/Http/Controllers/InventoryController.php", "public/index.php")
+INVENTORY_FILES = ("README.md", "inventory.php", "bin/init-inventory.php", "bin/migrate-inventory.py",
+                   "bin/ledger_backup.py", "bin/ledger_verify.py", "bin/inventory-schema-v1.sql",
+                   "bootstrap/app.php", "routes/inventory.php", "app/Http/Controllers/InventoryController.php",
+                   "public/index.php")
 RUNTIME_DIRS = ("bootstrap/cache", "storage/framework/cache/data", "storage/framework/sessions",
                 "storage/framework/views", "storage/logs", "resources/views")
-SEED_SCHEMA = """
-CREATE TABLE meta (
-    dataset_id TEXT NOT NULL PRIMARY KEY CHECK(length(dataset_id) = 64)
-) WITHOUT ROWID;
-
-CREATE TABLE inventory (
-    id TEXT NOT NULL PRIMARY KEY,
-    scope TEXT NOT NULL,
-    units INTEGER NOT NULL CHECK(typeof(units) = 'integer' AND units >= 0),
-    UNIQUE(id, scope)
-) WITHOUT ROWID;
-
-CREATE TABLE reservations (
-    id TEXT NOT NULL PRIMARY KEY,
-    item_id TEXT NOT NULL,
-    quantity INTEGER NOT NULL CHECK(typeof(quantity) = 'integer' AND quantity > 0),
-    principal TEXT NOT NULL,
-    scope TEXT NOT NULL,
-    FOREIGN KEY(item_id, scope) REFERENCES inventory(id, scope),
-    UNIQUE(id, item_id, quantity, principal, scope)
-) WITHOUT ROWID;
-
-CREATE TABLE receipts (
-    principal TEXT NOT NULL,
-    idempotency_key TEXT NOT NULL,
-    scope TEXT NOT NULL,
-    item_id TEXT NOT NULL,
-    quantity INTEGER NOT NULL CHECK(typeof(quantity) = 'integer' AND quantity > 0),
-    reservation_id TEXT NOT NULL UNIQUE,
-    PRIMARY KEY(principal, idempotency_key),
-    FOREIGN KEY(reservation_id, item_id, quantity, principal, scope)
-        REFERENCES reservations(id, item_id, quantity, principal, scope)
-) WITHOUT ROWID;
-"""
+SEED_SCHEMA = (INVENTORY_TEMPLATES / "bin/inventory-schema-v1.sql").read_text(encoding="utf-8")
 
 
 def editor_schema(client):

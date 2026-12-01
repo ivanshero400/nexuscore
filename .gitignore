@@ -8,3 +8,7 @@ bin/
 !sdk/standalone/laravel_inventory/bin/
 sdk/standalone/laravel_inventory/bin/*
 !sdk/standalone/laravel_inventory/bin/init-inventory.php
+!sdk/standalone/laravel_inventory/bin/migrate-inventory.py
+!sdk/standalone/laravel_inventory/bin/ledger_backup.py
+!sdk/standalone/laravel_inventory/bin/ledger_verify.py
+!sdk/standalone/laravel_inventory/bin/inventory-schema-v1.sql

@@ -4,6 +4,7 @@
 
 | Gate | Result |
 |---|---|
+| Existing Laravel purchase ledger | Two successive upgrades preserved balances, caller aliases and original receipts. A lost migration reply and a storage failure both recovered. [Measured cutover, load and compatibility](#upgrade-a-live-laravel-ledger) |
 | Build and source checks | Six static Linux executables built for AMD64 and ARM64. The full Go suite ran with the race detector and disposable PostgreSQL DSNs. Go vet, module checksum verification and govulncheck passed. AMD64 was executed. ARM64 was cross-compiled. |
 | External clients | A real Chromium browser tested the independent console at desktop and mobile sizes. Standard-input/output MCP and Python and TypeScript clients read the same live record. The generated client and read-contract test were exercised. A read-only MCP regression rejected a stored tool-shaped instruction as an executable action. |
 | Verification SMS costs after restore | Both the shipped API and the older API returned 429 on the restored database before either private gateway could send. The previously archived neighbor had no snapshot usage row. [SMS recovery](recovery.md#sms-usage-after-a-logical-restore) |
@@ -672,3 +673,35 @@ Six five-second stages alternated the order of fenced and unfenced runs. Each su
 | 2,000 | Fenced | 1,936.24 | 6.630 / 28.726 / 44.233 | 310 |
 
 These rates describe short local reads. The machine report includes sampled API CPU, RSS and database connections. After the load, a new purchase was refused and a restart recovered the balance and original receipt. Deployment cutover still requires one authoritative destination ledger and independent reconciliation of payments and uncertain source orders. [Machine results](inventory-handoff.json) · [Reproduce locally](../tests/README.md#source-inventory-handoff-and-recovery) · [Operator guide](../docs/standalone-inventory.md)
+
+## Upgrade a live Laravel ledger
+
+A project editor froze a two-seller reservation workflow. While a single native acquisition remained active, the export tool from `ce124b2` produced release A and the current exporter produced releases B and C. Each had a different dataset ID. The fixture shut down NexusCore and removed its PostgreSQL container before sending purchases to the independent Laravel 13 gateways.
+
+The two upgrades kept the same SQLite file and took 55.5 ms and 56.4 ms on this small ledger, including the pre-upgrade backup. All three predecessor receipts remained readable under their original principal, including a purchase with a lost reply and a subsequently rotated credential. The final ledger held five purchases with 34 units in the east shop and 58 in the west. A fresh copy of the first rollback snapshot returned the three original receipts through the predecessor. The two later purchases stayed on the final ledger. The check also exported a real pair of swapped seller authorizations. Migration refused it before creating a backup or changing stock.
+
+| Additional exercise | Result |
+|---|---|
+| A legacy purchase owns the SQLite writer when migration starts | The sale committed before snapshot. After its HTTP reply was dropped, the target returned the same receipt and the backup contained one debit. |
+| A queued predecessor request waits behind migration | Fresh and replay requests from each retired layout returned 503. The active release returned the original receipt. Two concurrent proposed successors produced one successful transition. |
+| Process interruption in SQLite DELETE and WAL modes | Interrupted before snapshot publication and before commit. An interrupted command reused a current snapshot and refused one predating another sale. After commit without operator acknowledgement, a retry verified the sealed backup and returned `already_applied`. |
+| File growth capped after snapshot publication | A 32,768-byte snapshot survived the failed commit. Old Laravel replayed its purchase. With the child limit removed, repeating the command produced a 45,056-byte target ledger and the new service replayed it. |
+| Signed metadata revision on an operator-drained source | A native signed update added an optional field. The manual migration required `--allow-manual-source` on both plan and apply, preserved both earlier receipts and accepted a third sale at definition version 2. A subsequently signed change to the quantity input name and a downgrade were both refused. |
+| Offline history scan | With 100,000 SQL-preloaded purchases, 1,000 items and 64 principals, plan took 0.631 s and apply including backup took 1.431 s. Peak process RSS during apply was 21,536,768 bytes. All stock, reservation and receipt columns agreed in the live target, the original snapshot and the independent expected digest. |
+
+### Purchases over HTTP during the upgrade exercise
+
+Each journal mode used a fresh native project with 20,000 units in each of two shops. Two PHP-FPM workers served new purchases through Nginx. For each release a bounded open-loop generator offered 100, 500, 1,000 and 2,000 requests/s for three seconds each. The table shows the 2,000/s stage, comprising 6,000 scheduled arrivals per row. End-to-end P95 starts at the scheduled arrival. Process startup, drains, reconciliation and migration ran outside these load stages.
+
+| SQLite journal | Release | Completed orders/s | Valid orders | Arrivals never dispatched | HTTP or content errors | P95 |
+|---|---|---:|---:|---:|---:|---:|
+| DELETE | Predecessor | 428.18 | 1,324 | 4,676 | 0 | 186.6 ms |
+| DELETE | Successor | 408.80 | 1,273 | 4,727 | 0 | 163.5 ms |
+| WAL | Predecessor | 362.86 | 1,141 | 4,859 | 0 | 159.2 ms |
+| WAL | Successor | 344.65 | 1,076 | 4,924 | 0 | 165.5 ms |
+
+All 15,707 acknowledged HTTP purchases reconciled to their buyer receipts and stock across both exercises. Both rollbacks matched every predecessor purchase, the target replayed an original receipt after FPM restart and a second operator invocation preserved subsequent sales. Applying the upgrade took 89.7 ms with 4,319 prior receipts in DELETE mode and 120.4 ms with 3,886 in WAL mode. These short local runs include saturation and dropped arrivals. The JSON evidence includes every offered rate, dispatch counts, P50/P95/P99, CPU, sampled RSS and operator command timings.
+
+The PostgreSQL-backed suite passed 305 Go tests and subtests. Eight packages passed the race detector. Go vet, module verification, 72 standalone Python tests, 12 test harness tests, three MCP tests, six TypeScript tests and the independent marketplace's six-account purchase scenario passed. The replacement local preview returned identical migration instructions via HTTP and read-only MCP and retained the original store and product. Runtime validation used Linux amd64. Shipping a complete multi-framework marketplace, carrying live payments and migrating stock ownership are outside this export profile.
+
+[Machine-readable measurements](inventory-ledger-migration.json) · [Operator procedure](../docs/standalone-inventory.md#upgrade-a-live-laravel-ledger) · [Reproduction commands](../tests/README.md#upgrading-a-live-laravel-ledger)
