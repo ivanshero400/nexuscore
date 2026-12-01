@@ -1,0 +1,1290 @@
+{
+  "completed_utc": "2026-12-01T02:50:19.010726+00:00",
+  "binary_sha256": {
+    "core": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+    "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  },
+  "inventory_http": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T02:48:57.063640+00:00",
+    "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+    "php_runtime": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "definition_version": 1,
+    "seeded_scopes": [
+      "east",
+      "west"
+    ],
+    "source_database_removed": true,
+    "native_final_item_race_http": [
+      200,
+      409
+    ],
+    "native_success_replayed": true,
+    "refused_exports": [
+      "development",
+      "deploy role",
+      "overlapping scoped items"
+    ],
+    "detached": {
+      "framework": {
+        "framework": "Laravel Framework 13.44.1",
+        "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "inventory_controller_registered": true,
+        "composer_network_disabled": true
+      },
+      "final_item_race_http": [
+        200,
+        409
+      ],
+      "concurrent_workers_observed": 2,
+      "concurrent_retries": 6,
+      "same_retry_result": true,
+      "new_key_recovered_same_receipt": true,
+      "lost_reply_original_receipt_recovered_after_restart": true,
+      "new_scope_refused_old_receipt_http": 409,
+      "reread_after_fpm_restart": true,
+      "cross_scope_undisclosed_http": 409,
+      "source_credential_refused_http": 403,
+      "reinitialization_refused": true,
+      "balances": {
+        "final": 0,
+        "bulk": 0,
+        "empty": 0,
+        "west": 1
+      },
+      "reservations": 5,
+      "matching_persistent_receipts": 5,
+      "sqlite_integrity": "ok"
+    },
+    "generated_files_sha256": {
+      "README.md": "029dad2b3f7324193c4d7131ac816626e28097cc6255f87856ad24caf434c3a0",
+      "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+      "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "inventory.php": "a0f4af581e2763193d476cf33e41f0365b38bb5e6e09fbc4d67d35e133db291c",
+      "manifest.json": "d9e953001039a9656a38023a90affe80d910a0524a76987e066764b86618360b",
+      "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+      "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+      "seed.sqlite": "7e62a2615bc8e7a33d8fcaf6053074ca1478d2d1856fbcbadf81da8e3f32aaca"
+    }
+  },
+  "event_workflow": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T02:49:17.244629+00:00",
+    "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+    "framework": "Laravel Framework 13.44.1",
+    "compiled_names": {
+      "operation": "issue_passes",
+      "item_input": "show",
+      "quantity_input": "batch_size",
+      "stock_resource": "performances",
+      "stock_field": "unclaimed",
+      "take_step": "claim_capacity",
+      "insert_step": "issue_ticket"
+    },
+    "source_database_removed": true,
+    "opening_units": 2147483651,
+    "quantity": 2147483649,
+    "native_and_detached_units_left": 2,
+    "other_venue_units": 5,
+    "wrong_input_http": 400,
+    "other_venue_http": 409,
+    "source_and_detached_receipts_replayed": true,
+    "reservation_and_receipt_count": 1
+  },
+  "writer_recovery": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T02:49:09.657597+00:00",
+    "laravel": "Laravel Framework 13.44.1",
+    "recorded_scope": "east",
+    "busy_http": 503,
+    "busy_wait_ms": 5056.445,
+    "receipt_persistence_failure_http": 503,
+    "multiply_linked_sidecar_http": 503,
+    "failed_writes_left_ledger_unchanged": true,
+    "concurrent_initial_calls": {
+      "clients": 16,
+      "sent": 16,
+      "verified_responses": 16,
+      "seconds_including_drain": 0.02635,
+      "verified_requests_per_second": 607.18,
+      "request_latency_ms": {
+        "p50": 15.642,
+        "p95": 24.744,
+        "p99": 24.744
+      }
+    },
+    "after_gateway_restart": {
+      "clients": 8,
+      "sent": 2048,
+      "verified_responses": 2048,
+      "seconds_including_drain": 2.81903,
+      "verified_requests_per_second": 726.49,
+      "request_latency_ms": {
+        "p50": 10.158,
+        "p95": 14.278,
+        "p99": 31.268
+      },
+      "gateway_cpu_seconds": 5.43
+    },
+    "worker_count": 2,
+    "database_copies_accepting_requests": 1,
+    "reservations": 1,
+    "receipts": 1,
+    "online_backup_restored_original_receipt": true,
+    "older_snapshot_predates_reservation": true,
+    "other_items_unchanged": true,
+    "sqlite_integrity_and_foreign_keys_passed": true
+  },
+  "initialization_recovery": {
+    "result": "passed",
+    "completed_utc": "2026-12-01T02:48:57.394317+00:00",
+    "seed_sha256": "7e62a2615bc8e7a33d8fcaf6053074ca1478d2d1856fbcbadf81da8e3f32aaca",
+    "simultaneous_initializers": 12,
+    "successful_publications": 1,
+    "published_mode": "0600",
+    "wrong_dataset_refused": true,
+    "existing_database_refused": true,
+    "active_publisher_lock_preserved": true,
+    "operator_hardlink_preserved": true,
+    "simulated_post_link_interruption": true,
+    "rerun_preserved_final_inode_and_seed": true,
+    "committed_reservation_and_receipt_preserved": true
+  },
+  "http_body_and_startup_controls": {
+    "oversized_content_length": 413,
+    "oversized_chunked": 413,
+    "missing_idempotency": 400,
+    "missing_auth": 401,
+    "private_manifest": 404,
+    "valid_post": 200,
+    "receipt_count_after_retries_and_artisan_caching": 1,
+    "units_before": 4,
+    "units_after": 3
+  },
+  "grant_rotation_before_fix": {
+    "verified_utc": "2026-12-01T02:31:27.251485+00:00",
+    "runtime_sha256": "b58deabd93f7f215c1361396378508089f55df8ffb6152ca8dd4d09cb81b0027",
+    "queued_authenticated_write_after_rotation_http": 200,
+    "remaining_units": 3,
+    "reservations": 1,
+    "receipts": 1
+  },
+  "grant_rotation_after_fix": {
+    "result": "passed",
+    "completed_utc": "2026-12-01T02:48:59.301784+00:00",
+    "framework": "Laravel Framework 13.44.1",
+    "database_fixture": "private copy of exported two-seller bookstore",
+    "new_write_token_rotated": {
+      "worker_had_database_open_before_rotation": true,
+      "queued_request_http": 403,
+      "rotation_after_request_start_ms": 22.466,
+      "completion_after_rotation_ms": 9.789
+    },
+    "committed_receipt_scope_reassigned": {
+      "worker_had_database_open_before_rotation": true,
+      "queued_request_http": 403,
+      "rotation_after_request_start_ms": 21.616,
+      "completion_after_rotation_ms": 4.718
+    },
+    "opening_units": 4,
+    "closing_units": 3,
+    "final_reservations": 1,
+    "final_receipts": 1,
+    "restored_scope_replayed_exact_response": true
+  },
+  "new_purchases": {
+    "delete_journal": {
+      "status": "passed",
+      "started_utc": "2026-12-01T02:46:55.016697+00:00",
+      "completed_utc": "2026-12-01T02:47:23.835261+00:00",
+      "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+      "php_runtime": {
+        "php": "8.4.27",
+        "sqlite": "3.46.1",
+        "pdo_driver": "sqlite"
+      },
+      "framework": "Laravel Framework 13.44.1",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "artisan": {
+        "cleared_after_pool_shutdown": true,
+        "new_bootstrap_files": [
+          "config.php",
+          "events.php",
+          "routes-v7.php"
+        ]
+      },
+      "database": "SQLite local filesystem, full synchronous writes",
+      "sqlite_journal_mode": "delete",
+      "fpm_workers": 2,
+      "nginx_workers": 1,
+      "load_host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "client_workers": 16,
+      "client_queue_capacity": 32,
+      "seconds_per_stage": 5,
+      "workload": "two scope-bound buyers reserve one or two units using a new key per arrival",
+      "measurement": "stage CPU and summed RSS cover both masters and all three workers; RSS includes shared pages per process",
+      "source_postgres_removed": true,
+      "opening": {
+        "reservations": 0,
+        "matching_receipts": 0,
+        "consumed_units_by_scope": {
+          "east": 0,
+          "west": 0
+        },
+        "remaining_units_by_scope": {
+          "east": 20000,
+          "west": 20000
+        },
+        "sqlite_integrity": "ok"
+      },
+      "stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 500,
+          "sent_requests": 500,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 500,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 250,
+            "west": 250
+          },
+          "elapsed_with_drain_seconds": 5,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 5.1,
+            "p95": 9.26,
+            "p99": 23.494
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 4.962,
+            "p95": 9.047,
+            "p99": 23.353
+          },
+          "server_cpu_seconds": 2.19,
+          "server_cpu_percent_of_one_core": 43.8,
+          "server_start_rss_bytes": 83361792,
+          "server_peak_sampled_rss_bytes": 84373504,
+          "server_end_rss_bytes": 84373504,
+          "ledger_after_stage": {
+            "reservations": 500,
+            "matching_receipts": 500,
+            "consumed_units_by_scope": {
+              "east": 375,
+              "west": 375
+            },
+            "remaining_units_by_scope": {
+              "east": 19625,
+              "west": 19625
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 2500,
+          "sent_requests": 2225,
+          "dropped_requests": 275,
+          "drop_reasons": {
+            "full_client_queue": 275
+          },
+          "valid_responses": 2225,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 1116,
+            "west": 1109
+          },
+          "elapsed_with_drain_seconds": 5.1142,
+          "valid_responses_per_second": 435.07,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 100.196,
+            "p95": 144.063,
+            "p99": 190.682
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 33.502,
+            "p95": 52.541,
+            "p99": 80.977
+          },
+          "server_cpu_seconds": 7.68,
+          "server_cpu_percent_of_one_core": 150.17,
+          "server_start_rss_bytes": 84373504,
+          "server_peak_sampled_rss_bytes": 84557824,
+          "server_end_rss_bytes": 84557824,
+          "ledger_after_stage": {
+            "reservations": 2725,
+            "matching_receipts": 2725,
+            "consumed_units_by_scope": {
+              "east": 2041,
+              "west": 2038
+            },
+            "remaining_units_by_scope": {
+              "east": 17959,
+              "west": 17962
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 5000,
+          "sent_requests": 2207,
+          "dropped_requests": 2793,
+          "drop_reasons": {
+            "full_client_queue": 2793
+          },
+          "valid_responses": 2207,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 1100,
+            "west": 1107
+          },
+          "elapsed_with_drain_seconds": 5.1086,
+          "valid_responses_per_second": 432.02,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 105.277,
+            "p95": 146.548,
+            "p99": 210.219
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 34.861,
+            "p95": 51.226,
+            "p99": 76.082
+          },
+          "server_cpu_seconds": 7.46,
+          "server_cpu_percent_of_one_core": 146.03,
+          "server_start_rss_bytes": 84557824,
+          "server_peak_sampled_rss_bytes": 84611072,
+          "server_end_rss_bytes": 84611072,
+          "ledger_after_stage": {
+            "reservations": 4932,
+            "matching_receipts": 4932,
+            "consumed_units_by_scope": {
+              "east": 3694,
+              "west": 3686
+            },
+            "remaining_units_by_scope": {
+              "east": 16306,
+              "west": 16314
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 10000,
+          "sent_requests": 2178,
+          "dropped_requests": 7822,
+          "drop_reasons": {
+            "full_client_queue": 7822
+          },
+          "valid_responses": 2178,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 1124,
+            "west": 1054
+          },
+          "elapsed_with_drain_seconds": 5.141,
+          "valid_responses_per_second": 423.66,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 107.307,
+            "p95": 148.793,
+            "p99": 179.915
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 35.098,
+            "p95": 53.196,
+            "p99": 78.295
+          },
+          "server_cpu_seconds": 7.42,
+          "server_cpu_percent_of_one_core": 144.33,
+          "server_start_rss_bytes": 84611072,
+          "server_peak_sampled_rss_bytes": 84627456,
+          "server_end_rss_bytes": 84627456,
+          "ledger_after_stage": {
+            "reservations": 7110,
+            "matching_receipts": 7110,
+            "consumed_units_by_scope": {
+              "east": 5389,
+              "west": 5279
+            },
+            "remaining_units_by_scope": {
+              "east": 14611,
+              "west": 14721
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "final": {
+        "reservations": 7110,
+        "matching_receipts": 7110,
+        "consumed_units_by_scope": {
+          "east": 5389,
+          "west": 5279
+        },
+        "remaining_units_by_scope": {
+          "east": 14611,
+          "west": 14721
+        },
+        "sqlite_integrity": "ok"
+      },
+      "replay_after_fpm_restart_preserved_result_and_ledgers": true
+    },
+    "write_ahead_log": {
+      "status": "passed",
+      "started_utc": "2026-12-01T02:47:24.002681+00:00",
+      "completed_utc": "2026-12-01T02:47:52.402528+00:00",
+      "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+      "php_runtime": {
+        "php": "8.4.27",
+        "sqlite": "3.46.1",
+        "pdo_driver": "sqlite"
+      },
+      "framework": "Laravel Framework 13.44.1",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "artisan": {
+        "cleared_after_pool_shutdown": true,
+        "new_bootstrap_files": [
+          "config.php",
+          "events.php",
+          "routes-v7.php"
+        ]
+      },
+      "database": "SQLite local filesystem, full synchronous writes",
+      "sqlite_journal_mode": "wal",
+      "fpm_workers": 2,
+      "nginx_workers": 1,
+      "load_host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "client_workers": 16,
+      "client_queue_capacity": 32,
+      "seconds_per_stage": 5,
+      "workload": "two scope-bound buyers reserve one or two units using a new key per arrival",
+      "measurement": "stage CPU and summed RSS cover both masters and all three workers; RSS includes shared pages per process",
+      "source_postgres_removed": true,
+      "opening": {
+        "reservations": 0,
+        "matching_receipts": 0,
+        "consumed_units_by_scope": {
+          "east": 0,
+          "west": 0
+        },
+        "remaining_units_by_scope": {
+          "east": 20000,
+          "west": 20000
+        },
+        "sqlite_integrity": "ok"
+      },
+      "stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 500,
+          "sent_requests": 500,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 500,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 250,
+            "east": 250
+          },
+          "elapsed_with_drain_seconds": 5,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 5.387,
+            "p95": 13.318,
+            "p99": 26.332
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 5.243,
+            "p95": 12.754,
+            "p99": 25.399
+          },
+          "server_cpu_seconds": 2.33,
+          "server_cpu_percent_of_one_core": 46.6,
+          "server_start_rss_bytes": 83734528,
+          "server_peak_sampled_rss_bytes": 84279296,
+          "server_end_rss_bytes": 84279296,
+          "ledger_after_stage": {
+            "reservations": 500,
+            "matching_receipts": 500,
+            "consumed_units_by_scope": {
+              "east": 375,
+              "west": 375
+            },
+            "remaining_units_by_scope": {
+              "east": 19625,
+              "west": 19625
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 2500,
+          "sent_requests": 2080,
+          "dropped_requests": 420,
+          "drop_reasons": {
+            "full_client_queue": 420
+          },
+          "valid_responses": 2080,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 1057,
+            "east": 1023
+          },
+          "elapsed_with_drain_seconds": 5.1016,
+          "valid_responses_per_second": 407.72,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 113.774,
+            "p95": 144.416,
+            "p99": 166.133
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.776,
+            "p95": 49.291,
+            "p99": 67.559
+          },
+          "server_cpu_seconds": 7.39,
+          "server_cpu_percent_of_one_core": 144.86,
+          "server_start_rss_bytes": 84287488,
+          "server_peak_sampled_rss_bytes": 84385792,
+          "server_end_rss_bytes": 84353024,
+          "ledger_after_stage": {
+            "reservations": 2580,
+            "matching_receipts": 2580,
+            "consumed_units_by_scope": {
+              "east": 1914,
+              "west": 1958
+            },
+            "remaining_units_by_scope": {
+              "east": 18086,
+              "west": 18042
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 5000,
+          "sent_requests": 1946,
+          "dropped_requests": 3054,
+          "drop_reasons": {
+            "full_client_queue": 3054
+          },
+          "valid_responses": 1946,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 954,
+            "east": 992
+          },
+          "elapsed_with_drain_seconds": 5.106,
+          "valid_responses_per_second": 381.12,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 121.149,
+            "p95": 173.778,
+            "p99": 199.722
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 39.203,
+            "p95": 55.767,
+            "p99": 94.881
+          },
+          "server_cpu_seconds": 7.27,
+          "server_cpu_percent_of_one_core": 142.38,
+          "server_start_rss_bytes": 84353024,
+          "server_peak_sampled_rss_bytes": 84455424,
+          "server_end_rss_bytes": 84389888,
+          "ledger_after_stage": {
+            "reservations": 4526,
+            "matching_receipts": 4526,
+            "consumed_units_by_scope": {
+              "east": 3398,
+              "west": 3404
+            },
+            "remaining_units_by_scope": {
+              "east": 16602,
+              "west": 16596
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 10000,
+          "sent_requests": 2142,
+          "dropped_requests": 7858,
+          "drop_reasons": {
+            "full_client_queue": 7858
+          },
+          "valid_responses": 2142,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 1111,
+            "east": 1031
+          },
+          "elapsed_with_drain_seconds": 5.1226,
+          "valid_responses_per_second": 418.15,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 109.111,
+            "p95": 139.876,
+            "p99": 157.334
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 36.06,
+            "p95": 50.016,
+            "p99": 64.173
+          },
+          "server_cpu_seconds": 7.53,
+          "server_cpu_percent_of_one_core": 147.0,
+          "server_start_rss_bytes": 84389888,
+          "server_peak_sampled_rss_bytes": 84467712,
+          "server_end_rss_bytes": 84410368,
+          "ledger_after_stage": {
+            "reservations": 6668,
+            "matching_receipts": 6668,
+            "consumed_units_by_scope": {
+              "east": 4926,
+              "west": 5059
+            },
+            "remaining_units_by_scope": {
+              "east": 15074,
+              "west": 14941
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "final": {
+        "reservations": 6668,
+        "matching_receipts": 6668,
+        "consumed_units_by_scope": {
+          "east": 4926,
+          "west": 5059
+        },
+        "remaining_units_by_scope": {
+          "east": 15074,
+          "west": 14941
+        },
+        "sqlite_integrity": "ok"
+      },
+      "replay_after_fpm_restart_preserved_result_and_ledgers": true
+    },
+    "delete_repeat": {
+      "status": "passed",
+      "started_utc": "2026-12-01T02:47:52.715101+00:00",
+      "completed_utc": "2026-12-01T02:48:21.507463+00:00",
+      "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+      "php_runtime": {
+        "php": "8.4.27",
+        "sqlite": "3.46.1",
+        "pdo_driver": "sqlite"
+      },
+      "framework": "Laravel Framework 13.44.1",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "artisan": {
+        "cleared_after_pool_shutdown": true,
+        "new_bootstrap_files": [
+          "config.php",
+          "events.php",
+          "routes-v7.php"
+        ]
+      },
+      "database": "SQLite local filesystem, full synchronous writes",
+      "sqlite_journal_mode": "delete",
+      "fpm_workers": 2,
+      "nginx_workers": 1,
+      "load_host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "client_workers": 16,
+      "client_queue_capacity": 32,
+      "seconds_per_stage": 5,
+      "workload": "two scope-bound buyers reserve one or two units using a new key per arrival",
+      "measurement": "stage CPU and summed RSS cover both masters and all three workers; RSS includes shared pages per process",
+      "source_postgres_removed": true,
+      "opening": {
+        "reservations": 0,
+        "matching_receipts": 0,
+        "consumed_units_by_scope": {
+          "east": 0,
+          "west": 0
+        },
+        "remaining_units_by_scope": {
+          "east": 20000,
+          "west": 20000
+        },
+        "sqlite_integrity": "ok"
+      },
+      "stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 500,
+          "sent_requests": 500,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 500,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 250,
+            "east": 250
+          },
+          "elapsed_with_drain_seconds": 5,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 4.654,
+            "p95": 120.091,
+            "p99": 230.181
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 4.476,
+            "p95": 66.258,
+            "p99": 230.064
+          },
+          "server_cpu_seconds": 1.88,
+          "server_cpu_percent_of_one_core": 37.6,
+          "server_start_rss_bytes": 83468288,
+          "server_peak_sampled_rss_bytes": 84582400,
+          "server_end_rss_bytes": 84582400,
+          "ledger_after_stage": {
+            "reservations": 500,
+            "matching_receipts": 500,
+            "consumed_units_by_scope": {
+              "east": 375,
+              "west": 375
+            },
+            "remaining_units_by_scope": {
+              "east": 19625,
+              "west": 19625
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 2500,
+          "sent_requests": 2273,
+          "dropped_requests": 227,
+          "drop_reasons": {
+            "full_client_queue": 227
+          },
+          "valid_responses": 2273,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 1139,
+            "east": 1134
+          },
+          "elapsed_with_drain_seconds": 5.1036,
+          "valid_responses_per_second": 445.37,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 68.303,
+            "p95": 131.104,
+            "p99": 412.113
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 31.082,
+            "p95": 47.132,
+            "p99": 71.436
+          },
+          "server_cpu_seconds": 7.27,
+          "server_cpu_percent_of_one_core": 142.45,
+          "server_start_rss_bytes": 84582400,
+          "server_peak_sampled_rss_bytes": 84647936,
+          "server_end_rss_bytes": 84647936,
+          "ledger_after_stage": {
+            "reservations": 2773,
+            "matching_receipts": 2773,
+            "consumed_units_by_scope": {
+              "east": 2076,
+              "west": 2084
+            },
+            "remaining_units_by_scope": {
+              "east": 17924,
+              "west": 17916
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 5000,
+          "sent_requests": 2214,
+          "dropped_requests": 2786,
+          "drop_reasons": {
+            "full_client_queue": 2786
+          },
+          "valid_responses": 2214,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 1065,
+            "east": 1149
+          },
+          "elapsed_with_drain_seconds": 5.1086,
+          "valid_responses_per_second": 433.39,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 103.346,
+            "p95": 152.811,
+            "p99": 208.804
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 34.006,
+            "p95": 52.606,
+            "p99": 79.666
+          },
+          "server_cpu_seconds": 7.28,
+          "server_cpu_percent_of_one_core": 142.5,
+          "server_start_rss_bytes": 84647936,
+          "server_peak_sampled_rss_bytes": 84742144,
+          "server_end_rss_bytes": 84742144,
+          "ledger_after_stage": {
+            "reservations": 4987,
+            "matching_receipts": 4987,
+            "consumed_units_by_scope": {
+              "east": 3823,
+              "west": 3684
+            },
+            "remaining_units_by_scope": {
+              "east": 16177,
+              "west": 16316
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 10000,
+          "sent_requests": 2290,
+          "dropped_requests": 7710,
+          "drop_reasons": {
+            "full_client_queue": 7710
+          },
+          "valid_responses": 2290,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "west": 1033,
+            "east": 1257
+          },
+          "elapsed_with_drain_seconds": 5.0893,
+          "valid_responses_per_second": 449.96,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 103.311,
+            "p95": 138.245,
+            "p99": 178.716
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 33.921,
+            "p95": 46.639,
+            "p99": 72.683
+          },
+          "server_cpu_seconds": 7.38,
+          "server_cpu_percent_of_one_core": 145.01,
+          "server_start_rss_bytes": 84742144,
+          "server_peak_sampled_rss_bytes": 84783104,
+          "server_end_rss_bytes": 84783104,
+          "ledger_after_stage": {
+            "reservations": 7277,
+            "matching_receipts": 7277,
+            "consumed_units_by_scope": {
+              "east": 5720,
+              "west": 5259
+            },
+            "remaining_units_by_scope": {
+              "east": 14280,
+              "west": 14741
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "final": {
+        "reservations": 7277,
+        "matching_receipts": 7277,
+        "consumed_units_by_scope": {
+          "east": 5720,
+          "west": 5259
+        },
+        "remaining_units_by_scope": {
+          "east": 14280,
+          "west": 14741
+        },
+        "sqlite_integrity": "ok"
+      },
+      "replay_after_fpm_restart_preserved_result_and_ledgers": true
+    }
+  },
+  "rollback_journal_during_commit": {
+    "before_fix": {
+      "status": "errors",
+      "started_utc": "2026-12-01T02:43:14.529884+00:00",
+      "completed_utc": "2026-12-01T02:43:42.337887+00:00",
+      "core_sha256": "52badee0ebe855c8e7b02ccb72ce4e285124089dd736d2556befd46b1e8e3e13",
+      "php_runtime": {
+        "php": "8.4.27",
+        "sqlite": "3.46.1",
+        "pdo_driver": "sqlite"
+      },
+      "framework": "Laravel Framework 13.44.1",
+      "fpm": {
+        "php": "8.4.27",
+        "opcache_running": true,
+        "jit_enabled": false
+      },
+      "artisan": {
+        "cleared_after_pool_shutdown": true,
+        "new_bootstrap_files": [
+          "config.php",
+          "events.php",
+          "routes-v7.php"
+        ]
+      },
+      "database": "SQLite local filesystem, full synchronous writes",
+      "fpm_workers": 2,
+      "nginx_workers": 1,
+      "load_host": {
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "available_cpu_ids": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "cgroup_cpu_max": "400000 100000",
+        "cgroup_memory_max_bytes": "17179869184"
+      },
+      "client_workers": 16,
+      "client_queue_capacity": 32,
+      "seconds_per_stage": 5,
+      "workload": "two scope-bound buyers reserve one or two units using a new key per arrival",
+      "measurement": "stage CPU and summed RSS cover both masters and all three workers; RSS includes shared pages per process",
+      "source_postgres_removed": true,
+      "opening": {
+        "reservations": 0,
+        "matching_receipts": 0,
+        "consumed_units_by_scope": {
+          "east": 0,
+          "west": 0
+        },
+        "remaining_units_by_scope": {
+          "east": 20000,
+          "west": 20000
+        },
+        "sqlite_integrity": "ok"
+      },
+      "stages": [
+        {
+          "offered_rps": 100,
+          "offered_requests": 500,
+          "sent_requests": 500,
+          "dropped_requests": 0,
+          "drop_reasons": {},
+          "valid_responses": 500,
+          "errors": 0,
+          "error_breakdown": {},
+          "valid_by_scope": {
+            "east": 250,
+            "west": 250
+          },
+          "elapsed_with_drain_seconds": 5,
+          "valid_responses_per_second": 100.0,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 5.992,
+            "p95": 83.242,
+            "p99": 129.442
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 5.848,
+            "p95": 82.072,
+            "p99": 125.682
+          },
+          "server_cpu_seconds": 2.99,
+          "server_cpu_percent_of_one_core": 59.8,
+          "server_start_rss_bytes": 83644416,
+          "server_peak_sampled_rss_bytes": 84709376,
+          "server_end_rss_bytes": 84709376,
+          "ledger_after_stage": {
+            "reservations": 500,
+            "matching_receipts": 500,
+            "consumed_units_by_scope": {
+              "east": 375,
+              "west": 375
+            },
+            "remaining_units_by_scope": {
+              "east": 19625,
+              "west": 19625
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 500,
+          "offered_requests": 2500,
+          "sent_requests": 2243,
+          "dropped_requests": 257,
+          "drop_reasons": {
+            "full_client_queue": 257
+          },
+          "valid_responses": 2240,
+          "errors": 3,
+          "error_breakdown": {
+            "http_503": 3
+          },
+          "valid_by_scope": {
+            "east": 1108,
+            "west": 1132
+          },
+          "elapsed_with_drain_seconds": 5.1244,
+          "valid_responses_per_second": 437.12,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 100.048,
+            "p95": 131.906,
+            "p99": 219.725
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 34.023,
+            "p95": 47.378,
+            "p99": 70.188
+          },
+          "server_cpu_seconds": 7.41,
+          "server_cpu_percent_of_one_core": 144.6,
+          "server_start_rss_bytes": 84709376,
+          "server_peak_sampled_rss_bytes": 84799488,
+          "server_end_rss_bytes": 84799488,
+          "ledger_after_stage": {
+            "reservations": 2740,
+            "matching_receipts": 2740,
+            "consumed_units_by_scope": {
+              "east": 2032,
+              "west": 2074
+            },
+            "remaining_units_by_scope": {
+              "east": 17968,
+              "west": 17926
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 1000,
+          "offered_requests": 5000,
+          "sent_requests": 2034,
+          "dropped_requests": 2966,
+          "drop_reasons": {
+            "full_client_queue": 2966
+          },
+          "valid_responses": 2031,
+          "errors": 3,
+          "error_breakdown": {
+            "http_503": 3
+          },
+          "valid_by_scope": {
+            "west": 1003,
+            "east": 1028
+          },
+          "elapsed_with_drain_seconds": 5.1318,
+          "valid_responses_per_second": 395.77,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 113.587,
+            "p95": 168.626,
+            "p99": 188.665
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.479,
+            "p95": 57.255,
+            "p99": 76.387
+          },
+          "server_cpu_seconds": 6.99,
+          "server_cpu_percent_of_one_core": 136.21,
+          "server_start_rss_bytes": 84799488,
+          "server_peak_sampled_rss_bytes": 84828160,
+          "server_end_rss_bytes": 84828160,
+          "ledger_after_stage": {
+            "reservations": 4771,
+            "matching_receipts": 4771,
+            "consumed_units_by_scope": {
+              "east": 3564,
+              "west": 3559
+            },
+            "remaining_units_by_scope": {
+              "east": 16436,
+              "west": 16441
+            },
+            "sqlite_integrity": "ok"
+          }
+        },
+        {
+          "offered_rps": 2000,
+          "offered_requests": 10000,
+          "sent_requests": 2058,
+          "dropped_requests": 7942,
+          "drop_reasons": {
+            "full_client_queue": 7942
+          },
+          "valid_responses": 2056,
+          "errors": 2,
+          "error_breakdown": {
+            "http_503": 2
+          },
+          "valid_by_scope": {
+            "west": 1062,
+            "east": 994
+          },
+          "elapsed_with_drain_seconds": 5.0952,
+          "valid_responses_per_second": 403.52,
+          "valid_latency_ms_from_scheduled": {
+            "p50": 115.37,
+            "p95": 146.322,
+            "p99": 232.778
+          },
+          "valid_latency_ms_from_send": {
+            "p50": 37.934,
+            "p95": 50.492,
+            "p99": 69.292
+          },
+          "server_cpu_seconds": 7.14,
+          "server_cpu_percent_of_one_core": 140.13,
+          "server_start_rss_bytes": 84828160,
+          "server_peak_sampled_rss_bytes": 84873216,
+          "server_end_rss_bytes": 84873216,
+          "ledger_after_stage": {
+            "reservations": 6827,
+            "matching_receipts": 6827,
+            "consumed_units_by_scope": {
+              "east": 5093,
+              "west": 5128
+            },
+            "remaining_units_by_scope": {
+              "east": 14907,
+              "west": 14872
+            },
+            "sqlite_integrity": "ok"
+          }
+        }
+      ],
+      "final": {
+        "reservations": 6827,
+        "matching_receipts": 6827,
+        "consumed_units_by_scope": {
+          "east": 5093,
+          "west": 5128
+        },
+        "remaining_units_by_scope": {
+          "east": 14907,
+          "west": 14872
+        },
+        "sqlite_integrity": "ok"
+      },
+      "replay_after_fpm_restart_preserved_result_and_ledgers": true
+    },
+    "independent_diagnostic": {
+      "private_regular_deleted_journal_observations": 6,
+      "mode_octal": "0100600",
+      "link_count": 0
+    },
+    "persistent_hardlinked_sidecar_http": 503
+  },
+  "documented_cli": {
+    "fresh_composer_install_and_platform_check": true,
+    "private_grant_example": true,
+    "sample_item_discovery": true,
+    "same_purchase_receipt": true
+  },
+  "regressions": {
+    "go_tests_and_subtests": 285,
+    "race_packages": 8,
+    "go_vet_and_module_verify": true,
+    "standalone_unit_tests": 42,
+    "mcp_unit_tests": 3,
+    "typescript_sdk_tests": 2,
+    "bookstore_verified_sessions": 6,
+    "native_workflows_in_account_fixture": 11,
+    "external_definition_sha256": "ff8f6cee3753ece9d3521da31aa443f0790de27fdfb83660acf2d551dde9abd1",
+    "native_signed_prices_successful_quotes": 102,
+    "native_signed_prices_http_errors": 0,
+    "standalone_flask_expression_restart_cases": 19,
+    "snapshot_admission_refusal_controls": 13,
+    "catalog_fpm_recovery": "passed",
+    "read_only_catalog_http": {
+      "native": 55,
+      "detached_flask": 55,
+      "detached_php": 55,
+      "restarted_php": 55,
+      "detached_laravel": 55,
+      "restarted_laravel": 55
+    },
+    "research_resource_sdk_and_wire_bytes": 1181
+  },
+  "preview": {
+    "loopback_health_http": 200,
+    "same_preexisting_database_container": true,
+    "preserved_schema_and_sample_product": true,
+    "native_inventory_guide_matches_read_only_mcp": true
+  }
+}

@@ -111,38 +111,47 @@ def metadata_ok(headers, version):
 
 
 def measure(origin, path, keys, version, oracle, pid, rate, seconds, *, sample_usage=proc_usage):
+    auth = {scope: {"Authorization": "Bearer " + token} for scope, token in keys.items()}
+
+    def read(api, scope, sequence):
+        status, raw, headers = api.raw_with_headers("GET", path, headers=auth[scope])
+        if status != 200:
+            return f"http_{status}"
+        if raw != oracle[scope] or not metadata_ok(headers, version):
+            return "content_or_scope_mismatch"
+        return "valid"
+
+    def warm_client(api):
+        for scope in SCOPES:
+            verify(read(api, scope, None) == "valid", "Client warm-up failed")
+
+    return measure_arrivals(origin, pid, rate, seconds, SCOPES, warm_client, read, sample_usage=sample_usage)
+
+
+def measure_arrivals(origin, pid, rate, seconds, scopes, warm_client, send, *, sample_usage=proc_usage):
+    """Schedule bounded, evenly spaced arrivals. The caller validates each transmitted response."""
     pending = Queue(maxsize=QUEUE_CAPACITY)
     ready = threading.Barrier(CLIENTS + 1)
     done = threading.Event()
-    auth = {scope: {"Authorization": "Bearer " + token} for scope, token in keys.items()}
 
     def client():
         samples = []
         with closing(Api(origin)) as api:
-            def read(scope):
-                try:
-                    status, raw, headers = api.raw_with_headers("GET", path, headers=auth[scope])
-                except (OSError, http.client.HTTPException):
-                    return "transport_error"
-                if status != 200:
-                    return f"http_{status}"
-                if raw != oracle[scope] or not metadata_ok(headers, version):
-                    return "content_or_scope_mismatch"
-                return "valid"
-
             try:
-                for scope in SCOPES:
-                    verify(read(scope) == "valid", "Client warm-up failed")
+                warm_client(api)
                 ready.wait(timeout=15)
                 while True:
                     try:
-                        due, scope = pending.get(timeout=0.05)
+                        due, scope, sequence = pending.get(timeout=0.05)
                     except Empty:
                         if done.is_set():
                             break
                         continue
                     sent = time.monotonic()
-                    result = read(scope)
+                    try:
+                        result = send(api, scope, sequence)
+                    except (OSError, http.client.HTTPException):
+                        result = "transport_error"
                     end = time.monotonic()
                     samples.append((scope, result, due, sent, end))
             except BaseException:
@@ -172,7 +181,7 @@ def measure(origin, path, keys, version, oracle, pid, rate, seconds, *, sample_u
                     dropped["late_generator"] += 1
                     continue
                 try:
-                    pending.put_nowait((due, SCOPES[i % len(SCOPES)]))
+                    pending.put_nowait((due, scopes[i % len(scopes)], i))
                 except Full:
                     dropped["full_client_queue"] += 1
         finally:

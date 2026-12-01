@@ -64,3 +64,5 @@ Portable archives are bytes in both SDKs. Keeping the original archive bytes pre
 For immutable catalog reads, export a selected resource to Flask, PHP or Laravel with multiple scoped source credentials. Both SDKs can also fetch the caller’s raw snapshot bytes. [Catalog export and SDK calls](../docs/standalone-catalog.md)
 
 To generate a standalone Flask service for selected frozen project expressions, use the operator exporter. [Flask export](../docs/standalone-flask.md)
+
+An independent Laravel reservation service enforces captured seller partitions and records durable idempotency receipts. [Workflow exporter](../docs/standalone-inventory.md)

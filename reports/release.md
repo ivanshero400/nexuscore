@@ -603,3 +603,36 @@ On one local host the generator offered 100, 500, 1,000 and 2,000 requests per s
 Both OPcache-enabled Laravel configurations handled all 2,500 arrivals during the 500/s stage. Running `php artisan optimize` on the release reduced P95 at that stage from 15.374 to 7.515 ms in this run. The workload used a small fixed catalog, a local Unix FastCGI socket, two PHP-FPM workers, one Nginx worker and JIT disabled. The results file includes P50/P95/P99, CPU, sampled RSS, and dropped arrivals by cause for each stage. Summed RSS includes shared pages in each process.
 
 [Measurements](standalone-php.json) · [Run the tests](../tests/README.md#standalone-php-and-laravel-catalogs) · [Export a catalog](../docs/standalone-catalog.md)
+
+## Standalone Laravel inventory reservations
+
+A frozen native workflow can become a writable Laravel 13 application with independent credentials and a private SQLite database. The compiler accepts a two-resource definition with a stock decrement, a linked reservation insert and fixed seller read policies. It takes the input, operation, field and step names from the source. Captured data supplies the opening inventory. An operator assigns each local calling principal to one scope.
+
+On the native bookstore, two buyers competed for the final book. One received HTTP 200 and one received HTTP 409. After stopping NexusCore and removing the disposable PostgreSQL container, two PHP-FPM workers produced the same outcome. Six simultaneous retries with identical inputs returned the same reservation UUID. After a committed response was lost on the downstream connection, the restarted service returned the original UUID. Five distinct purchases produced five linked receipts. The independent ledger and both sellers' final balances were checked directly.
+
+A separate event ticket project used a different operation, resource, stock column, argument names and step names. The native and generated operations each reserved 2,147,483,649 units, leaving two. The other venue kept its five units. A repeated key returned the existing ticket. An attempt outside the caller's venue returned HTTP 409.
+
+### Failures and recovery
+
+- When an early implementation waited for SQLite's writer lock, an already admitted request could commit after its bearer was revoked. On the same controlled workload the corrected service checked the grant again after acquiring the lock and returned HTTP 403. Another queued request lost access to its prior receipt after the operator reassigned its scope. A hard cutover across the separate grant file and SQLite still requires draining active transactions.
+- A private test held the writer lock beyond the configured timeout, then introduced a controlled database failure at receipt insertion. Both calls returned HTTP 503. The same stock balance, zero reservations and zero receipts remained after each failure. Sixteen concurrent retries with the original key then produced one debit, one reservation and one receipt.
+- Two restarted PHP-FPM workers served 2,048 repeated requests from eight clients, each validating the original receipt. An online SQLite backup taken after acknowledgment returned that same receipt on a fresh gateway while the original database was offline. A snapshot taken before the sale still contained the opening balance.
+- Twelve concurrent initializer processes produced one new 0600 database. The drill modeled process loss after the verified seed had been linked at its final name. Rerunning the initializer finished that interrupted publication with the same inode and content. It refused a different dataset, an active publisher, an unrelated hard link and a database that already held a reservation.
+
+The generated README was executed in a clean directory. The documented grant, sample item lookup and purchase commands returned the same receipt twice. The native suite passed 285 Go tests and subtests against disposable PostgreSQL, with race checks in eight packages. The standalone unit suite passed 42 tests. The six-account marketplace, signed pricing and independent Flask function fixtures also passed. The existing loopback preview retained its database and sample product. HTTP and read-only MCP returned the same inventory export guide.
+
+### New purchases under load
+
+The first two-worker run exposed an intermittent HTTP 503 while another writer removed SQLite's rollback journal. Of 6,835 requests sent, 6,827 produced matching sales and receipts. A separate instrumented run recorded a regular 0600 journal with a link count of zero on all six occurrences of the filesystem check failure. That inode was already unlinked. The revised check accepts this transient observation while refusing a multiply linked journal. A separate fixture preserved the unrelated hard link, returned HTTP 503 and recovered after the test link was removed.
+
+Three five-second-per-stage campaigns offered 100, 500, 1,000 and 2,000 **new purchases per second**, alternating between two sellers. Every sent purchase had a new idempotency key and a quantity of one or two units. Across the three campaigns the generator scheduled 54,000 arrivals, dropped 32,945 before transmission and sent 21,055. Each transmitted request produced one validated response, one reservation and one matching receipt. Both sellers' final stock reconciled to the quantity actually sold. Replaying a committed key after restarting the gateway preserved the receipt in each campaign.
+
+| SQLite journal at 2,000 offered/s | Valid purchases/s including drain | P95 from scheduled arrival (ms) | Dropped of 10,000 arrivals |
+|---|---:|---:|---:|
+| DELETE, first run | 423.66 | 148.793 | 7,822 |
+| WAL | 418.15 | 139.876 | 7,858 |
+| DELETE, repeat | 449.96 | 138.245 | 7,710 |
+
+The generated application ran with two PHP-FPM workers, OPcache and Laravel's optimized configuration on one local host. Both journal configurations used full synchronous writes. These measurements cover durable stock purchases in the illustrated workload. The evidence includes P50/P95/P99, CPU, peak sampled RSS, all generator drops and independent SQL reconciliation.
+
+[Machine-readable measurements](standalone-inventory.json) · [Reproduce the runs](../tests/README.md#writable-laravel-inventory-reservations) · [Export and operate the service](../docs/standalone-inventory.md)

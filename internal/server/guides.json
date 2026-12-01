@@ -672,6 +672,40 @@
       "payments"
     ]
   },
+  "standalone-inventory": {
+    "title": "Export a frozen reservation operation to standalone Laravel",
+    "setup": [
+      "Select a frozen two-resource definition with one operation. It must decrement an integer stock column by a positive integer and then insert a reservation with the stock row reference and that same quantity. Named GET policies select the stock field and restrict each scope to a seller.",
+      "From the checkout set NEXUS_PROJECT_KEY to the private editor credential. Run python3 sdk/standalone/export_inventory.py --url <origin> --project-id <id> --workflow <operation> --sources-file <private-scope-map> --out <new-directory>. Each source bearer is evaluated by the native policy engine. The export refuses unsupported constructs and overlapping inventory rows.",
+      "In the generated directory install the locked Composer dependencies. Set NEXUS_INVENTORY_DB to a fresh absolute path in a private state directory outside the release. Initialize that database once using php bin/init-inventory.php. Set NEXUS_INVENTORY_KEYS_FILE to an absolute private JSON grant file keyed by stable principal alias, each value containing scope and token. Serve public/index.php and forward Authorization and Idempotency-Key.",
+      "After an uncertain response, retry with the same principal, item, quantity and Idempotency-Key. The service returns the original reservation UUID, including after a worker restart."
+    ],
+    "security": [
+      "Only the operator creates independent runtime grants. Source snapshot credentials and editor authority stay with the source. Give callers only their own scoped credentials and keep the grant file owner-readable.",
+      "Use one authoritative writable database for the captured stock. Stop other stock writers before capture and keep them stopped after cutover. Native project freeze protects the definition while record writes remain available.",
+      "The seed contains opening units. The target starts a new reservation ledger. Back up the live database and protect the manifest, seed and grant file. Reinitializing a second database from the opening seed creates a separate ledger."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/operations/{operation}",
+        "origin": "generated Laravel service",
+        "credential": "independent buyer grant bound to one exported seller scope",
+        "headers": {
+          "Idempotency-Key": "checkout-attempt-001"
+        },
+        "request": {
+          "book": "<book UUID>",
+          "qty": 1
+        },
+        "purpose": "Use the actual UUID and quantity input names from manifest.json. The response maps both source step names to their record UUIDs."
+      }
+    ],
+    "related": [
+      "standalone-catalog",
+      "permissions"
+    ]
+  },
   "standalone-catalog": {
     "title": "Export a frozen resource as a scoped Flask, PHP or Laravel catalog",
     "setup": [
@@ -704,7 +738,8 @@
     "related": [
       "permissions",
       "account-roles",
-      "standalone-flask"
+      "standalone-flask",
+      "standalone-inventory"
     ]
   },
   "standalone-flask": {

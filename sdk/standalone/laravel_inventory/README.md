@@ -1,0 +1,70 @@
+# Standalone Laravel inventory reservations
+
+This service executes the frozen operation named in `manifest.json`. It decrements one scoped item's available stock, records the reservation and saves a durable receipt in one SQLite transaction. It runs independently of NexusCore. The release contains opening inventory in `seed.sqlite`. Subsequent reservations live in a separate database.
+
+## Install and initialize
+
+Use 64-bit PHP 8.3 or later supported by the lock, Composer, and PDO SQLite on a local filesystem that supports file locking and hard links. Start in this release directory. Keep the release and private state on the server. Before capturing the opening balances, stop new reservations on the source, drain its in-flight writes and resolve uncertain requests against the source ledger. Keep those writers stopped through cutover. Retry a request against the system that first received it. Source reservations and their retry history stay in the source ledger. Point all workers at the same live database.
+
+```sh
+composer install --no-dev --prefer-dist --no-interaction
+composer check-platform-reqs --no-dev
+php artisan --version
+state_dir="${PWD}-state"
+mkdir -m 700 "$state_dir"
+export NEXUS_INVENTORY_DB="$state_dir/live.sqlite"
+export NEXUS_INVENTORY_KEYS_FILE="$state_dir/grants.json"
+php bin/init-inventory.php
+```
+
+Initialize once. The command checks the seed and its relationships and requires a new destination. If interrupted while publishing the initial seed, rerun the command with the same paths. It finishes an identifiable pending seed publication and refuses to replace a live ledger. A restart must reuse the same database. A new export has its own dataset identifier and opening balances. Migrating a running ledger requires an operator-managed transfer of balances, reservations and receipts. To back up the live database, use SQLite's online backup facility or stop writers and use a consistent offline copy. Restore the matching release and current grants alongside it.
+
+## Issue one service grant
+
+Each stable principal alias represents a calling backend and is bound to one exported seller scope. Keep separate aliases for independently accountable callers. Never reassign a previous caller's alias to another customer. The following creates an owner-only file for a demonstration principal using the first scope in the manifest. Choose the intended scope explicitly for a real deployment.
+
+```sh
+php -r '
+    $m=json_decode(file_get_contents("manifest.json"),true,512,JSON_THROW_ON_ERROR);
+    $grant=["checkout_demo"=>["scope"=>$m["scopes"][0],"token"=>bin2hex(random_bytes(32))]];
+    umask(0077);
+    $out=fopen(getenv("NEXUS_INVENTORY_KEYS_FILE"),"x");
+    if (!$out) { exit(1); }
+    fwrite($out,json_encode($grant,JSON_THROW_ON_ERROR));
+    fclose($out);
+'
+php artisan optimize
+php -S 127.0.0.1:5081 -t public public/index.php
+```
+
+Rotate a token for the same principal and scope by atomically replacing the entire private grant file. To withdraw access remove that alias. Keep credentials on the calling backend. The scope controls which captured item IDs the caller can reserve. Grant configuration and current stock are checked by the server.
+
+## Call the operation
+
+Send a JSON object with exactly the two inputs in the manifest. Pass the item UUID and a positive integer that fits in a signed 64-bit value. On success the response maps the two source step names to the stock item's UUID and the newly created reservation UUID. Save a distinct `Idempotency-Key` for each purchase attempt. After a timeout send the same key, principal, item and quantity. The server returns the original reservation, including when no stock remains. Changing a purchase's inputs while reusing its key produces a conflict.
+
+For the example `reserve_book` workflow, export `ITEM_ID` in the calling terminal as a book UUID from the authorized seller's catalog. To try the bundled sample without its source, the operator can select a test UUID for the demonstration grant from the local opening seed.
+
+```sh
+export NEXUS_INVENTORY_KEYS_FILE="${PWD}-state/grants.json"
+export ITEM_ID=$(php -r '
+    $grants=json_decode(file_get_contents(getenv("NEXUS_INVENTORY_KEYS_FILE")),true,512,JSON_THROW_ON_ERROR);
+    $db=new PDO("sqlite:".__DIR__."/seed.sqlite",null,null,[PDO::SQLITE_ATTR_OPEN_FLAGS=>PDO::SQLITE_OPEN_READONLY]);
+    $row=$db->prepare("SELECT id FROM inventory WHERE scope=? AND units>0 ORDER BY id LIMIT 1");
+    $row->execute([$grants["checkout_demo"]["scope"]]);
+    echo $row->fetchColumn();
+')
+```
+
+Run the following in another terminal from the release directory with the same private key-file path and an item that has stock.
+
+```sh
+export NEXUS_INVENTORY_KEYS_FILE="${PWD}-state/grants.json"
+route=$(php -r '$m=json_decode(file_get_contents("manifest.json"),true); echo "/v1/projects/".$m["project_id"]."/operations/".$m["operation"];')
+body=$(php -r '$m=json_decode(file_get_contents("manifest.json"),true); echo json_encode([$m["item_input"]=>getenv("ITEM_ID"),$m["quantity_input"]=>1],JSON_THROW_ON_ERROR);')
+php -r '$g=json_decode(file_get_contents(getenv("NEXUS_INVENTORY_KEYS_FILE")),true); echo "Authorization: Bearer ".$g["checkout_demo"]["token"]."\n";' | \
+  curl --silent --show-error --fail-with-body --header @- --header 'Content-Type: application/json' \
+    --header 'Idempotency-Key: checkout-attempt-001' --data "$body" "http://127.0.0.1:5081$route"
+```
+
+For a deployment, serve only `public/` through PHP-FPM with TLS at ingress. Forward the original request URI, request body, HTTP method, `Authorization` and `Idempotency-Key`. Set both absolute paths in the FPM pool with `env[NEXUS_INVENTORY_DB]` and `env[NEXUS_INVENTORY_KEYS_FILE]`. The worker needs read access to the generated files and grants, and write access to the state directory, `storage/` and `bootstrap/cache/`. Keep credentials, live SQLite files and the release seed outside the document root. Check `GET /healthz` after startup.

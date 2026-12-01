@@ -1,0 +1,32 @@
+{
+  "resources": [
+    {
+      "name": "books",
+      "fields": [
+        {"name": "available", "type": "integer", "required": true},
+        {"name": "shop", "type": "text", "required": true},
+        {"name": "title", "type": "text"}
+      ]
+    },
+    {
+      "name": "reservations",
+      "fields": [
+        {"name": "book_id", "type": "uuid", "required": true, "references": "books"},
+        {"name": "quantity", "type": "integer", "required": true}
+      ]
+    }
+  ],
+  "workflows": {
+    "reserve_book": {
+      "inputs": {"book": "uuid", "qty": "positive_integer"},
+      "steps": [
+        {"name": "take_stock", "op": "update", "resource": "books", "id": "$in.book", "take": {"available": "$in.qty"}},
+        {"name": "record", "op": "insert", "resource": "reservations", "set": {"book_id": "$step.take_stock", "quantity": "$in.qty"}}
+      ]
+    }
+  },
+  "policies": {
+    "east": {"books": {"methods": ["GET"], "fields": ["available"], "match": {"shop": "east"}}},
+    "west": {"books": {"methods": ["GET"], "fields": ["available"], "match": {"shop": "west"}}}
+  }
+}

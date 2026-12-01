@@ -34,7 +34,8 @@ The default target is Flask. Supply `--target php` to generate a standalone PHP 
 |---|---|---|---|
 | List and fetch records with the captured row and field grants | Yes | Yes | Yes |
 | Run selected bounded pricing formulas | Separate function exporter | Pending | Pending |
-| Register accounts, reserve inventory, create orders or capture payments | Pending | Pending | Pending |
+| Reserve inventory and persist an idempotent receipt | Pending | Pending | Separate reservation exporter |
+| Register accounts, manage a full order lifecycle or capture payments | Pending | Pending | Pending |
 
 ```sh
 python3 sdk/standalone/export_catalog.py --target laravel --url "$NEXUS_URL" \
@@ -84,7 +85,7 @@ The operator owns the manifest and SQLite snapshot. Give the Laravel pool write 
 
 Read `GET /v1/guides/standalone-catalog` or call the MCP `guide` tool with `{"topic":"standalone-catalog"}`. The frozen project's scoped OpenAPI lists `GET /v1/projects/{id}/catalog/{resource}/snapshot` for eligible grants. The snapshot contains its chosen fields, sorted rows, source project, resource, definition version and digest. The limit is 2,000 rows and 8 MiB per scope. For exact numeric values the Python SDK's `catalog_snapshot(resource)` and TypeScript SDK's `catalogSnapshot(resource)` return the original JSON bytes.
 
-This export serves a static catalog. A live storefront still needs its account lifecycle, writes, inventory transactions, order handling and payment integration.
+This export serves a static catalog. A separate Laravel exporter supports an independent stock reservation ledger. A live storefront also needs its account lifecycle, order handling and payment integration. [Laravel reservation export](standalone-inventory.md)
 
 [Generated project's README](../sdk/standalone/catalog/README.md) · [Standalone pricing functions](standalone-flask.md)
 

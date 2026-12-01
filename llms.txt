@@ -10,6 +10,7 @@
 - [HTTP and MCP](mcp/README.md)
 - [Client SDKs](sdk/README.md)
 - [Server-side project functions through HTTP and SDKs](docs/worker.md) (GET /v1/guides/functions, MCP guide then run_function)
+- [Export one frozen reservation workflow to writable Laravel](docs/standalone-inventory.md) (GET /v1/guides/standalone-inventory)
 - [Export scoped catalog data to Flask, PHP or Laravel](docs/standalone-catalog.md) (GET /v1/guides/standalone-catalog)
 - [Export selected expression functions to standalone Flask](docs/standalone-flask.md) (GET /v1/guides/standalone-flask)
 - [Complete price function definition](examples/price-function/spec.json) (positive quantity, server-owned price)

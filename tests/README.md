@@ -683,3 +683,35 @@ python3 -B tests/run_php_fpm_load.py --php "$(command -v php)" --composer "$(com
   --nginx "$(command -v nginx)" --fpm "$FPM_WITHOUT_OPCACHE" --fpm-opcache "$FPM_WITH_OPCACHE" \
   --catalog .nexus/books-php --laravel .nexus/books-laravel --artisan-cache --output .nexus/php-fpm-load.json
 ```
+
+### Writable Laravel inventory reservations
+
+Use a local disposable PostgreSQL container and an unprivileged Linux account. Provide a NexusCore binary, PHP with PDO SQLite, Composer, Nginx and PHP-FPM. The shell array below is for Bash. A private populated Composer cache can serve the locked dependencies with the network disabled. The PHP-FPM binary used for the reported load included OPcache, with JIT disabled.
+
+```bash
+go build -o .nexus/inventory-core ./cmd/nexus
+export COMPOSER_DISABLE_NETWORK=1
+runtime=(--php "$(command -v php)" --composer "$(command -v composer)" --nginx "$(command -v nginx)" --fpm "$(command -v php-fpm)")
+python3 -B tests/run_laravel_inventory.py --core .nexus/inventory-core "${runtime[@]}" \
+  --example-out .nexus/inventory-example --output .nexus/inventory-http.json
+python3 -B tests/run_event_inventory.py --core .nexus/inventory-core "${runtime[@]}" --output .nexus/event-inventory.json
+python3 -B tests/run_inventory_init_recovery.py --example .nexus/inventory-example --php "$(command -v php)" \
+  --output .nexus/inventory-initialization.json
+python3 -B tests/run_inventory_grant_wait.py --example .nexus/inventory-example "${runtime[@]}" \
+  --output .nexus/inventory-grants.json
+python3 -B tests/run_inventory_recovery.py --example .nexus/inventory-example "${runtime[@]}" \
+  --output .nexus/inventory-recovery.json
+```
+
+Choose a new example directory. The tests issue native editor and scope credentials and remove the source database before the independent HTTP checks. The bookstore runner tests the last item race, repeated calls, seller isolation and a lost reply across server restart. The event ticket runner changes all seven compiler bindings and compares a large purchase with the native transaction.
+
+The initialization drill races twelve commands on one new destination and models a process interrupted after linking its fully verified seed. It also tests a populated database and unrelated hard links. The grant drill holds the database writer lock, waits for an FPM worker to open that database and changes the grant before unlocking it. The storage drill forces a receipt insert failure, verifies stock and reservation rollback, retries the same request concurrently, then restarts the gateway and submits 2,048 identical requests. It restores an online SQLite backup into a different private file and checks the acknowledged reservation by HTTP while the old database is offline.
+
+For an open-loop campaign of new purchases, use the same runtime arguments with an OPcache-enabled FPM executable. Each invocation provisions and removes its own native source and initializes an independent two-seller ledger. Four five-second stages offer 100, 500, 1,000 and 2,000 new reservations per second. Every purchase uses a different key. The runner verifies each response, joins the reservations and receipts, and reconciles both sellers' closing stock to the units actually bought. Run the journal modes separately on an idle host.
+
+```bash
+python3 -B tests/run_inventory_write_load.py --core .nexus/inventory-core "${runtime[@]}" \
+  --journal-mode delete --output .nexus/inventory-new-sales.json
+python3 -B tests/run_inventory_write_load.py --core .nexus/inventory-core "${runtime[@]}" \
+  --journal-mode wal --output .nexus/inventory-wal-sales.json
+```

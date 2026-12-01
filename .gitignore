@@ -5,3 +5,6 @@ __pycache__/
 *.key
 *.log
 bin/
+!sdk/standalone/laravel_inventory/bin/
+sdk/standalone/laravel_inventory/bin/*
+!sdk/standalone/laravel_inventory/bin/init-inventory.php
