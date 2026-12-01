@@ -150,6 +150,9 @@ export class NexusClient {
   finishJob(id: string, channel: string, lease: string, success: boolean) {
     return this.request("POST", this.base + "/jobs/" + segment(id) + (success ? "/ack" : "/fail"), {channel,lease});
   }
+  async catalogSnapshot(resource: string) {
+    return this.bytes(await this.send("GET", this.base + "/catalog/" + segment(resource) + "/snapshot"), 8 << 20);
+  }
   async exportArchive() { return this.bytes(await this.send("GET", this.base + "/export"), 32 << 20); }
   importArchive(archive: Uint8Array) {
     if (!archive.length || archive.length > 32 << 20) throw new Error("Invalid portable archive size");

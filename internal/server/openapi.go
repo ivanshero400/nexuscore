@@ -175,6 +175,22 @@ func recordPaths(paths, models obj, res engine.Resource, methods []string, manag
 		paths[path+"/{id}"] = item
 	}
 }
+func catalogSnapshotContract(resource string) obj {
+	props := obj{
+		"format":             obj{"const": "nexuscore.catalog-scope.v1"},
+		"project_id":         obj{"type": "string", "pattern": "^[a-f0-9]{24}$"},
+		"resource":           obj{"const": resource},
+		"definition_version": obj{"type": "integer", "minimum": 1},
+		"definition_digest":  obj{"type": "string", "pattern": "^[a-f0-9]{64}$"},
+		"fields":             obj{"type": "array", "items": obj{"type": "string"}, "uniqueItems": true},
+		"rows":               obj{"type": "array", "maxItems": 2000, "items": obj{"$ref": "#/components/schemas/" + resource}},
+	}
+	operation := contract("snapshot_catalog_"+resource, obj{"type": "object", "additionalProperties": false,
+		"properties": props, "required": []string{"format", "project_id", "resource", "definition_version", "definition_digest", "fields", "rows"}}, nil)
+	operation["description"] = "Capture the authorized fields and rows of one frozen resource in a consistent read. Above 2,000 rows or 8 MiB the entire snapshot is refused."
+	return obj{"get": operation}
+}
+
 func addRecordContracts(paths, models obj, s state, role, user string) error {
 	v, err := visible(s, role, "", user)
 	if err != nil {
@@ -204,6 +220,9 @@ func addRecordContracts(paths, models obj, s state, role, user string) error {
 			}
 		}
 		recordPaths(paths, models, res, methods, managed)
+		if s.Mode == "production" && (kind == "role" || kind == "session") && slices.Contains(methods, "GET") {
+			paths["/catalog/"+res.Name+"/snapshot"] = catalogSnapshotContract(res.Name)
+		}
 	}
 	return nil
 }

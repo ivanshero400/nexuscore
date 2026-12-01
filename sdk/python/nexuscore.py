@@ -213,6 +213,10 @@ class NexusClient:
         action = "ack" if success else "fail"
         return self._request("POST", self._project_path + "/jobs/" + segment(job_id) + "/" + action, {"channel": channel, "lease": lease})
 
+    def catalog_snapshot(self, resource):
+        path = self._project_path + "/catalog/" + segment(resource) + "/snapshot"
+        return self._request("GET", path, binary=True, limit=8 << 20)
+
     def export_archive(self):
         return self._request("GET", self._project_path + "/export", binary=True, limit=32 << 20)
 

@@ -5,6 +5,8 @@ NexusCore is a self-hosted backend kernel for applications, dashboards and AI cl
 [دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
 
 
+An independent Flask catalog can serve a snapshot of each seller’s authorized rows and fields after the source goes offline. [Catalog export](docs/standalone-catalog.md)
+
 Selected frozen project functions can be exported as an independent Flask service. The generated package runs on its own Python runtime and accepts fresh function-scoped keys. [Export guide](docs/standalone-flask.md)
 
 ## Start on a clean Linux host
