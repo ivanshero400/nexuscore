@@ -115,6 +115,35 @@ class NexusClient:
         """Read this project's active write fence state and generation as an editor."""
         return self._request("GET", self._project_path + "/write-fence")
 
+    def write_fence_continuity(self):
+        """Read the current guarded release's transition receipt with editor authority."""
+        raw = self._request("GET", self._project_path + "/write-fence/continuity", binary=True, limit=65536)
+
+        def unique_fields(pairs):
+            obj = dict(pairs)
+            if len(obj) != len(pairs):
+                raise ValueError("Repeated transition receipt field")
+            return obj
+
+        try:
+            receipt = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+            counters = ("generation", "definition_version", "previous_generation", "previous_definition_version")
+            ids = ("fence_id", "previous_fence_id")
+            hashes = ("definition_digest", "previous_definition_digest", "release_sha256")
+            if (not isinstance(receipt, dict) or receipt.keys() != {"project_id", *counters, *ids, *hashes}
+                    or receipt["project_id"] != self.project
+                    or not all(type(receipt[k]) is int and 1 <= receipt[k] < 1 << 63 for k in counters)
+                    or not all(isinstance(receipt[k], str) and re.fullmatch("[0-9a-f]{32}", receipt[k]) for k in ids)
+                    or not all(isinstance(receipt[k], str) and re.fullmatch("[0-9a-f]{64}", receipt[k]) for k in hashes)
+                    or receipt["generation"] != receipt["previous_generation"] + 1
+                    or receipt["definition_version"] != receipt["previous_definition_version"] + 1
+                    or receipt["fence_id"] == receipt["previous_fence_id"]
+                    or receipt["definition_digest"] == receipt["previous_definition_digest"]):
+                raise ValueError("Invalid transition receipt")
+            return receipt
+        except (ValueError, RecursionError):
+            raise NexusError(502, {"code": "invalid_upstream_response"}) from None
+
     def set_write_fence(self, expected_generation, active, definition_version, definition_digest, fence_id=None):
         """Change project write admission at the specified generation and frozen revision."""
         if type(expected_generation) is not int or not 0 <= expected_generation < 1 << 63:

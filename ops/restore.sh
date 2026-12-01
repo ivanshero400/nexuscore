@@ -146,12 +146,16 @@ SQL
 # A handoff receipt comes from the current operator inventory outside this backup.
 # Verify the recovered database while it is still isolated, before retaining any service key.
 if [ -n "$handoffs" ]; then
-    while read -r id generation version digest fence_id; do
+    while read -r id generation version digest fence_id prev_gen prev_ver prev_digest prev_fence release_sha; do
         if ! echo "$project_ids" | grep -Fxq "$id"; then
             echo "Restored source does not match the supplied active handoff (missing tenant)." >&2
             exit 1
         fi
-        if ! matched=$(psql_restore "nx_$id" -qAt --set "gen=$generation" --set "ver=$version" --set "digest=$digest" --set "fence_id=$fence_id" <<'SQL'
+        linked=false
+        if [ -n "$release_sha" ]; then linked=true; fi
+        if ! matched=$(psql_restore "nx_$id" -qAt --set "gen=$generation" --set "ver=$version" --set "digest=$digest" --set "fence_id=$fence_id" \
+            --set "linked=$linked" --set "prev_gen=$prev_gen" --set "prev_ver=$prev_ver" \
+            --set "prev_digest=$prev_digest" --set "prev_fence=$prev_fence" --set "release_sha=$release_sha" <<'SQL'
 SET search_path TO pg_catalog;
 WITH revision AS (
     SELECT v.spec FROM nexus.write_fence f CROSS JOIN nexus.state s
@@ -176,7 +180,21 @@ SELECT EXISTS (SELECT FROM revision) AND NOT EXISTS (
              AND t.tgfoid = 'nexus.reject_fenced_write()'::regprocedure
              AND t.tgenabled IN ('O','A') AND t.tgtype = 62 AND t.tgqual IS NULL AND t.tgnargs = 0
        )
+) AS guards_match \gset
+\if :linked
+SELECT :'guards_match'::boolean AND EXISTS (
+    SELECT FROM nexus.write_fence_revisions l
+      JOIN nexus.receipts r ON r.digest=l.release_sha256 AND r.version=l.definition_version
+      JOIN nexus.versions v ON v.version=l.previous_definition_version AND v.digest=l.previous_definition_digest
+     WHERE l.generation=:'gen'::bigint AND l.fence_id=:'fence_id'
+       AND l.definition_version=:'ver'::integer AND l.definition_digest=:'digest'
+       AND l.previous_generation=:'prev_gen'::bigint AND l.previous_fence_id=:'prev_fence'
+       AND l.previous_definition_version=:'prev_ver'::integer AND l.previous_definition_digest=:'prev_digest'
+       AND l.release_sha256=:'release_sha'
 );
+\else
+SELECT :'guards_match'::boolean;
+\endif
 SQL
         ) || [ "$matched" != t ]; then
             echo "Restored source does not match the supplied active handoff." >&2

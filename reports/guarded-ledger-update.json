@@ -1,0 +1,285 @@
+{
+  "http": {
+    "status": "passed",
+    "previous_sdk_sha256": "41c6a292669c88686b9d9a6c4c0e77a07f31b413c7e36f57444ebb67ca6ae884",
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "inventory_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "source_database_removed_before_migrations": true,
+    "capture_receipts": [
+      {
+        "dataset_id": "404d03050c364c79617963e3909d4c9d32c735bb9c48744e01a46b4e6cf88baa",
+        "definition_digest": "19a468984d275a5e18daeeddb52d1038732d3a1b03d93732616d2e8ac24fe815",
+        "definition_version": 1,
+        "fence_id": "a8aba47f7998b51b6a4cc23725f537b0",
+        "format": "nexuscore.inventory-handoff.v1",
+        "generation": 3,
+        "project_id": "8dc5179d50ad7d12bd02f853",
+        "seed_sha256": "a68623419de5fb4af41da611cb5fa8f68d27e8407dfb908b4f03ed678464c007"
+      },
+      {
+        "continuity": {
+          "definition_digest": "f88fb3c343796e19a50dba334871f45fde0914e0240ba7c827c5c54a019e69b1",
+          "definition_version": 2,
+          "fence_id": "936fc1eac5b26b92533b1b3fce124fb6",
+          "generation": 4,
+          "previous_definition_digest": "19a468984d275a5e18daeeddb52d1038732d3a1b03d93732616d2e8ac24fe815",
+          "previous_definition_version": 1,
+          "previous_fence_id": "a8aba47f7998b51b6a4cc23725f537b0",
+          "previous_generation": 3,
+          "project_id": "8dc5179d50ad7d12bd02f853",
+          "release_sha256": "b7fbc3a4edfc676489b57a711ed76f775cac39e0d217339b6b61cc697064416f"
+        },
+        "dataset_id": "c2ec698c21fbbdb3a47aa153d08a70c970f28ab66c906721e6492df843aff723",
+        "definition_digest": "f88fb3c343796e19a50dba334871f45fde0914e0240ba7c827c5c54a019e69b1",
+        "definition_version": 2,
+        "fence_id": "936fc1eac5b26b92533b1b3fce124fb6",
+        "format": "nexuscore.inventory-handoff.v2",
+        "generation": 4,
+        "project_id": "8dc5179d50ad7d12bd02f853",
+        "seed_sha256": "3cc340f46411d75ed3c8b72de81c47127ec9dc66887e6b70516bc89c4b40cb52"
+      },
+      {
+        "continuity": {
+          "definition_digest": "faf5d690d5b529f777eaf03ca8016f1ef2b898acd05622e288444436edf82172",
+          "definition_version": 3,
+          "fence_id": "837f556e84dba995759ad052a8e90d2b",
+          "generation": 5,
+          "previous_definition_digest": "f88fb3c343796e19a50dba334871f45fde0914e0240ba7c827c5c54a019e69b1",
+          "previous_definition_version": 2,
+          "previous_fence_id": "936fc1eac5b26b92533b1b3fce124fb6",
+          "previous_generation": 4,
+          "project_id": "8dc5179d50ad7d12bd02f853",
+          "release_sha256": "acf6448958d091b89ea2e78b49f01e53fa0386554f6de758b9a7c009c6dbcaf3"
+        },
+        "dataset_id": "10d53e5b006c3a2c0102166d66e7fb2b7355987fe539a78804091aa4ac7388e8",
+        "definition_digest": "faf5d690d5b529f777eaf03ca8016f1ef2b898acd05622e288444436edf82172",
+        "definition_version": 3,
+        "fence_id": "837f556e84dba995759ad052a8e90d2b",
+        "format": "nexuscore.inventory-handoff.v2",
+        "generation": 5,
+        "project_id": "8dc5179d50ad7d12bd02f853",
+        "seed_sha256": "428b336522c2f67f6fa966747da00d979e6987447ccc357736dcdbf27419c00f"
+      }
+    ],
+    "generated_files_sha256": [
+      {
+        "README.md": "4f990337e2b864d8d17d46abd279da93f3d62af421add5e60390795a3a980173",
+        "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+        "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+        "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+        "bin/inventory-schema-v1.sql": "f7cf28b5934787b63420e8fecfcfad11a30aef84bfee026ac4397dc8608d29e1",
+        "bin/ledger_backup.py": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+        "bin/ledger_verify.py": "6905cd2cd90e0d9999ab13268225800cca23c82de84b1f7a8a5f59c4dffec888",
+        "bin/migrate-inventory.py": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+        "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+        "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+        "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+        "handoff.json": "ad491d7caf6bc852fa7fd80c96269c5c75b9728d0cac2e03bda763b8cda7301c",
+        "inventory.php": "1ac6bae386fe0ec597fb726f5d8d280c16b3df2ac3ff90c52639098c7be428cf",
+        "manifest.json": "6aafc19c2d18f42fddbd461eb3cbc41113ea7819e87a67b3a735a6c68f59b6c8",
+        "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+        "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+        "seed.sqlite": "a68623419de5fb4af41da611cb5fa8f68d27e8407dfb908b4f03ed678464c007"
+      },
+      {
+        "README.md": "4ba75ff396b5d186b5a754bb95d0b7b1f5da05ea5e24f65ecdea9f7e9cfbe72f",
+        "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+        "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+        "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+        "bin/inventory-schema-v1.sql": "f7cf28b5934787b63420e8fecfcfad11a30aef84bfee026ac4397dc8608d29e1",
+        "bin/ledger_backup.py": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+        "bin/ledger_verify.py": "e75d9e32c3f4d82836ac3f86a6ef1526b7c623f9e567dba7bf41f54d8a8f00cc",
+        "bin/migrate-inventory.py": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+        "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+        "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+        "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+        "handoff.json": "5a4f090168ea46598bb56a35fd7793e0fba833f71381c3db8ff76382e9c4dd9b",
+        "inventory.php": "1ac6bae386fe0ec597fb726f5d8d280c16b3df2ac3ff90c52639098c7be428cf",
+        "manifest.json": "5c174997a964b6da495e1e168031b18ad20368fa06be0f0234ee4fb9c99e5188",
+        "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+        "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+        "seed.sqlite": "3cc340f46411d75ed3c8b72de81c47127ec9dc66887e6b70516bc89c4b40cb52"
+      },
+      {
+        "README.md": "4ba75ff396b5d186b5a754bb95d0b7b1f5da05ea5e24f65ecdea9f7e9cfbe72f",
+        "app/Http/Controllers/InventoryController.php": "baa77999cd125a7a3fa5964f660a6d13d75754ecc6c5d9d79d01971d9a14ddcb",
+        "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+        "bin/init-inventory.php": "eb38b3f80d19fd6fb974db3569376fb6e6754d60603801d54a8e8a78a5f9de27",
+        "bin/inventory-schema-v1.sql": "f7cf28b5934787b63420e8fecfcfad11a30aef84bfee026ac4397dc8608d29e1",
+        "bin/ledger_backup.py": "5df542dd13743bb353ec132cecff5b15532fe1a30f79957916627a1bf84cadf0",
+        "bin/ledger_verify.py": "e75d9e32c3f4d82836ac3f86a6ef1526b7c623f9e567dba7bf41f54d8a8f00cc",
+        "bin/migrate-inventory.py": "2152f09757c95b2aaa99d61bf020dc3b1ba7bf4c6aace7aa048836000a5fa407",
+        "bootstrap/app.php": "bd5e94e8591e11a439b168fb3216ff22533839040ea0c3ba5b13cffd071a8038",
+        "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+        "composer.json": "76c1d6ae044ece767a5b335d18d5ded8e9dfab458c07acb44051e3ac7fdc0aaa",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+        "handoff.json": "6767be9b2110a8bd0aed81efff113b25464f72182a2da81e3d7975cdffda29d1",
+        "inventory.php": "1ac6bae386fe0ec597fb726f5d8d280c16b3df2ac3ff90c52639098c7be428cf",
+        "manifest.json": "b2a99b4e53f3e8f8ef80e315c35ebecead5d01edb0ac304e570bf49a33ae256b",
+        "public/index.php": "46d5153de0792cf26894e8cb03edb427eb3ec04f2f055502eb43e9500cf07595",
+        "routes/inventory.php": "d920ecfa6874ce64d1b019e3658ff2645d7a36edca516b15c8dfe1407ffa46ed",
+        "seed.sqlite": "428b336522c2f67f6fa966747da00d979e6987447ccc357736dcdbf27419c00f"
+      }
+    ],
+    "native_fresh_purchases_refused_during_rollout": 4,
+    "native_final_stock": {
+      "east": 42,
+      "west": 65
+    },
+    "original_api_killed_after_lost_signed_release_reply": true,
+    "release_replay_on_replacement": true,
+    "rejected_incompatible_updates": [
+      "seller-ownership",
+      "public-field",
+      "role"
+    ],
+    "ordinary_signed_update_blocked": true,
+    "wrong_signer_blocked": true,
+    "editor_deploy_blocked": true,
+    "unrelated_acquisition_rejected": true,
+    "unlinked_native_receipt_http": 404,
+    "stale_capture_rejected": true,
+    "skipped_online_and_offline_successor_rejected": true,
+    "private_balance_before": {
+      "east": 39,
+      "west": 61
+    },
+    "final_balance": {
+      "east": 37,
+      "west": 58
+    },
+    "durable_reservations_and_exact_receipts": 4,
+    "same_live_inode": true,
+    "upgrades": [
+      {
+        "plan": {
+          "items": 2,
+          "ledger_version": 1,
+          "receipts": 2,
+          "reservations": 2,
+          "sequence": 1,
+          "source_dataset": "404d03050c364c79617963e3909d4c9d32c735bb9c48744e01a46b4e6cf88baa",
+          "status": "planned",
+          "target_dataset": "c2ec698c21fbbdb3a47aa153d08a70c970f28ab66c906721e6492df843aff723",
+          "observed_elapsed_ms": 66.318
+        },
+        "applied": {
+          "backup_sha256": "751e8a101db1c7af69dd7e47ba71bc0954e584cb8ad7c4f05788f26f15a61f63",
+          "items": 2,
+          "ledger_version": 2,
+          "receipts": 2,
+          "reservations": 2,
+          "sequence": 1,
+          "source_dataset": "404d03050c364c79617963e3909d4c9d32c735bb9c48744e01a46b4e6cf88baa",
+          "status": "migrated",
+          "target_dataset": "c2ec698c21fbbdb3a47aa153d08a70c970f28ab66c906721e6492df843aff723",
+          "observed_elapsed_ms": 82.262
+        },
+        "operator_retry": "already_applied",
+        "backup_sales": 2
+      },
+      {
+        "plan": {
+          "items": 2,
+          "ledger_version": 2,
+          "receipts": 3,
+          "reservations": 3,
+          "sequence": 2,
+          "source_dataset": "c2ec698c21fbbdb3a47aa153d08a70c970f28ab66c906721e6492df843aff723",
+          "status": "planned",
+          "target_dataset": "10d53e5b006c3a2c0102166d66e7fb2b7355987fe539a78804091aa4ac7388e8",
+          "observed_elapsed_ms": 79.101
+        },
+        "applied": {
+          "backup_sha256": "23106afc919635e84a7650efe8d84ba1920bbb3f2cf8188de21cc7f004523981",
+          "items": 2,
+          "ledger_version": 2,
+          "receipts": 3,
+          "reservations": 3,
+          "sequence": 2,
+          "source_dataset": "c2ec698c21fbbdb3a47aa153d08a70c970f28ab66c906721e6492df843aff723",
+          "status": "migrated",
+          "target_dataset": "10d53e5b006c3a2c0102166d66e7fb2b7355987fe539a78804091aa4ac7388e8",
+          "observed_elapsed_ms": 67.065
+        },
+        "operator_retry": "already_applied",
+        "backup_sales": 3
+      }
+    ],
+    "started_utc": "2026-12-01T14:45:25.719283+00:00",
+    "completed_utc": "2026-12-01T14:45:41.198439+00:00",
+    "binary_sha256": {
+      "core": "3570efd62dff689e8e4a3d43d65a184944a1ddd102ab30e190a38d50fcf30b33",
+      "signer": "57e2fb7c0655fa87aa3b52b48d3ca018bfa116efea77428c95ed29e978717de5"
+    }
+  },
+  "restore": {
+    "started_utc": "2026-12-01T14:48:22.402119+00:00",
+    "core_sha256": "3570efd62dff689e8e4a3d43d65a184944a1ddd102ab30e190a38d50fcf30b33",
+    "source_core_sha256": "3570efd62dff689e8e4a3d43d65a184944a1ddd102ab30e190a38d50fcf30b33",
+    "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+    "restore_script_sha256": "ed47b4572984df8683c3648ceac9c076e70613f4440d2f6f1677b9c71ca3ee8c",
+    "cluster_dump_bytes": 67109,
+    "restore_elapsed_seconds": 7.468,
+    "published_ports": 0,
+    "status": "passed",
+    "official_backups": 3,
+    "official_restore_attempts": 5,
+    "former_definition_version": 1,
+    "current_definition_version": 2,
+    "old_fence_generation": 1,
+    "new_fence_generation": 2,
+    "release_sha256": "873c2f5905f40e1253cd3ae79bd586a7e111c3a27d416c45f4d4a33770a5528f",
+    "refused_recoveries": {
+      "previous_capture_with_latest_backup": {
+        "database_state": "exited",
+        "published_ports": 0
+      },
+      "new_capture_with_previous_backup": {
+        "database_state": "exited",
+        "published_ports": 0
+      },
+      "unrelated_signed_manifest_digest": {
+        "database_state": "exited",
+        "published_ports": 0
+      },
+      "missing_durable_link_with_current_capture": {
+        "database_state": "exited",
+        "published_ports": 0
+      }
+    },
+    "current_receipt_restored": true,
+    "proof_returned_by_http_after_restart": true,
+    "original_reservation_read_by_id": true,
+    "old_native_request_after_revision_http": 409,
+    "new_native_sale_http": 409,
+    "restored_units": 15,
+    "source_units": 15,
+    "signer_sha256": "57e2fb7c0655fa87aa3b52b48d3ca018bfa116efea77428c95ed29e978717de5"
+  },
+  "tests": {
+    "go_postgresql_tests_and_subtests": 323,
+    "go_race_packages": 8,
+    "standalone_python": 82,
+    "python_harness": 13,
+    "mcp": 4,
+    "typescript": 7,
+    "ebook_accounts": 6
+  },
+  "shipped_binaries_sha256": {
+    "nexus-worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "nexusctl": "9478d8b4a95a9079b4aafbf16f4b2a5a502a03ba077fa158382aae40880a3ba3",
+    "nexus-sign": "57e2fb7c0655fa87aa3b52b48d3ca018bfa116efea77428c95ed29e978717de5",
+    "nexus": "3570efd62dff689e8e4a3d43d65a184944a1ddd102ab30e190a38d50fcf30b33"
+  },
+  "preview_checked_via_http_and_mcp": true
+}

@@ -760,3 +760,15 @@ done
 ```
 
 The HTTP fixture starts a disposable native PostgreSQL instance, generates the releases and removes the source before testing the Laravel gateways. The signed-update test brings the native source up to install each revision. The recovery runner places reproducible barriers in a child migration process, checks live SQLite writer contention, and interrupts the process. The capacity runner limits only its child process's file growth. Both use a separate private database per scenario. The scale runner preloads 10,000 and 100,000 sales using SQL and times the offline operator command. The two final runs create new purchases over HTTP, record unsent requests and reconcile every acknowledged receipt to the backup or successor. See the [release measurements](../reports/release.md#upgrade-a-live-laravel-ledger).
+
+### Guarded signed ledger upgrades
+
+Use the PHP runtime arguments from the live-ledger drill above and the verified `85ed3e9` source ZIP or its unpacked tree as `PREVIOUS_SOURCE`. Build the current core and signer. The checkout drill provisions a disposable project, signs private field additions and checks purchase replay through the independently generated Laravel gateways. The recovery drill invokes the local backup and restore commands against isolated PostgreSQL clusters and compares restored state with the held source.
+
+```bash
+python3 -B tests/run_guarded_ledger_upgrade.py --core .nexus/inventory-core \
+  --signer .nexus/inventory-signer "${runtime[@]}" --previous-source "$PREVIOUS_SOURCE" \
+  --output .nexus/guarded-upgrade.json
+python3 -B tests/run_restored_guarded_revisions.py --core .nexus/inventory-core \
+  --signer .nexus/inventory-signer --output .nexus/restored-guarded-upgrade.json
+```

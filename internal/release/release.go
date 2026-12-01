@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -25,6 +26,21 @@ type Manifest struct {
 	BaseDigest  string          `json:"base_digest"`
 	Spec        json.RawMessage `json:"spec"`
 	ExpiresAt   time.Time       `json:"expires_at"`
+	WriteFence  *FenceBinding   `json:"write_fence,omitempty"`
+}
+
+// FenceBinding authorizes one advance from a particular active native handoff.
+type FenceBinding struct {
+	Generation int64  `json:"generation"`
+	FenceID    string `json:"fence_id"`
+}
+
+func (b *FenceBinding) UnmarshalJSON(raw []byte) error {
+	if err := ValidateObjectFields(raw, "generation", "fence_id"); err != nil {
+		return err
+	}
+	type wire FenceBinding
+	return json.Unmarshal(raw, (*wire)(b))
 }
 
 type Envelope struct {
@@ -38,7 +54,7 @@ func (m *Manifest) UnmarshalJSON(data []byte) error {
 	if len(data) > MaxManifestBytes {
 		return errors.New("release manifest exceeds size limit")
 	}
-	if err := ValidateObjectFields(data, "project", "environment", "base_version", "base_digest", "spec", "expires_at"); err != nil {
+	if err := validateObjectFields(data, "write_fence", "project", "environment", "base_version", "base_digest", "spec", "expires_at"); err != nil {
 		return err
 	}
 	type wire Manifest
@@ -81,6 +97,12 @@ func (m Manifest) validate() error {
 		}
 	} else if m.BaseVersion == 0 || len(m.BaseDigest) != 2*sha256.Size || strings.Trim(m.BaseDigest, "0123456789abcdef") != "" {
 		return errors.New("invalid base_digest for version")
+	}
+	if b := m.WriteFence; b != nil {
+		if m.BaseVersion == 0 || b.Generation <= 0 || b.Generation == math.MaxInt64 ||
+			len(b.FenceID) != 32 || strings.Trim(b.FenceID, "0123456789abcdef") != "" {
+			return errors.New("write_fence requires a frozen base, an advanceable generation and a lowercase acquisition ID")
+		}
 	}
 	spec := bytes.TrimSpace(m.Spec)
 	if len(spec) == 0 || spec[0] != '{' {

@@ -10,6 +10,8 @@ import sys
 MAX_BYTES = 1 << 20
 ID = re.compile(r"[0-9a-f]{24}")
 ROLE = re.compile(r"editor|deploy|scheduler|reader|writer|(?:operation|function|queue|role|cache):[a-z][a-z0-9_]{0,47}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+FENCE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 def unique_fields(pairs):
@@ -56,6 +58,25 @@ def inventory_rows(path):
     return rows
 
 
+def continuity_columns(receipt):
+    current = ("project_id", "generation", "definition_version", "definition_digest", "fence_id")
+    previous = ("previous_generation", "previous_definition_version", "previous_definition_digest",
+                "previous_fence_id", "release_sha256")
+    link = receipt["continuity"]
+    if (not isinstance(link, dict) or link.keys() != set(current + previous)
+            or any(type(link[k]) is not type(receipt[k]) or link[k] != receipt[k] for k in current)
+            or type(link["previous_generation"]) is not int or not 0 < link["previous_generation"] == receipt["generation"] - 1
+            or type(link["previous_definition_version"]) is not int
+            or not 0 < link["previous_definition_version"] == receipt["definition_version"] - 1
+            or not isinstance(link["previous_fence_id"], str) or not FENCE_ID.fullmatch(link["previous_fence_id"])
+            or link["previous_fence_id"] == receipt["fence_id"]
+            or not isinstance(link["previous_definition_digest"], str) or not DIGEST.fullmatch(link["previous_definition_digest"])
+            or link["previous_definition_digest"] == receipt["definition_digest"]
+            or not isinstance(link["release_sha256"], str) or not DIGEST.fullmatch(link["release_sha256"])):
+        raise ValueError("invalid guarded revision evidence")
+    return tuple(str(link[k]) for k in previous)
+
+
 def handoff_rows(path):
     document = trusted_document(path)
     receipts = document if isinstance(document, list) else [document]
@@ -65,19 +86,25 @@ def handoff_rows(path):
     rows = []
     fields = {"format", "project_id", "generation", "fence_id", "definition_version", "definition_digest", "dataset_id", "seed_sha256"}
     for receipt in receipts:
-        if (not isinstance(receipt, dict) or set(receipt) != fields
-                or receipt["format"] != "nexuscore.inventory-handoff.v1"):
+        if not isinstance(receipt, dict):
+            raise ValueError("invalid handoff receipt")
+        linked = receipt.get("format") == "nexuscore.inventory-handoff.v2"
+        if linked:
+            if receipt.keys() != fields | {"continuity"}:
+                raise ValueError("invalid guarded handoff")
+        elif receipt.get("format") != "nexuscore.inventory-handoff.v1" or receipt.keys() != fields:
             raise ValueError("invalid handoff receipt")
         project, gen, version = (receipt[k] for k in ("project_id", "generation", "definition_version"))
         if (not isinstance(project, str) or not ID.fullmatch(project) or project in seen
-                or not isinstance(receipt["fence_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", receipt["fence_id"])
+                or not isinstance(receipt["fence_id"], str) or not FENCE_ID.fullmatch(receipt["fence_id"])
                 or type(gen) is not int or not 0 < gen < 1 << 63
                 or type(version) is not int or not 0 < version < 1 << 31
-                or any(not isinstance(receipt[k], str) or not re.fullmatch(r"[0-9a-f]{64}", receipt[k])
+                or any(not isinstance(receipt[k], str) or not DIGEST.fullmatch(receipt[k])
                        for k in ("definition_digest", "dataset_id", "seed_sha256"))):
             raise ValueError("invalid or duplicate handoff")
         seen.add(project)
-        rows.append((project, str(gen), str(version), receipt["definition_digest"], receipt["fence_id"]))
+        row = (project, str(gen), str(version), receipt["definition_digest"], receipt["fence_id"])
+        rows.append(row + continuity_columns(receipt) if linked else row)
     return rows
 
 

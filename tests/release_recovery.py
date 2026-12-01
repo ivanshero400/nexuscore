@@ -17,10 +17,12 @@ from lost_response import drop_committed_response
 from releases import verify
 
 
-def sign(signer, private_key, directory, name, project_id, base, spec):
+def sign(signer, private_key, directory, name, project_id, base, spec, *, write_fence=None):
     manifest = {"project": project_id, "environment": "production", "base_version": base["version"],
                 "base_digest": base["digest"], "spec": spec,
                 "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}
+    if write_fence is not None:
+        manifest["write_fence"] = write_fence
     source, output = directory / (name + ".manifest.json"), directory / (name + ".signed.json")
     source.write_text(json.dumps(manifest), encoding="utf-8")
     subprocess.run([signer, "sign", "-private", private_key, "-manifest", source, "-out", output],

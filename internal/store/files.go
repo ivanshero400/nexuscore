@@ -29,6 +29,9 @@ func applyServiceMigrations(ctx context.Context, tx *sql.Tx, id string) error {
 	if _, err := tx.ExecContext(ctx, "GRANT SELECT ON nexus.write_fence TO nr_"+id); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, "GRANT SELECT ON nexus.write_fence,nexus.write_fence_revisions TO nm_"+id); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, approvalMigration); err != nil {
 		return err
 	}

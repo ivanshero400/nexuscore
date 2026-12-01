@@ -24,7 +24,7 @@ nexusctl guide [TOPIC]
 nexusctl schema [RESOURCE]
 nexusctl plan [-base REVISION] FILE
 nexusctl apply -base REVISION FILE
-nexusctl manifest -out FILE [-ttl 24h] SPEC
+nexusctl manifest -out FILE [-ttl 24h] [-fence-generation N -fence-id ID] SPEC
 
 Use - as the input filename to read JSON or YAML from stdin. Set NEXUS_URL,
 NEXUS_PROJECT_ID and NEXUS_PROJECT_KEY for project commands.`
@@ -202,10 +202,13 @@ func execute(args []string, stdin io.Reader, stdout io.Writer, getenv func(strin
 	flags.SetOutput(io.Discard)
 	var base int
 	var out string
+	var binding release.FenceBinding
 	ttl := 24 * time.Hour
 	if name == "manifest" {
 		flags.StringVar(&out, "out", "", "new output manifest path")
 		flags.DurationVar(&ttl, "ttl", ttl, "manifest validity period")
+		flags.Int64Var(&binding.Generation, "fence-generation", 0, "generation from the current handoff receipt")
+		flags.StringVar(&binding.FenceID, "fence-id", "", "acquisition ID from the same receipt")
 	} else {
 		flags.IntVar(&base, "base", -1, "expected schema revision")
 	}
@@ -228,6 +231,11 @@ func execute(args []string, stdin io.Reader, stdout io.Writer, getenv func(strin
 			return errors.New("select the frozen production target before exporting its release manifest")
 		}
 		m := release.Manifest{Project: c.project, Environment: meta.Target, BaseVersion: *meta.Version, BaseDigest: meta.Digest, Spec: spec, ExpiresAt: now.UTC().Add(ttl).Truncate(time.Second)}
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name == "fence-generation" || f.Name == "fence-id" {
+				m.WriteFence = &binding
+			}
+		})
 		result, err = json.Marshal(m)
 		if err != nil {
 			return err

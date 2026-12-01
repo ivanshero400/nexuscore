@@ -122,6 +122,19 @@ func TestSafeOriginAndFlow(t *testing.T) {
 	if _, err = release.Verify(e, pub, now); err != nil {
 		t.Fatal(err)
 	}
+	guarded := filepath.Join(t.TempDir(), "guarded.json")
+	id := strings.Repeat("b", 32)
+	if err := run("manifest", "-out", guarded, "-fence-id", id, "-"); err == nil {
+		t.Fatal("accepted a fence without a generation")
+	}
+	if err := run("manifest", "-out", guarded, "-fence-generation", "7", "-fence-id", id, "-"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = os.ReadFile(guarded)
+	if err != nil || json.Unmarshal(raw, &m) != nil || m.WriteFence == nil ||
+		m.WriteFence.FenceID != id || m.WriteFence.Generation != 7 {
+		t.Fatal("guarded manifest does not describe the selected handoff")
+	}
 	for _, bad := range []string{"http://example.org", "https://secret@example.org", "https://example.org/path", "https://example.org/?key=a", "https://example.org/#token"} {
 		env["NEXUS_URL"] = bad
 		if _, err := connect(get, true); err == nil {

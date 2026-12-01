@@ -144,7 +144,7 @@ def restore_failure(log, returncode):
 
 
 def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_origin=None,
-                        sms_gateway=False, live_upgrade=False, peer_timezones=None):
+                        sms_gateway=False, live_upgrade=False, peer_timezones=None, release_public_key=None):
     """Run private HTTP clients on an isolated installation for logical recovery or an in-place upgrade."""
     local_docker()
     template = ops / "restore.compose.yaml"
@@ -172,9 +172,10 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
         for label, binary in binaries.items():
             shutil.copyfile(binary, folder / label)
             (folder / label).chmod(0o555)
-        # Public Ed25519 test vector for initial project freeze.
-        (folder / "trust").write_bytes(base64.b64encode(bytes.fromhex(
-            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
+        # Ordinary recovery fixtures only need a public test vector to freeze projects.
+        public = release_public_key.read_bytes() if release_public_key else base64.b64encode(bytes.fromhex(
+            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
+        (folder / "trust").write_bytes(public)
         (folder / "trust").chmod(0o444)
 
         gateway = None

@@ -1742,10 +1742,11 @@
       "Read /schema for its production version and digest. Read /write-fence for its current generation, or use the read-only MCP tool write_fence. Only the project editor can inspect or change the fence.",
       "To pause writes, PUT the expected generation, active=true and installed definition to /write-fence. Keep the returned generation and 32-character fence_id outside the source backup. Requests using a stale value return 409 fence_conflict. Read committed status after a timeout or 503 fence_busy.",
       "Supply both fence_generation and fence_id as query parameters when capturing a scoped catalog under this hold. The successful response includes write_fence with the same pair, checked inside the transaction that read the rows. The scoped grant still determines every visible field and row.",
-      "The Laravel reservation exporter can acquire this fence with --acquire-fence. After interruption, confirm the intended hold and resume using both --fence-generation and --fence-id. Read the generated handoff.json and resolve uncertain source purchases by replaying the original request against the source."
+      "The Laravel reservation exporter can acquire this fence with --acquire-fence. After interruption, confirm the intended hold and resume using both --fence-generation and --fence-id. Read the generated handoff.json and resolve uncertain source purchases by replaying the original request against the source.",
+      "To install a compatible signed definition while the destination owns the operating ledger, fetch the guarded-ledger-update guide. Carry forward the active generation and ID inside the signed manifest."
     ],
     "security": [
-      "Activation waits for admitted record writes. A held source refuses new record mutations and changes to the project definition. Reads and previously committed data receipts remain available under their original credentials. Identity, files, integrations and payment systems have their own lifecycles.",
+      "Activation waits for admitted record writes. A held source refuses new record mutations and ordinary changes to the project definition. Reads and previously committed data receipts remain available under their original credentials. Identity, files, integrations and payment systems have their own lifecycles.",
       "Keep the source held for as long as the destination can sell the same stock. To abort before the destination starts, send active=false with the last confirmed generation, fence_id and definition. A later return from a live destination requires reconciliation of all destination transactions.",
       "Supply a current trusted handoff.json or an array of active receipts via NEXUS_RESTORE_HANDOFF_FILE when using ops/restore.sh. The recovery host checks the acquisition ID, generation, definition and database guards before admitting a restored cluster. Keep the current receipts outside the database backup."
     ],
@@ -1781,15 +1782,16 @@
     ],
     "related": [
       "standalone-inventory",
-      "backup-recovery"
+      "backup-recovery",
+      "guarded-ledger-update"
     ]
   },
   "standalone-ledger-migration": {
     "title": "Upgrade an existing standalone Laravel reservation ledger",
     "setup": [
       "Fetch standalone-inventory for the export recipe. Keep the original trusted release, the new trusted release and the current private grant mapping. Use the existing live SQLite database path. Python 3.11 or later with SQLite is required only on the migration host.",
-      "In the new release directory run python3 bin/migrate-inventory.py --from-release /absolute/old-release --database /private/live.sqlite --backup /private/pre-upgrade.sqlite --plan. Both releases must carry receipts for the same native fence acquisition and definition revision. The project, purchase contract, item IDs, scopes and opening balances must match.",
-      "Only for two trusted exports intentionally made with the native writers independently stopped, add --allow-manual-source to plan, apply and retry. Both missing receipts otherwise return manual_source_approval_required. Two manual exports may span a compatible forward definition revision. A mixed pair or different native acquisitions are rejected even with the flag.",
+      "In the new release directory run python3 bin/migrate-inventory.py --from-release /absolute/old-release --database /private/live.sqlite --backup /private/pre-upgrade.sqlite --plan. Guarded releases must share an acquisition or carry an authenticated capture from its directly signed successor. See guarded-ledger-update for cross-revision capture. The project, purchase contract, item IDs, scopes and opening balances must match.",
+      "Only for two trusted exports intentionally made with the native writers independently stopped, add --allow-manual-source to plan, apply and retry. Both missing receipts otherwise return manual_source_approval_required. Two manual exports may span a compatible forward definition revision. A mixed pair or unrelated native acquisitions are rejected even with the flag.",
       "Drain callers, keep the native source retired and repeat the command without --plan. It reserves the SQLite writer, saves a consistent pre-upgrade backup and commits the dataset change and its migration record together. Keep the same live database path for every target worker. Restart the target gateway, check its health and replay one known purchase with the original principal and key.",
       "After a lost reply, rerun the same command with the exact release pair and backup. After a committed upgrade, already_applied identifies the original transition even if subsequent sales have changed the live balance. If a previous incomplete attempt left a backup and the source has since recorded new sales, retain that file and supply a fresh backup path."
     ],
@@ -1815,6 +1817,40 @@
     "related": [
       "standalone-inventory",
       "write-fence",
+      "backup-recovery",
+      "guarded-ledger-update"
+    ]
+  },
+  "guarded-ledger-update": {
+    "title": "Upgrade a standalone ledger across a signed native definition change",
+    "setup": [
+      "Keep the source project frozen and its record-write fence active. Retain the previous trusted export and handoff.json. Read the installed /schema and /write-fence with a project editor credential and compare the project, definition, generation and fence_id to the handoff you intend to advance.",
+      "Prepare a complete definition adding private optional scalar fields on existing resources. For the standalone inventory profile, add a private nullable text field to the stock resource. Preserve the purchase contract, grants, seller ownership, item IDs and opening balances.",
+      "Run nexusctl manifest -out update.json -fence-generation N -fence-id ID next.json against the frozen project. The offline signer signs update.json using nexus-sign sign. A deployment credential submits the signed envelope to POST /v1/projects/{id}/releases. After a lost response query /releases/{sha256}, then the current fence and its continuity receipt.",
+      "With the editor credential, compare GET /write-fence/continuity to the signed manifest digest, original hold and new /write-fence. Use the normal inventory exporter with --fence-generation NEW --fence-id NEW_ID --previous-handoff /trusted/before/handoff.json. Keep the current v2 handoff receipt outside backups.",
+      "Use the target release bin/migrate-inventory.py --from-release /trusted/before --database /private/live.sqlite --backup /private/pre-upgrade.sqlite --plan. Drain Laravel writers before applying the same command without --plan. Verify /healthz, then replay an acknowledged purchase with its original buyer and idempotency key."
+    ],
+    "security": [
+      "The release signer authorizes the exact predecessor inside the signed payload. Application writes remain fenced on all native replicas throughout the transaction. Unsupported definition changes are refused. Independently authenticated host packages and current destination grant files are required.",
+      "Each receipt connects one signed step. Install and capture each revision in order. A normal release followed by a fresh acquisition, a stale binding, a changed seller or a new opening balance cannot authorize migrating this ledger."
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/releases",
+        "credential": "project deploy key",
+        "purpose": "Submit the signed envelope containing write_fence in its manifest."
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/write-fence/continuity",
+        "credential": "project editor",
+        "purpose": "Verify the current signed transition. An ordinary acquisition returns 404 fence_continuity_not_found."
+      }
+    ],
+    "related": [
+      "write-fence",
+      "standalone-ledger-migration",
       "backup-recovery"
     ]
   }

@@ -66,3 +66,22 @@ BEGIN
 END;
 $ddl$;
 REVOKE ALL ON FUNCTION nexus.set_write_fence_triggers(boolean) FROM PUBLIC;
+
+-- Each row records one signed definition change made without reopening data
+-- writes. Only the project administrator inserts rows. Release receipts are
+-- inserted later in the same transaction, so check their existence at commit.
+CREATE TABLE IF NOT EXISTS nexus.write_fence_revisions (
+    generation bigint PRIMARY KEY,
+    fence_id text NOT NULL UNIQUE CHECK (fence_id COLLATE "C" ~ '^[0-9a-f]{32}$'),
+    definition_version integer NOT NULL,
+    definition_digest text NOT NULL CHECK (definition_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
+    previous_generation bigint NOT NULL CHECK (previous_generation >= 1),
+    previous_fence_id text NOT NULL CHECK (previous_fence_id COLLATE "C" ~ '^[0-9a-f]{32}$'),
+    previous_definition_version integer NOT NULL CHECK (previous_definition_version >= 1),
+    previous_definition_digest text NOT NULL CHECK (previous_definition_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
+    release_sha256 text NOT NULL UNIQUE CHECK (release_sha256 COLLATE "C" ~ '^[0-9a-f]{64}$')
+        REFERENCES nexus.receipts(digest) DEFERRABLE INITIALLY DEFERRED,
+    CHECK (generation - 1 = previous_generation AND fence_id <> previous_fence_id),
+    CHECK (definition_version - 1 = previous_definition_version AND definition_digest <> previous_definition_digest)
+);
+REVOKE ALL ON TABLE nexus.write_fence_revisions FROM PUBLIC;

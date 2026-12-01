@@ -370,7 +370,7 @@ func (a *API) release(r *http.Request, c store.Credential) (any, error) {
 	if e = d.Decode(&spec); e != nil {
 		return nil, invalid
 	}
-	return a.transaction(r, true, func(t *sql.Tx, s state) (any, error) {
+	return a.signedReleaseTransaction(r, m.WriteFence, func(t *sql.Tx, s state) (any, error) {
 		if s.Target != m.Environment {
 			return nil, fail(403, "invalid_release", "The signed release targets a different environment.")
 		}
@@ -385,10 +385,7 @@ func (a *API) release(r *http.Request, c store.Credential) (any, error) {
 		if !errors.Is(e, sql.ErrNoRows) {
 			return nil, e
 		}
-		if m.BaseDigest != s.Digest {
-			return nil, fail(409, "version_conflict", "The signed base digest does not match the installed definition.")
-		}
-		next, e := applySignedDefinition(r, t, s, m.BaseVersion, spec)
+		next, e := applyManifest(r, t, s, m, spec, env.SHA256)
 		if e != nil {
 			return nil, e
 		}

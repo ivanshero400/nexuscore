@@ -344,7 +344,7 @@ func (a *API) Handler() http.Handler {
 		{"GET /secrets", a.secrets}, {"PUT /secrets/{name}", a.secrets}, {"DELETE /secrets/{name}", a.secrets}, {"GET /cache/{namespace}/{key}", a.cacheEndpoint}, {"PUT /cache/{namespace}/{key}", a.cacheEndpoint}, {"DELETE /cache/{namespace}/{key}", a.cacheEndpoint},
 		{"POST /schema/removals/plan", a.removalEndpoint}, {"POST /schema/removals/apply", a.removalEndpoint},
 		{"GET /catalog/{resource}/snapshot", a.catalogSnapshot},
-		{"GET /write-fence", a.writeFence}, {"PUT /write-fence", a.writeFence},
+		{"GET /write-fence", a.writeFence}, {"PUT /write-fence", a.writeFence}, {"GET /write-fence/continuity", a.fenceContinuity},
 		{"GET /role-reviews", a.pendingRoleReviews},
 		{"GET /users/{user}/role", a.accountRole}, {"PUT /users/{user}/role", a.accountRole}, {"DELETE /users/{user}/role", a.accountRole},
 		{"POST /notifications", a.noticeEndpoint}, {"GET /notifications", a.noticeEndpoint}, {"POST /notifications/{notice}/read", a.noticeEndpoint},

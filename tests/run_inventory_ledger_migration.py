@@ -42,8 +42,8 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def previous_exporter(previous, work):
-    """Materialize the SDK from a ce124b2 source ZIP or source release directory; verify before executing it."""
+def previous_exporter(previous, work, *, expected_digest=PREVIOUS_SDK_DIGEST):
+    """Materialize the SDK from a source ZIP or source directory and verify it before execution."""
     root = work / "previous-source"
     root.mkdir(mode=0o700)
     hashes = {}
@@ -77,7 +77,7 @@ def previous_exporter(previous, work):
                            and len(hashes) < 40, "Invalid previous SDK archive")
                     save(rel, archive.read(member))
     encoded = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
-    verify(hashlib.sha256(encoded).hexdigest() == PREVIOUS_SDK_DIGEST, "Supply the verified ce124b2 source release")
+    verify(hashlib.sha256(encoded).hexdigest() == expected_digest, "Supply the expected previous source release")
     return root / "sdk/standalone/export_inventory.py"
 
 

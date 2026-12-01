@@ -43,6 +43,20 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(attempt["error"]["code"], -32602)
         self.assertEqual(client.methods, ["GET"])
 
+    def test_guarded_release_continuity_tool_and_resource(self):
+        from server import Server
+
+        class Editor:
+            def write_fence_continuity(self):
+                return {"release_sha256": "a" * 64}
+
+        session = Server(Editor(), read_only=True)
+        session.dispatch("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {}})
+        tool = session.dispatch("tools/call", {"name": "write_fence_continuity", "arguments": {}})
+        resource = session.dispatch("resources/read", {"uri": "nexus://project/write-fence/continuity"})
+        self.assertEqual(json.loads(tool["content"][0]["text"]), {"release_sha256": "a" * 64})
+        self.assertEqual(tool["content"][0]["text"], resource["contents"][0]["text"])
+
     def test_read_only_membership_tools(self):
         from server import Server
 

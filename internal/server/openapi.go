@@ -249,6 +249,7 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 			paths["/users/{user}/role"] = accountRoleContract(s.Spec.Policies)
 			paths["/role-reviews"] = roleReviewsContract()
 			paths["/write-fence"] = writeFenceContract()
+			paths["/write-fence/continuity"] = fenceContinuityContract()
 		}
 		if !strings.HasPrefix(role, "function:") && !strings.HasPrefix(role, "operation:") {
 			if err := addRecordContracts(paths, models, s, role, c.ID); err != nil {

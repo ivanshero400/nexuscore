@@ -62,3 +62,26 @@ test("writeFence requires a server-generated ID on active generations and an emp
   state = {...state, active: false, generation: 2};
   await assert.rejects(client.writeFence(), invalidResponse);
 });
+
+test("writeFenceContinuity binds an adjacent signed transition to this project", async (t) => {
+  const project = "1".repeat(24);
+  const client = new NexusClient("https://core.example", project, "editor-test");
+  const link = {project_id: project, generation: 4, previous_generation: 3,
+    fence_id: "a".repeat(32), previous_fence_id: "b".repeat(32),
+    definition_version: 2, previous_definition_version: 1,
+    definition_digest: "3".repeat(64), previous_definition_digest: "2".repeat(64), release_sha256: "1".repeat(64)};
+  let response = link;
+  t.mock.method(globalThis, "fetch", (url, options) => {
+    assert.equal(String(url), "https://core.example/v1/projects/" + project + "/write-fence/continuity");
+    assert.equal(options.method, "GET");
+    return Response.json(response);
+  });
+  assert.deepEqual(await client.writeFenceContinuity(), link);
+  for (const change of [{project_id: "2".repeat(24)}, {previous_generation: 1},
+    {generation: Number.MAX_SAFE_INTEGER + 1}, {previous_fence_id: link.fence_id},
+    {previous_definition_digest: link.definition_digest}, {release_sha256: "invalid"}, {extra: "field"}]) {
+    response = {...link, ...change};
+    await assert.rejects(client.writeFenceContinuity(), error =>
+      error instanceof NexusError && error.status === 502 && error.details.code === "invalid_upstream_response");
+  }
+});

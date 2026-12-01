@@ -77,6 +77,30 @@ class InventoryTest(unittest.TestCase):
         self.assertNotEqual(self.parse(link).returncode, 0)
         self.assertEqual(self.parse().returncode, 0)
 
+    def test_guarded_handoff_predecessor(self):
+        binding = {"project_id": PROJECT, "generation": 3, "definition_version": 2,
+                   "definition_digest": "a" * 64, "fence_id": "c" * 32}
+        lineage = {**binding, "previous_generation": 2, "previous_definition_version": 1,
+                   "previous_fence_id": "d" * 32, "previous_definition_digest": "e" * 64,
+                   "release_sha256": "f" * 64}
+        receipt = {**binding, "format": "nexuscore.inventory-handoff.v2", "dataset_id": "b" * 64,
+                   "seed_sha256": "7" * 64, "continuity": lineage}
+        def read(proof):
+            self.path.write_text(json.dumps(proof))
+            return subprocess.run([sys.executable, "-I", PARSER, "--handoffs", self.path],
+                                  capture_output=True, text=True, timeout=3)
+        self.assertEqual(read(receipt).stdout.split(), [PROJECT, "3", "2", binding["definition_digest"],
+                         binding["fence_id"], "2", "1", "e" * 64, "d" * 32, "f" * 64])
+        for changes in ({"generation": 3.0}, {"previous_generation": 1}, {"previous_definition_version": True},
+                        {"previous_fence_id": binding["fence_id"]}, {"previous_definition_digest": "a" * 64},
+                        {"project_id": "a" * 24}, {"release_sha256": []}, {"extra": "*"}):
+            result = read({**receipt, "continuity": {**lineage, **changes}})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+        for bad in ({k: v for k, v in receipt.items() if k != "continuity"},
+                    {**receipt, "format": "nexuscore.inventory-handoff.v1"}):
+            self.assertNotEqual(read(bad).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,6 +34,7 @@ class Shop:
     catalog: str
     item: str
     schema: dict
+    deploy: str
 
     @property
     def path(self):
@@ -67,13 +68,14 @@ def provision(api, admin, label, units):
     schema = api.call("POST", path + "/schema", p["key"], {"base_version": 0, "spec": json.loads(SPEC.read_bytes())})
     api.call("POST", path + "/freeze", p["key"], {})
     item = api.call("POST", path + "/data/books", p["key"], {"available": units, "shop": "east"})["id"]
-    return Shop(p["id"], p["key"], issue("operation:" + WORKFLOW), issue("role:east"), item, schema)
+    return Shop(p["id"], p["key"], issue("operation:" + WORKFLOW), issue("role:east"), item, schema, p["deploy_key"])
 
 
-def export_handoff(api, shop, balance):
+def export_handoff(api, shop, balance, *, previous=None):
     """Run the regular CLI. Its read-only loopback relay enters the private API through docker exec."""
-    current = shop.acquire(api)
-    allowed = {shop.path + route for route in ("/keys", "/schema", "/catalog/books/snapshot", "/write-fence")}
+    current = shop.acquire(api) if previous is None else shop.fence(api)
+    allowed = {shop.path + route for route in ("/keys", "/schema", "/catalog/books/snapshot", "/write-fence",
+                                                "/write-fence/continuity")}
 
     class Relay(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -98,10 +100,15 @@ def export_handoff(api, shop, balance):
             directory = Path(tmp)
             sources, bundle = directory / "scopes.json", directory / "stock"
             private_json(sources, {"east": shop.catalog})
+            flags = ["--fence-generation", str(current["generation"]), "--fence-id", current["fence_id"]]
+            if previous is not None:
+                predecessor = directory / "previous.json"
+                private_json(predecessor, previous)
+                flags += ["--previous-handoff", predecessor]
             process = subprocess.run([sys.executable, "-B", ROOT / "sdk/standalone/export_inventory.py",
                                       "--url", f"http://127.0.0.1:{relay.server_port}", "--project-id", shop.project,
                                       "--workflow", WORKFLOW, "--sources-file", sources, "--out", bundle,
-                                      "--fence-generation", str(current["generation"]), "--fence-id", current["fence_id"]],
+                                      *flags],
                                      env={**clean_env(), "NEXUS_PROJECT_KEY": shop.editor},
                                      capture_output=True, timeout=25)
             require(process.returncode == 0, "Real source exporter failed during the private recovery drill")

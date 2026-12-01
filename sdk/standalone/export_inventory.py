@@ -17,6 +17,7 @@ import tempfile
 from export_catalog import LARAVEL_TEMPLATES, NAME, parse_snapshot, read_sources, wire
 from export_flask import ExportError, NexusClient, NexusError, publish_directory, valid_project_id
 from inventory_profile import compile_profile
+from laravel_inventory.bin import ledger_verify
 
 
 INVENTORY_TEMPLATES = Path(__file__).resolve().with_name("laravel_inventory")
@@ -99,7 +100,7 @@ def scoped_units(rows, stock, scope):
 
 
 def export(url, project_id, workflow, editor_key, sources, destination, *, acquire_fence=False,
-           fence_generation=None, fence_id=None):
+           fence_generation=None, fence_id=None, previous_handoff=None):
     valid_project_id(project_id)
     if not NAME.fullmatch(workflow):
         raise ExportError("Invalid workflow name.")
@@ -115,6 +116,19 @@ def export(url, project_id, workflow, editor_key, sources, destination, *, acqui
         raise ExportError("Expected a positive signed 64-bit fence generation.")
     if fence_id is not None and (not isinstance(fence_id, str) or not FENCE_ID.fullmatch(fence_id)):
         raise ExportError("Expected a 32-digit lowercase hexadecimal fence ID.")
+
+    predecessor = None
+    if previous_handoff is not None:
+        if acquire_fence or fence_generation is None:
+            raise ExportError("Use --previous-handoff with the successor's --fence-generation and --fence-id.")
+        try:
+            predecessor = ledger_verify.read_metadata(previous_handoff)
+            ledger_verify.validate_handoff(predecessor)
+        except (ValueError, RecursionError):
+            raise ExportError("Invalid predecessor handoff receipt.") from None
+        if (predecessor["project_id"] != project_id or predecessor["generation"] + 1 != fence_generation
+                or predecessor["fence_id"] == fence_id):
+            raise ExportError("The predecessor receipt must identify this project's immediately preceding acquisition.")
 
     editor = NexusClient(url, project_id, editor_key)
     schema = editor_schema(editor)
@@ -162,6 +176,15 @@ def export(url, project_id, workflow, editor_key, sources, destination, *, acqui
             handoff = {key: manifest[key] for key in ("project_id", "definition_version", "definition_digest",
                                                         "dataset_id", "seed_sha256")}
             handoff.update(format="nexuscore.inventory-handoff.v1", generation=fence_generation, fence_id=fence_id)
+            if predecessor is not None:
+                handoff.update(format="nexuscore.inventory-handoff.v2", continuity=editor.write_fence_continuity())
+                try:
+                    ledger_verify.validate_handoff(handoff)
+                    ledger_verify.check_guarded_pair(predecessor, handoff)
+                except ValueError:
+                    raise ExportError("The native transition receipt must match both guarded acquisitions.") from None
+                if predecessor["dataset_id"] == dataset_id:
+                    raise ExportError("The successor release requires a new dataset ID.")
             handoff_path = stage / "handoff.json"
             handoff_path.write_text(json.dumps(handoff, sort_keys=True, indent=2) + "\n", encoding="utf-8")
             handoff_path.chmod(0o600)
@@ -185,11 +208,13 @@ def main(argv=None):
     fence.add_argument("--fence-generation", type=int, metavar="N",
                        help="resume under an existing active generation, together with --fence-id")
     cli.add_argument("--fence-id", metavar="ID", help="ID of the active write fence for --fence-generation")
+    cli.add_argument("--previous-handoff", type=Path, metavar="FILE",
+                     help="verify an immediately preceding guarded release's handoff.json against the signed transition")
     args = cli.parse_args(argv)
     try:
         export(args.url, args.project_id, args.workflow, os.getenv("NEXUS_PROJECT_KEY"),
                read_sources(args.sources_file), args.out, acquire_fence=args.acquire_fence,
-               fence_generation=args.fence_generation, fence_id=args.fence_id)
+               fence_generation=args.fence_generation, fence_id=args.fence_id, previous_handoff=args.previous_handoff)
     except ExportError as exc:
         error = str(exc)
     except NexusError as exc:

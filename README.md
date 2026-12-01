@@ -5,11 +5,17 @@ NexusCore is a self-hosted backend kernel for applications, dashboards and AI cl
 [دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
 
 
-Transfer a frozen reservation workflow to a standalone Laravel service. NexusCore can pause source writes while each seller’s opening stock is captured. Laravel then handles purchases with its own scoped grants and durable receipts. Compatible exports can upgrade that service in place after sales begin. [Writable Laravel export](docs/standalone-inventory.md)
+## Use NexusCore to generate a backend
 
-An independent Flask, PHP or Laravel catalog can serve a snapshot of each seller’s authorized rows and fields after the source goes offline. [Catalog export](docs/standalone-catalog.md)
+Freeze the desired project revision and export the part you want to run independently. The generated service can start on another server after the source core and PostgreSQL have shut down.
 
-Selected frozen project functions can be exported as an independent Flask service. The generated package runs on its own Python runtime and accepts fresh function-scoped keys. [Export guide](docs/standalone-flask.md)
+| Target | What the generated application runs |
+|---|---|
+| Laravel | A seller-scoped read-only catalog, or a separately exported writable stock reservation service with its own database, grants and purchase receipts. [Catalog](docs/standalone-catalog.md) · [Reservations and upgrades](docs/standalone-inventory.md) |
+| Plain PHP | A read-only catalog containing the fields and records authorized at capture. [Catalog](docs/standalone-catalog.md) |
+| Python / Flask | A read-only catalog, or a service running selected frozen integer expression functions such as a price calculation. [Catalog](docs/standalone-catalog.md) · [Functions](docs/standalone-flask.md) |
+
+These profiles export backend APIs. A full marketplace export would also need account and payment lifecycles, every business operation and any requested administration screens. Each of those would need an implementation and equivalence tests on its target framework.
 
 ## Start on a clean Linux host
 

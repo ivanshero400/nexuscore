@@ -23,6 +23,18 @@ export interface WriteFence {
   definition_digest: string;
   fence_id: string;
 }
+export interface WriteFenceContinuity {
+  project_id: string;
+  generation: number;
+  fence_id: string;
+  definition_version: number;
+  definition_digest: string;
+  previous_generation: number;
+  previous_fence_id: string;
+  previous_definition_version: number;
+  previous_definition_digest: string;
+  release_sha256: string;
+}
 export type WriteFenceChange = {
   expected_generation: number;
   definition_version: number;
@@ -109,7 +121,10 @@ export class NexusClient {
   }
   private async request<T = unknown>(method: string, path: string, body?: unknown, query?: Query, idempotencyKey?: string, signal?: AbortSignal): Promise<T> {
     const response = await this.send(method, path, body, query, idempotencyKey, undefined, signal);
-    const raw = await this.bytes(response, 4 * 1024 * 1024);
+    return this.readJSON<T>(response, 4 * 1024 * 1024);
+  }
+  private async readJSON<T>(response: Response, limit: number): Promise<T> {
+    const raw = await this.bytes(response, limit);
     try { return (raw.length ? JSON.parse(new TextDecoder().decode(raw)) : null) as T; }
     catch { throw new NexusError(502, {code:"invalid_upstream_response"}); }
   }
@@ -130,6 +145,21 @@ export class NexusClient {
   }
   writeFence() {
     return this.requestWriteFence("GET");
+  }
+  async writeFenceContinuity(): Promise<WriteFenceContinuity> {
+    const response = await this.send("GET", this.base + "/write-fence/continuity");
+    const link = await this.readJSON<WriteFenceContinuity>(response, 65536);
+    if (!link || typeof link !== "object" || Object.keys(link).length !== 10 ||
+        typeof link.project_id !== "string" || "/v1/projects/" + link.project_id !== this.base ||
+        ![link.generation, link.previous_generation, link.definition_version, link.previous_definition_version]
+          .every(n => Number.isSafeInteger(n) && n > 0) ||
+        link.generation !== link.previous_generation + 1 || link.definition_version !== link.previous_definition_version + 1 ||
+        !isFenceId(link.fence_id) || !isFenceId(link.previous_fence_id) || link.fence_id === link.previous_fence_id ||
+        ![link.release_sha256, link.definition_digest, link.previous_definition_digest].every(isDefinitionDigest) ||
+        link.definition_digest === link.previous_definition_digest) {
+      throw new NexusError(502, {code: "invalid_upstream_response"});
+    }
+    return link;
   }
   setWriteFence(change: WriteFenceChange) {
     if (typeof change.active !== "boolean") throw new Error("Expected a boolean fence state");

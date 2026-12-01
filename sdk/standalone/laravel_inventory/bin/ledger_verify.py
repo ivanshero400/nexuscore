@@ -25,6 +25,7 @@ PROFILE_FIELDS = ("operation", "quantity_input", "item_input", "take_step", "ins
 MANIFEST_FIELDS = {"format", "project_id", "definition_version", "definition_digest", "scopes",
                    "dataset_id", "seed_sha256", *PROFILE_FIELDS}
 CAPTURE_BINDINGS = ("project_id", "definition_version", "definition_digest", "dataset_id", "seed_sha256")
+ACQUISITION_FIELDS = ("generation", "fence_id", "definition_version", "definition_digest")
 MAX_INT = (1 << 63) - 1
 # Source snapshots allow eight scopes of at most 2,000 UUIDs each, with no other payload.
 MAX_SEED_BYTES = 64 << 20
@@ -105,16 +106,50 @@ def validate_manifest(m):
             and len(set(scopes)) == len(scopes), "Invalid inventory scopes.")
 
 
+def validate_handoff(capture):
+    """Check a trusted export's receipt before using it as a source or target."""
+    require(isinstance(capture, dict), "Expected a handoff receipt object.")
+    version = capture.get("format")
+    require(version in ("nexuscore.inventory-handoff.v1", "nexuscore.inventory-handoff.v2"),
+            "Unknown inventory handoff format.")
+    fields = {"format", *CAPTURE_BINDINGS, "generation", "fence_id"}
+    if version == "nexuscore.inventory-handoff.v2":
+        fields.add("continuity")
+    require(capture.keys() == fields and matches(capture["project_id"], PROJECT)
+            and bounded_int(capture["definition_version"]) and bounded_int(capture["generation"])
+            and matches(capture["fence_id"], FENCE_ID)
+            and all(matches(capture[k], DIGEST) for k in ("definition_digest", "dataset_id", "seed_sha256")),
+            "Handoff receipt must match its release manifest.")
+    if "continuity" in fields:
+        validate_continuity(capture["continuity"], capture)
+
+
+def validate_continuity(link, target):
+    previous_fields = {"previous_" + key for key in ACQUISITION_FIELDS}
+    require(isinstance(link, dict) and link.keys() == {"project_id", *ACQUISITION_FIELDS, *previous_fields, "release_sha256"},
+            "Incomplete or unknown continuity receipt.")
+    # Validate the numeric fields separately. JSON true and floating-point 1.0
+    # compare equal to the integer 1 in Python.
+    require(all(bounded_int(link[k]) for k in ("generation", "previous_generation"))
+            and all(type(link[k]) is int and 1 <= link[k] < 1 << 31
+                    for k in ("definition_version", "previous_definition_version"))
+            and all(link[k] == target[k] for k in ("project_id", *ACQUISITION_FIELDS)),
+            "Continuity receipt does not identify this acquisition.")
+    require(link["generation"] == link["previous_generation"] + 1
+            and link["definition_version"] == link["previous_definition_version"] + 1
+            and matches(link["previous_fence_id"], FENCE_ID) and link["previous_fence_id"] != link["fence_id"]
+            and matches(link["previous_definition_digest"], DIGEST)
+            and link["previous_definition_digest"] != link["definition_digest"]
+            and matches(link["release_sha256"], DIGEST), "Invalid signed release transition.")
+
+
 def read_capture(root, manifest):
     try:
         capture = read_metadata(root / "handoff.json")
     except FileNotFoundError:
         return None
-    require(capture.keys() == {"format", *CAPTURE_BINDINGS, "generation", "fence_id"}
-            and capture["format"] == "nexuscore.inventory-handoff.v1"
-            and bounded_int(capture["definition_version"]) and bounded_int(capture["generation"])
-            and matches(capture["fence_id"], FENCE_ID)
-            and all(capture[k] == manifest[k] for k in CAPTURE_BINDINGS),
+    validate_handoff(capture)
+    require(all(capture[k] == manifest[k] for k in CAPTURE_BINDINGS),
             "Handoff receipt does not match its release manifest.")
     return capture
 
@@ -188,6 +223,19 @@ def release_sha256(release):
     return hashlib.sha256(encoded).hexdigest()
 
 
+def check_guarded_pair(source, target):
+    """Match two validated captures to one native acquisition or its direct signed successor."""
+    require(source is not None and target is not None and source["project_id"] == target["project_id"],
+            "Guarded releases require the same project and two handoff receipts.")
+    if all(source[k] == target[k] for k in ACQUISITION_FIELDS):
+        if "continuity" in source and "continuity" in target:
+            require(source["continuity"] == target["continuity"], "Conflicting history for the same source acquisition.")
+        return
+    link = target.get("continuity")
+    require(link is not None and all(source[k] == link["previous_" + k] for k in ACQUISITION_FIELDS),
+            "Guarded releases require the same source acquisition or its direct signed successor.")
+
+
 def check_compatibility(source, target):
     old, new = source.manifest, target.manifest
     require(old["dataset_id"] != new["dataset_id"], "The target requires a distinctly exported dataset.")
@@ -197,10 +245,7 @@ def check_compatibility(source, target):
     if new["definition_version"] == old["definition_version"]:
         require(new["definition_digest"] == old["definition_digest"], "Conflicting definition at the same version.")
     if source.handoff is not None or target.handoff is not None:
-        require(source.handoff is not None and target.handoff is not None
-                and all(source.handoff[k] == target.handoff[k]
-                        for k in ("generation", "fence_id", "definition_version", "definition_digest")),
-                "Guarded releases must identify the same source acquisition.")
+        check_guarded_pair(source.handoff, target.handoff)
     require(set(new["scopes"]) == set(old["scopes"]) and source.opening == target.opening,
             "Seller scopes, item identifiers or opening balances changed.")
 

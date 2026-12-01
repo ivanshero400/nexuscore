@@ -25,7 +25,7 @@ class LedgerVerifier(unittest.TestCase):
         self.root = Path(tmp.name)
         self.count = 0
 
-    def release(self, *, opening=((ITEM, "east", 11),), revision=3, digest=None, handoff=None,
+    def release(self, *, opening=((ITEM, "east", 11),), revision=3, digest=None, handoff=None, generation=1,
                 scope_names=("east", "west"), schema=SCHEMA, **profile):
         self.count += 1
         directory = self.root / str(self.count)
@@ -45,7 +45,7 @@ class LedgerVerifier(unittest.TestCase):
         (directory / "manifest.json").write_text(json.dumps(m))
         if handoff is not None:
             capture = {k: m[k] for k in ledger.CAPTURE_BINDINGS}
-            capture.update(format="nexuscore.inventory-handoff.v1", generation=1, fence_id=handoff)
+            capture.update(format="nexuscore.inventory-handoff.v1", generation=generation, fence_id=handoff)
             (directory / "handoff.json").write_text(json.dumps(capture))
         return directory
 
@@ -210,17 +210,141 @@ class LedgerVerifier(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ledger.check_compatibility(source, ledger.load_release(self.release(**config)))
 
-    def test_guarded_releases_must_share_one_exact_acquisition(self):
+    def test_unlinked_guarded_releases_require_one_exact_acquisition(self):
         first = ledger.load_release(self.release(handoff="a" * 32))
         second = ledger.load_release(self.release(handoff="a" * 32))
         ledger.check_compatibility(first, second)
         for config in ({}, {"handoff": "b" * 32}, {"handoff": "a" * 32, "revision": 4}):
             with self.subTest(config=config):
-                with self.assertRaisesRegex(ValueError, "same source acquisition"):
+                with self.assertRaises(ValueError):
                     ledger.check_compatibility(first, ledger.load_release(self.release(**config)))
         manual = ledger.load_release(self.release())
-        with self.assertRaisesRegex(ValueError, "same source acquisition"):
+        with self.assertRaisesRegex(ValueError, "two handoff receipts"):
             ledger.check_compatibility(manual, first)
+
+    def successor(self, source, target_id, **settings):
+        old = source.handoff
+        directory = self.release(handoff=target_id, generation=old["generation"] + 1,
+                                 revision=old["definition_version"] + 1, **settings)
+        path = directory / "handoff.json"
+        new = json.loads(path.read_text())
+        link = {k: new[k] for k in ("project_id", *ledger.ACQUISITION_FIELDS)}
+        link.update({"previous_" + k: old[k] for k in ledger.ACQUISITION_FIELDS})
+        link["release_sha256"] = "9" * 64
+        new.update(format="nexuscore.inventory-handoff.v2", continuity=link)
+        path.write_text(json.dumps(new))
+        return ledger.load_release(directory)
+
+    def test_guarded_continuity_chain_preserves_sale_and_binds_exact_source(self):
+        first = ledger.load_release(self.release(handoff="a" * 32))
+        second = self.successor(first, "b" * 32)
+        third = self.successor(second, "c" * 32)
+        db = self.connection(first)
+        self.buy(db)
+        for previous, current in ((first, second), (second, third)):
+            ledger.check_compatibility(previous, current)
+            self.upgrade(db, previous, current)
+            self.assertEqual(ledger.verify_ledger(db, current)["receipts"], 1)
+        self.assertEqual(db.execute("SELECT id FROM reservations").fetchall(), [(SALE,)])
+        self.assertEqual(db.execute("SELECT units FROM inventory").fetchall(), [(9,)])
+        sibling = ledger.load_release(self.release(handoff="d" * 32))
+        same_id_other_digest = ledger.load_release(self.release(handoff="a" * 32, digest="f" * 64))
+        for previous, current in ((sibling, second), (same_id_other_digest, second), (first, third), (second, first)):
+            with self.subTest(previous=previous.manifest["dataset_id"], current=current.manifest["dataset_id"]):
+                with self.assertRaises(ValueError):
+                    ledger.check_compatibility(previous, current)
+
+        # The historical fingerprint covers the exact exported proof.
+        file = third.root / "handoff.json"
+        altered = json.loads(file.read_bytes())
+        altered["continuity"]["release_sha256"] = "6" * 64
+        file.write_text(json.dumps(altered))
+        with self.assertRaisesRegex(ValueError, "history"):
+            ledger.verify_ledger(db, ledger.load_release(third.root))
+
+    def test_continuity_cannot_change_sellers_or_opening_stock(self):
+        source = ledger.load_release(self.release(handoff="a" * 32))
+        for config in ({"scope_names": ("east",)}, {"opening": ((ITEM, "west", 11),)},
+                       {"opening": ((ITEM, "east", 12),)}, {"item_input": "changed"}):
+            with self.subTest(config=config):
+                target = self.successor(source, "b" * 32, **config)
+                with self.assertRaises(ValueError):
+                    ledger.check_compatibility(source, target)
+
+    def test_cli_rejects_sibling_then_preserves_sale_through_guarded_upgrade_and_retry(self):
+        source = ledger.load_release(self.release(handoff="a" * 32))
+        sibling = ledger.load_release(self.release(handoff="f" * 32))
+        target = self.successor(source, "b" * 32)
+        wrong_target = self.successor(sibling, "c" * 32)
+        live, backup = self.root / "live.sqlite", self.root / "rollback.sqlite"
+        shutil.copyfile(source.seed, live)
+        live.chmod(0o600)
+        with closing(sqlite3.connect(live)) as db, db:
+            self.buy(db)
+        original = live.read_bytes()
+
+        def invoke(release, *flags):
+            program = release.root / "bin/migrate-inventory.py"
+            return subprocess.run([sys.executable, program, "--from-release", source.root,
+                                   "--database", live, "--backup", backup, *flags], capture_output=True, timeout=10)
+
+        for app in (target, wrong_target):
+            shutil.copytree(STANDALONE / "laravel_inventory/bin", app.root / "bin")
+        for flags in (("--plan",), (), ("--allow-manual-source",)):
+            failed = invoke(wrong_target, *flags)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertEqual(json.loads(failed.stderr)["error"]["code"], "invalid_release")
+            self.assertEqual(live.read_bytes(), original)
+            self.assertFalse(backup.exists())
+        for flags, status in ((("--plan",), "planned"), ((), "migrated"), ((), "already_applied")):
+            completed = invoke(target, *flags)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            result = json.loads(completed.stdout)
+            self.assertEqual((result["status"], result["reservations"], result["receipts"]), (status, 1, 1))
+        for path, release in ((live, target), (backup, source)):
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+                self.assertEqual(ledger.verify_ledger(db, release)["receipts"], 1)
+                self.assertEqual(db.execute("SELECT id FROM reservations").fetchone(), (SALE,))
+
+    def test_same_hold_recapture_accepts_both_receipt_formats_and_consistent_history(self):
+        first = ledger.load_release(self.release(handoff="a" * 32))
+        second = self.successor(first, "b" * 32)
+        same_hold = ledger.load_release(self.release(revision=4, handoff="b" * 32, generation=2))
+        ledger.check_compatibility(second, same_hold)
+        ledger.check_compatibility(same_hold, second)
+        recapture = self.successor(first, "b" * 32)
+        ledger.check_compatibility(second, recapture)
+        path = recapture.root / "handoff.json"
+        obj = json.loads(path.read_bytes())
+        obj["continuity"]["previous_fence_id"] = "e" * 32
+        path.write_text(json.dumps(obj))
+        with self.assertRaisesRegex(ValueError, "Conflicting history"):
+            ledger.check_compatibility(second, ledger.load_release(recapture.root))
+
+    def test_continuity_format_target_binding_and_order_are_strict(self):
+        source = ledger.load_release(self.release(handoff="a" * 32))
+        target = self.successor(source, "b" * 32)
+        capture = target.handoff
+        link = capture["continuity"]
+        bad_links = [
+            {**link, "project_id": "8" * 24}, {**link, "definition_version": float(link["definition_version"])},
+            {**link, "generation": 2.0}, {**link, "previous_generation": True},
+            {**link, "previous_generation": 0}, {**link, "previous_fence_id": link["fence_id"]},
+            {**link, "previous_definition_version": 8}, {**link, "definition_digest": "1" * 64},
+            {**link, "previous_definition_digest": link["definition_digest"]}, {**link, "release_sha256": "00"},
+            {**link, "fence_id": "e" * 32}, {**link, "release_sha256": "F" * 64},
+            {**link, "extra": 0}, {k: v for k, v in link.items() if k != "previous_fence_id"},
+            None, [], {},
+        ]
+        cases = [{**capture, "continuity": value} for value in bad_links]
+        cases += [{**capture, "format": "nexuscore.inventory-handoff.v1"}, {**capture, "generation": True},
+                  {**capture, "generation": 1 << 63}, {k: v for k, v in capture.items() if k != "continuity"}]
+        cases.append({**capture, "definition_version": 1 << 31, "continuity": {
+            **link, "definition_version": 1 << 31, "previous_definition_version": (1 << 31) - 1,
+        }})
+        for index, case in enumerate(cases):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                ledger.validate_handoff(case)
 
     def test_release_files_are_bound_and_unambiguous(self):
         root = self.release(handoff="a" * 32)

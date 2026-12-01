@@ -34,6 +34,7 @@ TOOLS = [
     tool("capabilities", "Discover the running NexusCore service.", {}, [], True),
     tool("schema", "Read a specific resource definition or the visible project schema.", {"resource": S}, [], True),
     tool("write_fence", "Read the source write fence state, generation, fence ID and bound definition for this project. Requires its editor credential.", {}, [], True),
+    tool("write_fence_continuity", "Read the signed transition to the active write fence using a project editor credential.", {}, [], True),
     tool("plan_schema", "Preview a complete replacement specification against the current version.",
          {"base_version": VERSION, "spec": O}, ["base_version", "spec"], True),
     tool("apply_schema", "Apply a previously reviewed specification to a development project.",
@@ -83,6 +84,7 @@ TRANSFER_TOOLS = [
 RESOURCE_TYPES = {
     "nexus://project/schema": ("Project schema", "schema"),
     "nexus://project/write-fence": ("Project write fence", "write_fence"),
+    "nexus://project/write-fence/continuity": ("Current signed fence transition", "write_fence_continuity"),
     "nexus://project/openapi": ("OpenAPI", "openapi"),
     "nexus://service/capabilities": ("Service capabilities", "capabilities"),
 }

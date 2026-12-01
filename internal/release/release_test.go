@@ -145,3 +145,33 @@ func TestDigestExactAfterJSONBRoundTrip(t *testing.T) {
 		t.Fatal("lost precision")
 	}
 }
+
+func TestSignedFenceBinding(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := sample()
+	m.WriteFence = &FenceBinding{Generation: 7, FenceID: strings.Repeat("a", 32)}
+	env, err := Sign(m, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Verify(env, pub, m.ExpiresAt.Add(-time.Minute))
+	if err != nil || got.WriteFence == nil || *got.WriteFence != *m.WriteFence {
+		t.Fatalf("signed fence changed on round trip: %v", err)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, _ := json.Marshal(m.WriteFence)
+	for _, bad := range []string{"null", "{}", `{"generation":7}`,
+		`{"generation":7,"generation":8,"fence_id":"` + m.WriteFence.FenceID + `"}`,
+		`{"generation":0,"fence_id":"` + m.WriteFence.FenceID + `"}`,
+		`{"generation":7,"fence_id":"bad"}`} {
+		if err := json.Unmarshal(bytes.Replace(raw, binding, []byte(bad), 1), &Manifest{}); err == nil {
+			t.Errorf("accepted invalid fence %s", bad)
+		}
+	}
+}

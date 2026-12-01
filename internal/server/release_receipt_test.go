@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -154,6 +156,64 @@ func TestReleaseReceiptHTTP(t *testing.T) {
 	for _, malformed := range []string{strings.Repeat("A", 64), first.SHA256[:63]} {
 		call("GET", collection+"/"+malformed, editor, nil, 400, "invalid_receipt_digest")
 	}
+
+	t.Run("a guarded signed revision and its acquisition commit together", func(t *testing.T) {
+		installed := call("GET", base+"/schema", editor, nil, 200, "")
+		path := base + "/write-fence"
+		generation := int64(call("GET", path, editor, nil, 200, "")["generation"].(float64))
+		acquired := call("PUT", path, editor, obj{"active": true, "expected_generation": generation,
+			"definition_version": 2, "definition_digest": installed["digest"]}, 200, "")
+		binding := release.FenceBinding{Generation: generation + 1, FenceID: acquired["fence_id"].(string)}
+		manifest := release.Manifest{Project: p.ID, Environment: "production", BaseVersion: 2, BaseDigest: installed["digest"].(string),
+			Spec:       json.RawMessage(`{"resources":[{"name":"notes","fields":[{"name":"memo","type":"text","private":true}]}]}`),
+			WriteFence: &binding, ExpiresAt: expires}
+		env, err := release.Sign(manifest, signer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		call("POST", collection, editor, env, 403, "forbidden")
+
+		// Abort after the DDL, state, history and successor fence were all written
+		// but before acknowledgement. Their transaction must restore the previous
+		// trigger, version, columns and acquisition as a unit.
+		stop := errors.New("stop before commit")
+		err = db.WithFenceRevision(ctx, p.ID, func(tx *sql.Tx) error {
+			st, err := fetch(ctx, tx)
+			if err != nil {
+				return err
+			}
+			req := httptest.NewRequest("POST", collection, nil).WithContext(ctx)
+			req.SetPathValue("id", p.ID)
+			var desired Definition
+			if err := json.Unmarshal(manifest.Spec, &desired); err != nil {
+				return err
+			}
+			if _, err := applyManifest(req, tx, st, manifest, desired, env.SHA256); err != nil {
+				return err
+			}
+			return stop
+		})
+		if !errors.Is(err, stop) {
+			t.Fatal(err)
+		}
+		if after := call("GET", path, editor, nil, 200, ""); after["fence_id"] != acquired["fence_id"] || after["definition_version"] != float64(2) {
+			t.Fatal("uncommitted acquisition was left active")
+		}
+		call("GET", collection+"/"+env.SHA256, editor, nil, 404, "release_receipt_not_found")
+		call("POST", base+"/data/notes", editor, obj{}, 409, "project_write_fenced")
+		if after := call("POST", collection, deploy, env, 200, ""); after["version"] != float64(3) {
+			t.Fatal("expected the third definition version")
+		}
+		lookup(env, editor, 3)
+		if after := call("GET", path, editor, nil, 200, ""); after["active"] != true || after["fence_id"] == acquired["fence_id"] ||
+			after["generation"] != float64(generation+2) || after["definition_version"] != float64(3) {
+			t.Fatal("successful guarded release did not install a distinct successor acquisition")
+		}
+		call("POST", base+"/data/notes", editor, obj{}, 409, "project_write_fenced")
+		if replay := call("POST", collection, deploy, env, 200, ""); replay["replayed"] != true || replay["version"] != float64(3) {
+			t.Fatal("guarded release did not return the original receipt")
+		}
+	})
 
 	// Replace this process's static signer without modifying global trust in the
 	// shared test database. Old POSTs now fail while committed receipts persist.

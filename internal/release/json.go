@@ -26,12 +26,27 @@ func canonical(value any, normalizeNumbers bool) ([]byte, error) {
 // ValidateObjectFields requires an object with the exact listed non-null fields
 // and rejects ambiguous JSON such as duplicate names.
 func ValidateObjectFields(data []byte, fields ...string) error {
+	return validateObjectFields(data, "", fields...)
+}
+
+func validateObjectFields(data []byte, optional string, fields ...string) error {
 	value, err := parse(data, false)
 	if err != nil {
 		return err
 	}
 	obj, ok := value.(map[string]any)
-	if !ok || len(obj) != len(fields) {
+	if !ok {
+		return errors.New("expected an object")
+	}
+	if optional != "" {
+		if v, present := obj[optional]; present {
+			if v == nil {
+				return fmt.Errorf("null field %q", optional)
+			}
+			delete(obj, optional)
+		}
+	}
+	if len(obj) != len(fields) {
 		return errors.New("unexpected object fields")
 	}
 	for _, name := range fields {

@@ -14,7 +14,7 @@ The supported definition has two resources and one operation. Its first step dec
 
 1. Freeze the installed definition and choose which callers will switch to Laravel. Keep their unresolved native requests and idempotency keys so the source can return their original receipts.
 2. Store one read credential per seller in a mode-0600 file and set the private source editor credential in `NEXUS_PROJECT_KEY`. Use HTTPS or a loopback origin.
-3. Run the exporter with `--acquire-fence`. A successful acquisition waits for existing native record transactions and pauses further changes to this project's records and definition. Other projects can keep accepting writes. The exporter checks the acquisition inside each scoped data read and publishes the finished directory atomically.
+3. Run the exporter with `--acquire-fence`. A successful acquisition waits for existing native record transactions and pauses native record writes and ordinary definition changes for this project. Other projects can keep accepting writes. The exporter checks the acquisition inside each scoped data read and publishes the finished directory atomically.
 4. Keep the source fenced. Match the active generation, acquisition ID and definition to the exported `handoff.json`. Install the locked Laravel dependencies, initialize **one** private database and route new orders there. Resolve an uncertain native purchase with its original native principal and key before retrying that intent at the destination.
 
 ```sh
@@ -68,7 +68,8 @@ Use this path for a generated reservation service that has already taken orders.
 
 | How the two releases were captured | Requirement |
 |---|---|
-| Both with a NexusCore write fence | Same project, acquisition ID, generation and frozen definition. Retain both original `handoff.json` files. |
+| Both under the same NexusCore write fence | Same project, acquisition ID, generation and frozen definition. Retain both original `handoff.json` files. |
+| Source and its immediately following signed acquisition | The target's v2 receipt must link the predecessor and successor. Both captures must have identical item ownership and opening inventory. Follow the signed update procedure below. |
 | Both with an independently enforced native write drain | The operator must confirm that the drain held for both captures and remains in force. Add `--allow-manual-source` to plan, apply and retry. A newer definition may include changes that preserve the compiled reservation contract. |
 | Mixed modes, changed item ownership, altered opening balances, changed purchase inputs or definition downgrade | The migration refuses the pair. Keep the existing installation serving its ledger. |
 
@@ -91,3 +92,31 @@ After a timeout, use the same release pair, live path, backup and options. A com
 To restore, stop all buyers and writers and verify the retained rollback file against its recorded digest. Reconcile any sales acknowledged after the snapshot against a trusted transaction record before reopening checkout. Copy the backup to a **new** private 0600 file using exclusive creation. Run the matching predecessor release with that restored path and the currently approved grants. Check health and replay a known pre-upgrade receipt. Keep the more recent ledger available for reconciliation and keep only one ledger accepting writes.
 
 Agents can request this procedure from the running core with `GET /v1/guides/standalone-ledger-migration` or MCP `guide` with `{"topic":"standalone-ledger-migration"}`. [Generated command and grant examples](../sdk/standalone/laravel_inventory/README.md) · [Reproducible tests](../tests/README.md#upgrading-a-live-laravel-ledger)
+
+## Sign an update while Laravel owns the ledger
+
+Use this procedure when a frozen project needs an additional private, optional field while Laravel is selling its stock. The native source must remain fenced. Laravel continues to use its existing ledger until you drain its gateway for the final cutover.
+
+1. With the project editor, read `GET /v1/projects/{id}/write-fence` and `GET /v1/projects/{id}/schema`. Match their current project, generation, acquisition ID and definition revision to the trusted predecessor's `handoff.json`. Set `OLD_GENERATION` and `OLD_ID` from that receipt.
+2. Start `next.json` from the complete installed definition. For example, append `{"name":"seller_memo","type":"text","private":true}` to the stock resource's fields. Keep its existing fields, the reservation operation and seller policies intact. On the operator's host prepare the manifest below. Review it, then sign on the offline signer.
+3. Submit the signed envelope to `POST /v1/projects/{id}/releases` with the deploy credential. If the reply is lost, query `GET /v1/projects/{id}/releases/{sha256}` with the envelope's `sha256` value. With the editor, read `GET /v1/projects/{id}/write-fence/continuity`. Match its `release_sha256`, predecessor and successor to the submitted envelope, previous receipt and current native fence.
+4. Set `NEW_GENERATION` and `NEW_ID` from the matching current fence. Export to a fresh directory as shown below. The new `handoff.json` contains the signed transition's identifiers and the new capture's seed digest. Retain it outside source backups. Each further signed revision needs its own capture. An unrelated acquisition or a skipped generation cannot authorize this migration.
+5. Follow the live-ledger procedure above to plan and apply from the new release. Keep the same buyer aliases, current grants and database. Confirm a known pre-upgrade purchase by its exact reservation ID before reopening the target gateway.
+
+```sh
+nexusctl manifest -out update.json -fence-generation "$OLD_GENERATION" -fence-id "$OLD_ID" next.json
+# On the signing host:
+nexus-sign sign -manifest update.json -private "$SIGNING_KEY_FILE" -out update.signed.json
+```
+
+```sh
+# On the export host, after verifying the committed transition:
+python3 sdk/standalone/export_inventory.py --url "$NEXUS_URL" --project-id "$NEXUS_PROJECT_ID" \
+  --workflow reserve_book --sources-file ./inventory-scopes.json \
+  --fence-generation "$NEW_GENERATION" --fence-id "$NEW_ID" \
+  --previous-handoff /srv/books/previous/handoff.json --out ./books-next
+```
+
+Retrieve the operator recipe with `GET /v1/guides/guarded-ledger-update`. A regular acquisition has no signed transition and returns `404 fence_continuity_not_found` on its continuity endpoint. For rejected changes, compare the proposed definition with the supported field addition before signing another manifest. [Signed release submission](releases.md) · [Source restore](backup.md#restore-a-source-after-an-inventory-handoff)
+
+Resolve outstanding native order responses before signing the next schema revision. Native idempotency keys are bound to their schema version. After an advance, use the authorized native reservation record to reconcile an older purchase. The independent Laravel migration preserves the original Laravel purchase receipts across its supported upgrades.

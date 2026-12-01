@@ -705,3 +705,13 @@ All 15,707 acknowledged HTTP purchases reconciled to their buyer receipts and st
 The PostgreSQL-backed suite passed 305 Go tests and subtests. Eight packages passed the race detector. Go vet, module verification, 72 standalone Python tests, 12 test harness tests, three MCP tests, six TypeScript tests and the independent marketplace's six-account purchase scenario passed. The replacement local preview returned identical migration instructions via HTTP and read-only MCP and retained the original store and product. Runtime validation used Linux amd64. Shipping a complete multi-framework marketplace, carrying live payments and migrating stock ownership are outside this export profile.
 
 [Machine-readable measurements](inventory-ledger-migration.json) · [Operator procedure](../docs/standalone-inventory.md#upgrade-a-live-laravel-ledger) · [Reproduction commands](../tests/README.md#upgrading-a-live-laravel-ledger)
+
+## Guarded signed updates for generated Laravel services
+
+The frozen native source stayed fenced throughout two signed definition changes. Each manifest named the previous generation and acquisition ID and added a private, optional field on the stock resource. The exporter captured each direct successor from its native continuity receipt. The source and its PostgreSQL database were removed before the generated Laravel applications migrated the same live SQLite file. Four acknowledged purchases retained their reservation IDs and seller balances after both upgrades. Native stock stayed at 42 and 65 while final destination stock was 37 and 58.
+
+The native API refused four new purchases during rollout. A lost release acknowledgement followed by process termination recovered the original deployment receipt on the replacement API. The drill also checked an unrelated acquisition, a skipped successor, an unauthorized signer and changes to the seller ownership rule, a role and a publicly visible field. The store and server tests include an aborted schema transaction before commit and normal application requests after rollback. The guarded transaction uses the project migrator's application schema search path for DDL.
+
+Native request replay is tied to schema version. Resolve uncertain native purchases before advancing the definition, or look up the original authorized reservation afterwards. The detached Laravel receipt history supports replay across the verified migrations. End-user accounts, external payment lifecycles and administration screens remain separate work for a whole-project compiler.
+
+[Guarded HTTP and restore evidence](guarded-ledger-update.json) · [Run the example](../docs/standalone-inventory.md) · [Arabic guide](../docs/install-ar.md)
