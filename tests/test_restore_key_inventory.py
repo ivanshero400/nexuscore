@@ -48,6 +48,25 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertNotIn("unexpected-secret-field", result.stderr)
 
+    def test_handoff_file_and_fleet(self):
+        receipt = {"format": "nexuscore.inventory-handoff.v1", "project_id": PROJECT,
+                   "definition_digest": "a" * 64, "definition_version": 1, "generation": 3,
+                   "seed_sha256": "b" * 64, "dataset_id": "c" * 64, "fence_id": "d" * 32}
+        def parse(document):
+            self.path.write_text(json.dumps(document))
+            return subprocess.run([sys.executable, "-I", PARSER, "--handoffs", self.path],
+                                  capture_output=True, text=True, timeout=3)
+        result = parse(receipt)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.split(), [PROJECT, "3", "1", "a" * 64, "d" * 32])
+        self.assertEqual(len(parse([receipt, {**receipt, "project_id": "f" * 24}]).stdout.splitlines()), 2)
+        for invalid in ([], [receipt, receipt], {**receipt, "generation": True}, {**receipt, "fence_id": ""},
+                        {**receipt, "definition_version": 1 << 31}, {**receipt, "seed_sha256": "invalid"},
+                        {**receipt, "generation": 1 << 63}, {**receipt, "extra": 1}):
+            result = parse(invalid)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+
     def test_writable_or_symlink_inventory(self):
         self.path.write_text('{"version":1,"keys":[]}')
         self.path.chmod(0o620)

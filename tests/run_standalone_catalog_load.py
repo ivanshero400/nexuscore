@@ -128,7 +128,12 @@ def measure(origin, path, keys, version, oracle, pid, rate, seconds, *, sample_u
     return measure_arrivals(origin, pid, rate, seconds, SCOPES, warm_client, read, sample_usage=sample_usage)
 
 
-def measure_arrivals(origin, pid, rate, seconds, scopes, warm_client, send, *, sample_usage=proc_usage):
+def open_client(origin):
+    return closing(Api(origin))
+
+
+def measure_arrivals(origin, pid, rate, seconds, scopes, warm_client, send, *, sample_usage=proc_usage,
+                     client_context=open_client):
     """Schedule bounded, evenly spaced arrivals. The caller validates each transmitted response."""
     pending = Queue(maxsize=QUEUE_CAPACITY)
     ready = threading.Barrier(CLIENTS + 1)
@@ -136,7 +141,7 @@ def measure_arrivals(origin, pid, rate, seconds, scopes, warm_client, send, *, s
 
     def client():
         samples = []
-        with closing(Api(origin)) as api:
+        with client_context(origin) as api:
             try:
                 warm_client(api)
                 ready.wait(timeout=15)

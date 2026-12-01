@@ -66,3 +66,35 @@ For immutable catalog reads, export a selected resource to Flask, PHP or Laravel
 To generate a standalone Flask service for selected frozen project expressions, use the operator exporter. [Flask export](../docs/standalone-flask.md)
 
 An independent Laravel reservation service enforces captured seller partitions and records durable idempotency receipts. [Workflow exporter](../docs/standalone-inventory.md)
+
+## Source write fence
+
+A trusted project editor can pause new resource and definition writes for a handoff. Read the frozen definition and the current generation before the transition. Each successful acquire or release advances the generation. A conflicting transition returns HTTP 409. After a lost response, read the current state before taking further action.
+
+```typescript
+const definition = await core.schema();
+const state = await core.writeFence();
+if (definition.mode !== "production" || !definition.digest || state.active) {
+  throw new Error("Expected a frozen source with an available write fence");
+}
+const acquired = await core.setWriteFence({
+  expected_generation: state.generation,
+  active: true,
+  definition_version: definition.version,
+  definition_digest: definition.digest,
+});
+```
+
+Keep the acquired `generation` and `fence_id` together through export and cutover. On an authorized release, pass both original values along with the original definition version and digest.
+
+```typescript
+await core.setWriteFence({
+  expected_generation: acquired.generation,
+  active: false,
+  fence_id: acquired.fence_id,
+  definition_version: acquired.definition_version,
+  definition_digest: acquired.definition_digest,
+});
+```
+
+In Python use `core.write_fence()` and `core.set_write_fence(expected_generation, active, definition_version, definition_digest, fence_id=None)`. Omit the ID on acquire and supply the acquired ID on release. The live SDK/MCP test runs with `python3 tests/run_write_fence_clients.py --core /absolute/path/to/nexus`. [Handoff and recovery procedure](../docs/standalone-inventory.md)

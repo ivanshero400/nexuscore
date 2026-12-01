@@ -12,6 +12,10 @@ var approvalMigration string
 // WithApproval opens a short operator-owned transaction. The application
 // and schema-migration roles cannot insert or extend a removal authorization.
 func (s *Store) WithApproval(ctx context.Context, id string, fn func(*sql.Tx) error) error {
+	return s.withLockedProject(ctx, id, fn)
+}
+
+func (s *Store) requireActiveProject(ctx context.Context, id string) error {
 	if !validID.MatchString(id) {
 		return sql.ErrNoRows
 	}
@@ -21,6 +25,13 @@ func (s *Store) WithApproval(ctx context.Context, id string, fn func(*sql.Tx) er
 	}
 	if !active {
 		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (s *Store) withLockedProject(ctx context.Context, id string, fn func(*sql.Tx) error) error {
+	if err := s.requireActiveProject(ctx, id); err != nil {
+		return err
 	}
 	db := s.projectAdmin(id)
 	defer db.Close()

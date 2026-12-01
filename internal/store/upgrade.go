@@ -83,7 +83,7 @@ func (s *Store) upgrade(ctx context.Context, id string) error {
 	if _, e = t.ExecContext(ctx, "SET LOCAL lock_timeout='5s'; SELECT pg_advisory_xact_lock(6819342209); CREATE TABLE IF NOT EXISTS nexus.platform_migrations (id text PRIMARY KEY, installed_at timestamptz NOT NULL DEFAULT now())"); e != nil {
 		return e
 	}
-	version := fmt.Sprintf("%x", sha256.Sum256([]byte("nexus-platform-v1/"+identity.MigrationSQL+identity.Grants("runtime", "migrator")+fileMigration+eventsSQL+jobMigration+paymentMigration+notificationMigration+approvalMigration+cacheMigration)))
+	version := fmt.Sprintf("%x", sha256.Sum256([]byte("nexus-platform-v1/"+identity.MigrationSQL+identity.Grants("runtime", "migrator")+fileMigration+eventsSQL+jobMigration+paymentMigration+notificationMigration+approvalMigration+cacheMigration+writeFenceMigration)))
 	var done bool
 	if e = t.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM nexus.platform_migrations WHERE id=$1)", version).Scan(&done); e != nil || done {
 		return e

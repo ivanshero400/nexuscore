@@ -676,13 +676,13 @@
     "title": "Export a frozen reservation operation to standalone Laravel",
     "setup": [
       "Select a frozen two-resource definition with one operation. It must decrement an integer stock column by a positive integer and then insert a reservation with the stock row reference and that same quantity. Named GET policies select the stock field and restrict each scope to a seller.",
-      "From the checkout set NEXUS_PROJECT_KEY to the private editor credential. Run python3 sdk/standalone/export_inventory.py --url <origin> --project-id <id> --workflow <operation> --sources-file <private-scope-map> --out <new-directory>. Each source bearer is evaluated by the native policy engine. The export refuses unsupported constructs and overlapping inventory rows.",
+      "From the checkout set NEXUS_PROJECT_KEY to the private editor credential. Run python3 sdk/standalone/export_inventory.py --url <origin> --project-id <id> --acquire-fence --workflow <operation> --sources-file <private-scope-map> --out <new-directory>. Each source bearer is evaluated by the native policy engine. The export refuses unsupported constructs and overlapping inventory rows.",
       "In the generated directory install the locked Composer dependencies. Set NEXUS_INVENTORY_DB to a fresh absolute path in a private state directory outside the release. Initialize that database once using php bin/init-inventory.php. Set NEXUS_INVENTORY_KEYS_FILE to an absolute private JSON grant file keyed by stable principal alias, each value containing scope and token. Serve public/index.php and forward Authorization and Idempotency-Key.",
       "After an uncertain response, retry with the same principal, item, quantity and Idempotency-Key. The service returns the original reservation UUID, including after a worker restart."
     ],
     "security": [
       "Only the operator creates independent runtime grants. Source snapshot credentials and editor authority stay with the source. Give callers only their own scoped credentials and keep the grant file owner-readable.",
-      "Use one authoritative writable database for the captured stock. Stop other stock writers before capture and keep them stopped after cutover. Native project freeze protects the definition while record writes remain available.",
+      "Keep the source fence active after cutover. Resolve an uncertain native sale against its original source receipt. After an interrupted export resume with --fence-generation N --fence-id ID. See write-fence for the exact contract.",
       "The seed contains opening units. The target starts a new reservation ledger. Back up the live database and protect the manifest, seed and grant file. Reinitializing a second database from the opening seed creates a separate ledger."
     ],
     "requests": [
@@ -702,6 +702,7 @@
       }
     ],
     "related": [
+      "write-fence",
       "standalone-catalog",
       "permissions"
     ]
@@ -1480,7 +1481,8 @@
       "Start the recovered core privately with its independently retained instance configuration. For logical restores, use the restore-keys guide to establish approved project credentials before checking a known record.",
       "If the vault was enabled, mount the separately retained original master key at NEXUS_VAULT_KEY_FILE before starting the core. A missing or different key on a pinned database stops startup before HTTP is available. See docs/vault.md.",
       "When restoring managed release trust, start each replica with its independently retained root public key and current signed NEXUS_RELEASE_TRUST_CHECKPOINT_FILE. A 409 trust_reconciliation_required on deployment calls for operator reconciliation through POST /v1/release-trust.",
-      "Review every project on a private deployment with all API replicas upgraded. Use a project editor to page through role-reviews. Confirm each current entitlement with independent records, then PUT its approved alias or DELETE the membership. Leave unconfirmed grants pending. Review archived projects privately before reactivation. Check separately for current grants made after the snapshot."
+      "Review every project on a private deployment with all API replicas upgraded. Use a project editor to page through role-reviews. Confirm each current entitlement with independent records, then PUT its approved alias or DELETE the membership. Leave unconfirmed grants pending. Review archived projects privately before reactivation. Check separately for current grants made after the snapshot.",
+      "Supply current trusted receipts from all active stock handoffs using NEXUS_RESTORE_HANDOFF_FILE. A snapshot predating or belonging to a different activation stops recovery. See write-fence."
     ],
     "security": [
       "A logical restore keeps account IDs and linked phone and federated identities. Independently reconcile those identity bindings before reopening access. For a replacement passkey, authenticate to the original account using a currently approved method, then follow GET /v1/projects/{id}/auth/instructions?method=passkeys with the fresh session. The current ops/restore.sh clears every snapshot project bearer key by default. NEXUS_RESTORE_KEY_INVENTORY can keep exact matches approved at cutover. An older script or direct SQL replay can leave historical keys and assignments active.",
@@ -1605,7 +1607,8 @@
       "permissions",
       "account-roles",
       "restore-keys",
-      "restore-passwords"
+      "restore-passwords",
+      "write-fence"
     ]
   },
   "restore-keys": {
@@ -1729,6 +1732,54 @@
       "backup-recovery",
       "auth",
       "account-roles"
+    ]
+  },
+  "write-fence": {
+    "title": "Pause project record and definition writes for handoff",
+    "setup": [
+      "Read /schema for its production version and digest. Read /write-fence for its current generation, or use the read-only MCP tool write_fence. Only the project editor can inspect or change the fence.",
+      "To pause writes, PUT the expected generation, active=true and installed definition to /write-fence. Keep the returned generation and 32-character fence_id outside the source backup. Requests using a stale value return 409 fence_conflict. Read committed status after a timeout or 503 fence_busy.",
+      "Supply both fence_generation and fence_id as query parameters when capturing a scoped catalog under this hold. The successful response includes write_fence with the same pair, checked inside the transaction that read the rows. The scoped grant still determines every visible field and row.",
+      "The Laravel reservation exporter can acquire this fence with --acquire-fence. After interruption, confirm the intended hold and resume using both --fence-generation and --fence-id. Read the generated handoff.json and resolve uncertain source purchases by replaying the original request against the source."
+    ],
+    "security": [
+      "Activation waits for admitted record writes. A held source refuses new record mutations and changes to the project definition. Reads and previously committed data receipts remain available under their original credentials. Identity, files, integrations and payment systems have their own lifecycles.",
+      "Keep the source held for as long as the destination can sell the same stock. To abort before the destination starts, send active=false with the last confirmed generation, fence_id and definition. A later return from a live destination requires reconciliation of all destination transactions.",
+      "Supply a current trusted handoff.json or an array of active receipts via NEXUS_RESTORE_HANDOFF_FILE when using ops/restore.sh. The recovery host checks the acquisition ID, generation, definition and database guards before admitting a restored cluster. Keep the current receipts outside the database backup."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/write-fence",
+        "credential": "project editor"
+      },
+      {
+        "method": "PUT",
+        "path": "/v1/projects/{id}/write-fence",
+        "request": {
+          "expected_generation": 0,
+          "active": true,
+          "definition_version": 1,
+          "definition_digest": "<installed 64-hex digest>"
+        },
+        "credential": "project editor"
+      },
+      {
+        "method": "PUT",
+        "path": "/v1/projects/{id}/write-fence",
+        "request": {
+          "expected_generation": 1,
+          "active": false,
+          "definition_version": 1,
+          "definition_digest": "<installed 64-hex digest>",
+          "fence_id": "<captured 32-hex ID>"
+        },
+        "credential": "project editor"
+      }
+    ],
+    "related": [
+      "standalone-inventory",
+      "backup-recovery"
     ]
   }
 }

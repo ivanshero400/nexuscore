@@ -111,6 +111,33 @@ class NexusClient:
     def freeze(self):
         return self._request("POST", self._project_path + "/freeze", {})
 
+    def write_fence(self):
+        """Read this project's active write fence state and generation as an editor."""
+        return self._request("GET", self._project_path + "/write-fence")
+
+    def set_write_fence(self, expected_generation, active, definition_version, definition_digest, fence_id=None):
+        """Change project write admission at the specified generation and frozen revision."""
+        if type(expected_generation) is not int or not 0 <= expected_generation < 1 << 63:
+            raise ValueError("Expected a nonnegative signed 64-bit write fence generation")
+        if type(active) is not bool:
+            raise ValueError("Expected a boolean write fence state")
+        if type(definition_version) is not int or not 1 <= definition_version < 1 << 63:
+            raise ValueError("Expected a positive signed 64-bit definition version")
+        if not isinstance(definition_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", definition_digest):
+            raise ValueError("Expected a lowercase SHA-256 definition digest")
+        body = {
+            "expected_generation": expected_generation, "active": active, "definition_version": definition_version,
+            "definition_digest": definition_digest,
+        }
+        if active:
+            if fence_id is not None:
+                raise ValueError("The source assigns the fence ID at acquisition")
+        elif isinstance(fence_id, str) and re.fullmatch(r"[0-9a-f]{32}", fence_id):
+            body["fence_id"] = fence_id
+        else:
+            raise ValueError("Releasing a write fence requires its 32-digit lowercase hexadecimal ID")
+        return self._request("PUT", self._project_path + "/write-fence", body)
+
     def records(self, resource, *, record_id=None, method="GET", data=None, query=None, idempotency_key=None):
         path = self._project_path + "/data/" + segment(resource)
         if record_id is not None:
@@ -213,9 +240,16 @@ class NexusClient:
         action = "ack" if success else "fail"
         return self._request("POST", self._project_path + "/jobs/" + segment(job_id) + "/" + action, {"channel": channel, "lease": lease})
 
-    def catalog_snapshot(self, resource):
+    def catalog_snapshot(self, resource, *, fence_generation=None, fence_id=None):
         path = self._project_path + "/catalog/" + segment(resource) + "/snapshot"
-        return self._request("GET", path, binary=True, limit=8 << 20)
+        if fence_generation is None and fence_id is None:
+            return self._request("GET", path, binary=True, limit=8 << 20)
+        if type(fence_generation) is not int or not 1 <= fence_generation < 1 << 63:
+            raise ValueError("Expected a positive signed 64-bit write fence generation")
+        if not isinstance(fence_id, str) or not re.fullmatch(r"[0-9a-f]{32}", fence_id):
+            raise ValueError("Expected a 32-digit lowercase hexadecimal write fence ID")
+        return self._request("GET", path, query={"fence_generation": fence_generation, "fence_id": fence_id},
+                             binary=True, limit=8 << 20)
 
     def export_archive(self):
         return self._request("GET", self._project_path + "/export", binary=True, limit=32 << 20)

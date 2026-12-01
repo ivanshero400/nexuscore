@@ -28,7 +28,7 @@ func (b *TrustBundle) UnmarshalJSON(raw []byte) error {
 	if len(raw) > maxTrustBundleBytes {
 		return errors.New("trust bundle exceeds size limit")
 	}
-	if err := exactObject(raw, "format", "generation", "keys", "signature"); err != nil {
+	if err := ValidateObjectFields(raw, "format", "generation", "keys", "signature"); err != nil {
 		return err
 	}
 	type wire TrustBundle

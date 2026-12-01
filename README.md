@@ -5,7 +5,7 @@ NexusCore is a self-hosted backend kernel for applications, dashboards and AI cl
 [دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
 
 
-A frozen reservation workflow can become a standalone Laravel service with per-seller stock, independent buyer grants and durable receipts. [Writable Laravel export](docs/standalone-inventory.md)
+Transfer a frozen reservation workflow to a standalone Laravel service. NexusCore can pause source writes while each seller’s opening stock is captured. Laravel then handles purchases with its own scoped grants and durable receipts. [Writable Laravel export](docs/standalone-inventory.md)
 
 An independent Flask, PHP or Laravel catalog can serve a snapshot of each seller’s authorized rows and fields after the source goes offline. [Catalog export](docs/standalone-catalog.md)
 

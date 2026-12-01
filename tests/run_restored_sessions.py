@@ -136,6 +136,7 @@ def restore_failure(log, returncode):
         "SQL syntax": [b"syntax error"],
         "Docker network": [b"address pools", b"pool overlaps"],
         "Docker service": [b"error response from daemon", b"failed to create"],
+        "PostgreSQL grant origin": [b"grantor", b"as grantor"],
         "PostgreSQL error": [b"error:", b"fatal:"],
     }
     classes = [name for name, signatures in classifications.items() if any(s in messages for s in signatures)]
@@ -157,6 +158,8 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
            "NEXUS_RESTORE_USER": "postgres", "NEXUS_RESTORE_PASSWORD": password,
            "NEXUS_DB_SERVICE": "db", "NEXUS_RESTORE_CONTROL_DB": CONTROL_DB}
     env.pop("NEXUS_RESTORE_KEY_INVENTORY", None)
+    env.pop("NEXUS_RESTORE_HANDOFF_FILE", None)
+    env.pop("NEXUS_BACKUP_USER", None)
     compose = ["docker", "compose", "-p", source, "-f", str(template)]
     cleanup_args = ["down", "--volumes"]
     with tempfile.TemporaryDirectory(prefix="nexus-session-restore-") as tmp, ExitStack() as cleanup:
@@ -241,15 +244,24 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
             src.enable_passkeys = enable_passkeys
         dump = folder / "cluster.sql"
 
-        def backup():
+        def backup(api=None):
             # pg_dumpall snapshots the control and tenant databases separately. Quiesce the only writer.
-            cmd(["docker", "stop", src.container])
-            cmd([ops / "backup.sh", dump], env=env)
-            require(stat.S_IMODE(dump.stat().st_mode) == 0o600, "Unexpected dump permissions")
-            cmd(["docker", "start", src.container])
-            await_http(src)
+            api = api or src
+            target = dump if api is src else folder / ("recovery-branch-" + secrets.token_hex(8) + ".sql")
+            project = source if api is src else api.recovery_project
+            cmd(["docker", "stop", api.container])
+            try:
+                settings = {**env, "COMPOSE_PROJECT_NAME": project}
+                if api is not src:
+                    settings["NEXUS_BACKUP_USER"] = "postgres"
+                cmd([ops / "backup.sh", target], env=settings)
+                require(stat.S_IMODE(target.stat().st_mode) == 0o600, "Unexpected dump permissions")
+            finally:
+                cmd(["docker", "start", api.container])
+                await_http(api)
+            return target
 
-        def restore(inventory=None):
+        def restore(inventory=None, *, handoffs=None, expect_handoff_refusal=False, snapshot=None):
             nonlocal elapsed
             # The official script allocates its own recovery project, including on partial restore.
             # Read its name even on failure so that only that private volume can be cleaned up.
@@ -258,13 +270,29 @@ def run_private_restore(core, ops, go, scenario, source_core=None, *, passkey_or
             with log.open("wb") as stderr:
                 try:
                     settings = restore_environment(env, folder, inventory)
-                    result = subprocess.run([ops / "restore.sh", dump], cwd=ROOT, env=settings, stderr=stderr,
+                    if handoffs is not None:
+                        with tempfile.NamedTemporaryFile(mode="w", dir=folder, encoding="utf-8", delete=False) as handoff:
+                            json.dump(handoffs, handoff, allow_nan=False)
+                        settings["NEXUS_RESTORE_HANDOFF_FILE"] = handoff.name
+                    result = subprocess.run([ops / "restore.sh", snapshot or dump], cwd=ROOT, env=settings, stderr=stderr,
                                             stdout=subprocess.DEVNULL, timeout=180)
                 finally:
                     match = re.search(rb"^Recovery project (nexus-restore-[a-f0-9]{24}),", log.read_bytes(), re.M)
                     if match:
                         restored = match[1].decode()
-                        cleanup.callback(cmd, ["docker", "compose", "-p", restored, "-f", str(template), *cleanup_args], env=env)
+                        cleanup_restore = ["docker", "compose", "-p", restored, "-f", str(template), *cleanup_args]
+                        cleanup.callback(cmd, cleanup_restore, env=env)
+            if expect_handoff_refusal:
+                require(match is not None and result.returncode != 0 and
+                        b"Restored source does not match the supplied active handoff" in log.read_bytes(),
+                        "Expected a handoff mismatch after replaying the snapshot. " + restore_failure(log, result.returncode))
+                name = restored + "-db-1"
+                state = cmd(["docker", "inspect", "--format", "{{.State.Status}}", name]).stdout.strip()
+                bindings = cmd(["docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}", name]).stdout
+                require(state == b"exited" and not json.loads(bindings) and not cmd(["docker", "port", name]).stdout.strip(),
+                        "Refused recovery must leave a stopped database with no configured published port")
+                cmd(cleanup_restore, env=env)
+                return {"database_state": "exited", "published_ports": 0}
             if match is None or result.returncode != 0:
                 raise AssertionError(restore_failure(log, result.returncode))
             elapsed = round(time.monotonic() - restore_start, 3)

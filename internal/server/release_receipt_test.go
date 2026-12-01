@@ -101,6 +101,31 @@ func TestReleaseReceiptHTTP(t *testing.T) {
 	call("GET", collection+"/"+second.SHA256, deploy, nil, 404, "release_receipt_not_found")
 	call("POST", collection, deploy, second, 200, "")
 	next := sign(json.RawMessage(`{"resources":[{"name":"notes","fields":[]}]}`), 2*time.Minute)
+	t.Run("signed changes roll back during handoff", func(t *testing.T) {
+		path := base + "/write-fence"
+		args := obj{"expected_generation": 0, "active": true, "definition_version": 1, "definition_digest": active["digest"]}
+		call("PUT", path, deploy, args, 403, "forbidden")
+		acquired := call("PUT", path, editor, args, 200, "")
+		call("POST", collection, deploy, next, 409, "project_write_fenced")
+		call("GET", collection+"/"+next.SHA256, deploy, nil, 404, "release_receipt_not_found")
+		if result := call("POST", collection, deploy, first, 200, ""); result["replayed"] != true {
+			t.Error("committed release receipt missing during handoff")
+		}
+		tx, err := db.Begin(ctx, p.ID, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		var rolledBack bool
+		if err := tx.QueryRowContext(ctx, "SELECT to_regclass('app.r_notes') IS NULL AND version=1 FROM nexus.state WHERE singleton").Scan(&rolledBack); err != nil || !rolledBack {
+			t.Fatal("DDL or definition changed during handoff")
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		args["active"], args["expected_generation"], args["fence_id"] = false, 1, acquired["fence_id"]
+		call("PUT", path, editor, args, 200, "")
+	})
 	call("POST", collection, deploy, next, 200, "")
 	lookup(next, deploy, 2)
 	lookup(first, editor, 1)
@@ -108,6 +133,9 @@ func TestReleaseReceiptHTTP(t *testing.T) {
 
 	for _, key := range []string{editor, deploy} {
 		paths := call("GET", base+"/openapi", key, nil, 200, "")["paths"].(obj)
+		if _, visible := paths["/write-fence"]; visible != (key == editor) {
+			t.Error("write fence must be advertised only to the editor")
+		}
 		path, _ := paths["/releases/{sha256}"].(obj)
 		if _, ok := path["get"]; !ok {
 			t.Error("receipt missing from management OpenAPI")

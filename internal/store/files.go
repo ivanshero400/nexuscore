@@ -23,6 +23,12 @@ func applyServiceMigrations(ctx context.Context, tx *sql.Tx, id string) error {
 	if !validID.MatchString(id) {
 		return sql.ErrNoRows
 	}
+	if _, err := tx.ExecContext(ctx, writeFenceMigration); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "GRANT SELECT ON nexus.write_fence TO nr_"+id); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, approvalMigration); err != nil {
 		return err
 	}

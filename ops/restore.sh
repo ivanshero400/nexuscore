@@ -3,7 +3,7 @@
 set -eu
 umask 077
 if [ "$#" -ne 1 ] || [ ! -r "$1" ] || [ ! -f "$1" ]; then
-    echo "Usage: [NEXUS_RESTORE_KEY_INVENTORY=current.json] ops/restore.sh TRUSTED_BACKUP.sql" >&2
+    echo "Usage: [NEXUS_RESTORE_KEY_INVENTORY=current.json] [NEXUS_RESTORE_HANDOFF_FILE=handoff.json] ops/restore.sh TRUSTED_BACKUP.sql" >&2
     exit 2
 fi
 backup=$1
@@ -32,15 +32,22 @@ completed=false
 allocating=false
 key_script=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-keys.XXXXXXXX")
 tenant_script=
+handoffs=
 stop_partial() {
     if [ "$allocating" = true ] && [ "$completed" != true ]; then
         compose stop db >&2 || true
     fi
     rm -f -- "$key_script" || true
+    if [ -n "$handoffs" ]; then rm -f -- "$handoffs" || true; fi
     if [ -n "$tenant_script" ]; then rm -f -- "$tenant_script" || true; fi
 }
 trap stop_partial EXIT
 trap 'exit 1' HUP INT TERM
+
+if [ "${NEXUS_RESTORE_HANDOFF_FILE+x}" = x ]; then
+    handoffs=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-handoffs.XXXXXXXX")
+    python3 -I "$here/restore-key-inventory.py" --handoffs "$NEXUS_RESTORE_HANDOFF_FILE" > "$handoffs"
+fi
 
 # Stage only validated metadata before allocating a database. Building the full
 # input file first prevents a failed inventory read from becoming a partial list.
@@ -136,6 +143,47 @@ $check$;
 SELECT id FROM nexus_control.projects WHERE status IN ('active', 'archived') ORDER BY id;
 SQL
 )
+# A handoff receipt comes from the current operator inventory outside this backup.
+# Verify the recovered database while it is still isolated, before retaining any service key.
+if [ -n "$handoffs" ]; then
+    while read -r id generation version digest fence_id; do
+        if ! echo "$project_ids" | grep -Fxq "$id"; then
+            echo "Restored source does not match the supplied active handoff (missing tenant)." >&2
+            exit 1
+        fi
+        if ! matched=$(psql_restore "nx_$id" -qAt --set "gen=$generation" --set "ver=$version" --set "digest=$digest" --set "fence_id=$fence_id" <<'SQL'
+SET search_path TO pg_catalog;
+WITH revision AS (
+    SELECT v.spec FROM nexus.write_fence f CROSS JOIN nexus.state s
+      JOIN nexus.versions v ON v.version = s.version AND v.digest = s.digest
+     WHERE f.singleton AND f.active AND f.generation = :'gen'::bigint AND f.fence_id = :'fence_id'
+       AND s.singleton AND s.mode = 'production' AND s.version = :'ver'::integer AND s.digest = :'digest'
+       AND f.definition_version = s.version AND f.definition_digest = s.digest
+       AND jsonb_typeof(v.spec->'resources') = 'array'
+)
+SELECT EXISTS (SELECT FROM revision) AND NOT EXISTS (
+    SELECT FROM revision, jsonb_array_elements(spec->'resources') resource
+     WHERE NOT EXISTS (
+         SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'app' AND c.relname = 'r_' || (resource->>'name') AND c.relkind IN ('r','p')
+     )
+) AND NOT EXISTS (
+    SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE ((n.nspname = 'app' AND left(c.relname, 2) = 'r_' AND c.relkind IN ('r', 'p'))
+            OR (n.nspname = 'nexus' AND c.relname = 'state'))
+       AND NOT EXISTS (
+           SELECT FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'nexus_write_fence'
+             AND t.tgfoid = 'nexus.reject_fenced_write()'::regprocedure
+             AND t.tgenabled IN ('O','A') AND t.tgtype = 62 AND t.tgqual IS NULL AND t.tgnargs = 0
+       )
+);
+SQL
+        ) || [ "$matched" != t ]; then
+            echo "Restored source does not match the supplied active handoff." >&2
+            exit 1
+        fi
+    done < "$handoffs"
+fi
 # Stage one complete transaction before applying it to any registered tenant.
 tenant_script=$(mktemp -- "${TMPDIR:-/tmp}/nexus-restore-tenant.XXXXXXXX")
 cat > "$tenant_script" <<'SQL'

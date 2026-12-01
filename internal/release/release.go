@@ -38,7 +38,7 @@ func (m *Manifest) UnmarshalJSON(data []byte) error {
 	if len(data) > MaxManifestBytes {
 		return errors.New("release manifest exceeds size limit")
 	}
-	if err := exactObject(data, "project", "environment", "base_version", "base_digest", "spec", "expires_at"); err != nil {
+	if err := ValidateObjectFields(data, "project", "environment", "base_version", "base_digest", "spec", "expires_at"); err != nil {
 		return err
 	}
 	type wire Manifest
@@ -58,7 +58,7 @@ func (e *Envelope) UnmarshalJSON(data []byte) error {
 	if len(data) > MaxEnvelopeBytes {
 		return errors.New("release envelope exceeds size limit")
 	}
-	if err := exactObject(data, "format", "payload", "sha256", "signature"); err != nil {
+	if err := ValidateObjectFields(data, "format", "payload", "sha256", "signature"); err != nil {
 		return err
 	}
 	type wire Envelope

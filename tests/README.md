@@ -715,3 +715,22 @@ python3 -B tests/run_inventory_write_load.py --core .nexus/inventory-core "${run
 python3 -B tests/run_inventory_write_load.py --core .nexus/inventory-core "${runtime[@]}" \
   --journal-mode wal --output .nexus/inventory-wal-sales.json
 ```
+
+### Source inventory handoff and recovery
+
+Use the Bash runtime arguments from the writable Laravel example. Build the current core and signer, and point `PREVIOUS_CORE` to the native binary from the previous release (`6148193` for the measured mixed-version drill). These tests start independent local PostgreSQL containers and use fresh credentials.
+
+```bash
+go build -o .nexus/inventory-core ./cmd/nexus
+go build -o .nexus/inventory-signer ./cmd/nexus-sign
+python3 -B tests/run_inventory_handoff.py --core .nexus/inventory-core "${runtime[@]}" \
+  --example-out .nexus/guarded-example --output .nexus/handoff-http.json
+python3 -B tests/run_write_fence_recovery.py --core .nexus/inventory-core --signer .nexus/inventory-signer \
+  --previous-core "$PREVIOUS_CORE" --output .nexus/handoff-recovery.json
+python3 -B tests/run_restored_handoffs.py --core .nexus/inventory-core --output .nexus/handoff-restore.json
+python3 -B tests/run_write_fence_clients.py --core .nexus/inventory-core --output .nexus/handoff-clients.json
+```
+
+The first test compares confirmed source sales against the generated seed, interrupts a scoped export, restarts both native API replicas and submits a new sale to the independent Laravel service. The second interrupts a database trigger installation and checks an older API writer during an upgrade. The logical restore uses the shipped backup and restore scripts and a second backup of the restored installation. The client drill calls the actual Python and TypeScript SDKs and read-only MCP.
+
+To reproduce the open-loop comparison, run `python3 -B tests/run_write_fence_load.py --core .nexus/inventory-core --output .nexus/handoff-read-load.json` on an otherwise idle host. The runner alternates the order of normal and held states on the same two-replica dataset and checks every transmitted response. It records generator drops, latency from scheduled arrival and dispatch, process resources, sampled database connections and post-restart stock.

@@ -15,6 +15,8 @@ install -d -m 700 "$HOME/nexus-backups"
 
 The script runs the container's own `pg_dumpall`, publishes the complete output with mode 0600 and refuses to replace an existing file. Restart the paused writers after a successful backup or resolve any reported failure before retrying. Record a SHA-256 digest in your separately protected backup inventory and verify it after transfer. The script assumes the standard PostgreSQL image configuration permits local socket access for the container's OS postgres account.
 
+On a recovered cluster the restore script disables the temporary bootstrap login. For subsequent backups, select a current PostgreSQL operator role that can log in over the local socket and dump all databases, roles and password hashes. For example, when the restored operator role is named `postgres`, run `NEXUS_BACKUP_USER=postgres ops/backup.sh /private/backups/after-recovery.sql`. The default uses the database container's configured bootstrap role. The override accepts an ordinary role name of up to 63 characters beginning with a letter or underscore, followed by letters, digits, underscores, dots or hyphens.
+
 ## Restore to a fresh volume
 
 Use the trusted SQL file produced by the backup script. PostgreSQL cluster dumps can execute commands as the restoration account. The following workflow requires Docker Compose, OpenSSL and the PostgreSQL 17 Alpine image used by the distribution. With the inventory variable unset, the script removes every saved project bearer key from the recovered control database, including editor and deployment keys in archived projects. To retain specific approved keys, prepare the inventory below before running the restore.
@@ -153,3 +155,15 @@ Use PostgreSQL physical backups and continuous write-ahead log (WAL) archiving w
 4. Keep traffic and workers fenced. Start a private core with the separately preserved deployment keys. Use the original scoped credentials to verify expected rows, a known file, frozen schema and a known post-target change that should be absent. Reconcile later key revocations, signer trust, payment events, sent messages and remote files with external records. Fence the previous writer before switching traffic, then establish backups and WAL archiving for the new timeline.
 
 The disposable rehearsal includes a missing-target trial and verifies both projects through HTTP. [Reproduce the rehearsal](../tests/README.md#named-postgresql-point-in-time-recovery)
+
+## Restore a source after an inventory handoff
+
+Keep every active generated `handoff.json` in the operator's current deployment inventory outside source backups. Use the trusted receipt for one project, or a nonempty JSON array of current receipts for multiple projects. A receipt records the project, definition, generation, random acquisition ID, dataset ID and seed SHA-256. Protect its provenance and check the downloaded seed against the release manifest separately.
+
+```sh
+NEXUS_RESTORE_HANDOFF_FILE=/secure/current/handoff.json ./ops/restore.sh /secure/backups/cluster.sql
+```
+
+The restore checks every listed project against the recovered production definition, active acquisition, declared resource tables and enabled database write guards. Verification occurs in the private recovery cluster before service keys are retained. A missing or mismatched handoff leaves that cluster stopped. Two branches independently acquired after restoring the same backup can have the same generation and definition. Each acquisition has its own random ID. A copy of a backup taken during the original acquisition retains its ID and remains fenced.
+
+The operator chooses the complete list of current handoffs. Omitting a project leaves its write authority at the state captured in the backup. Keep physical recoveries and other copies isolated until their authority is reconciled. Before routing writes, check which instance currently owns sales. If a destination has accepted orders, recover that destination’s ledger and receipts from its own history. The source backup covers the native project.

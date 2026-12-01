@@ -12,9 +12,10 @@ The supported definition has two resources and one operation. Its first step dec
 
 ## Hand over the stock
 
-1. Stop new stock mutations on the source, drain pending work and resolve unknown order outcomes there. Do this **before** invoking the exporter. A NexusCore freeze locks the definition. It still permits record writes. Each scope is captured in its own source transaction.
-2. As the operator, write a mode-0600 file mapping scope names to their source read keys. Set the source editor key in the private `NEXUS_PROJECT_KEY` environment variable. Use the installed project ID and HTTPS or a loopback origin.
-3. Export to a fresh directory, install the dependencies from its lock, initialize a new private database and issue new buyer grants. Direct traffic for these items to one authoritative database. All its workers must share it. A second independently initialized copy can spend the same opening balance.
+1. Freeze the installed definition and choose which callers will switch to Laravel. Keep their unresolved native requests and idempotency keys so the source can return their original receipts.
+2. Store one read credential per seller in a mode-0600 file and set the private source editor credential in `NEXUS_PROJECT_KEY`. Use HTTPS or a loopback origin.
+3. Run the exporter with `--acquire-fence`. A successful acquisition waits for existing native record transactions and pauses further changes to this project's records and definition. Other projects can keep accepting writes. The exporter checks the acquisition inside each scoped data read and publishes the finished directory atomically.
+4. Keep the source fenced. Match the active generation, acquisition ID and definition to the exported `handoff.json`. Install the locked Laravel dependencies, initialize **one** private database and route new orders there. Resolve an uncertain native purchase with its original native principal and key before retrying that intent at the destination.
 
 ```sh
 python3 - <<'PY'
@@ -24,9 +25,19 @@ with os.fdopen(os.open("inventory-scopes.json", os.O_WRONLY | os.O_CREAT | os.O_
     json.dump(keys, out)
 PY
 python3 sdk/standalone/export_inventory.py --url "$NEXUS_URL" --project-id "$NEXUS_PROJECT_ID" \
-  --workflow reserve_book --sources-file ./inventory-scopes.json --out ./book-reservations
+  --acquire-fence --workflow reserve_book --sources-file ./inventory-scopes.json --out ./book-reservations
 cd book-reservations
 ```
+
+### Resume an interrupted export
+
+Read `GET /v1/projects/{id}/write-fence` with the project editor, or call the read-only MCP tool `write_fence`. If a request timed out, check whether the source committed it. Verify the generation and the 32-character `fence_id` against the handoff you intend to resume. Repeat the export command with `--fence-generation "$GENERATION" --fence-id "$FENCE_ID"` in place of `--acquire-fence`. Use a fresh output directory. Failed exports leave any committed hold active. If the destination already exists, inspect its `handoff.json` before attempting another export.
+
+To cancel **before the target has accepted purchases**, send an editor-authorized `PUT /v1/projects/{id}/write-fence` with `active: false`, the current `expected_generation`, installed `definition_version`, `definition_digest` and the exact active `fence_id`. A stale request returns `409 fence_conflict`. An acquisition without a timely lock returns `503 fence_busy`. Read the current state before deciding whether to retry. Once Laravel has accepted a sale, reopening NexusCore requires reconciling the destination ledger and retiring the other writer.
+
+The fence covers native application records and their definition across replicas. Identity, private files, payments and external jobs retain their own lifecycles. While held, a fresh native record write returns `409 project_write_fenced` on an updated API. Authorized reads and replays of already committed purchases stay available. The flagless export continues to support installations where the operator independently drains and keeps writers stopped.
+
+Keep a current copy of `handoff.json` outside source backups. It binds this source acquisition to the dataset and seed hash. The file uses operator-controlled provenance. Separately authenticated project credentials authorize the capture and any subsequent control action. [Source recovery instructions](backup.md#restore-a-source-after-an-inventory-handoff)
 
 The generated README includes copyable startup and request examples. Each fresh grant binds a stable principal to one captured seller scope. A bearer, a valid idempotency key and both declared inputs are required on `POST /v1/projects/{id}/operations/{name}`. An operator can rotate a bearer without losing that principal's purchase history. The service checks a queued caller's grant again when it obtains the SQLite write lock. For a hard operational cutoff, stop admitting requests and drain active transactions before changing authority.
 

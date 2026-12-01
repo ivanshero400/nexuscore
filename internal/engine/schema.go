@@ -57,6 +57,11 @@ func unsafe(field string) *Error {
 	return &Error{Status: 409, Code: "unsafe_migration", Field: field, Message: "This change requires an explicit data or permission migration."}
 }
 
+// ProjectWriteFenceSQLState is raised by the native record and definition guards.
+const ProjectWriteFenceSQLState = "NXF01"
+
+var ErrProjectWriteFenced = &Error{Status: 409, Code: "project_write_fenced", Message: "Project record and definition writes are paused for handoff."}
+
 // Only return public error data. PostgreSQL details may contain stored records.
 func databaseError(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -65,6 +70,8 @@ func databaseError(err error) error {
 	var state interface{ SQLState() string }
 	if errors.As(err, &state) {
 		switch state.SQLState() {
+		case ProjectWriteFenceSQLState:
+			return ErrProjectWriteFenced
 		case "23505", "23503", "23P01":
 			return &Error{Status: 409, Code: "constraint_conflict", Message: "The operation conflicts with a uniqueness or relationship constraint."}
 		case "23502", "23514":

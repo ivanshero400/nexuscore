@@ -86,6 +86,9 @@ class ProtocolTest(unittest.TestCase):
             ("tools/call", {"name": "audit"}), ("tools/call", {"name": "schema", "arguments": {"token": "x"}}),
             ("tools/call", {"name": "schema", "arguments": {"resource": "../other"}}),
             ("resources/read", {"uri": "file:///private"}), ("ping", {}),
+            ("tools/call", {"name": "write_fence"}), ("resources/read", {"uri": "nexus://project/write-fence"}),
+            ("tools/call", {"name": "write_fence", "arguments": {"active": False}}),
+            ("tools/call", {"name": "set_write_fence", "arguments": {}}),
         ]
         frames = [{"jsonrpc": "2.0", "method": method, **({"id": i, "params": params} if params is not None else {})}
                   for i, (method, params) in enumerate(methods)]
@@ -112,8 +115,13 @@ class ProtocolTest(unittest.TestCase):
         self.assertTrue(result[8]["result"]["isError"])
         self.assertEqual(result[9]["error"]["code"], -32002)
         self.assertEqual(result[10]["result"], {})
+        self.assertIn("/write-fence", result[11]["result"]["content"][0]["text"])
+        self.assertEqual(result[12]["result"]["contents"][0]["uri"], "nexus://project/write-fence")
+        self.assertEqual(result[13]["error"]["code"], -32602)
+        self.assertEqual(result[14]["error"]["code"], -32602)
         self.assertEqual(core.calls, [(path, "Bearer test-project-key") for path in (
-            "/v1/projects/project/schema?resource=products", "/v1/projects/project/openapi", "/v1/projects/project/audit")])
+            "/v1/projects/project/schema?resource=products", "/v1/projects/project/openapi", "/v1/projects/project/audit",
+            "/v1/projects/project/write-fence", "/v1/projects/project/write-fence")])
         self.assertNotIn("test-project-key", reply.stdout)
 
 

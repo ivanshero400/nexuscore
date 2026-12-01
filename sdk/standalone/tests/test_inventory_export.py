@@ -18,6 +18,7 @@ import export_inventory as exporter
 
 PROJECT = "a" * 24
 DIGEST = "b" * 64
+FENCE_ID = "c" * 32
 ITEM_A, ITEM_B = ("00000000-0000-4000-8000-00000000000" + n for n in ("1", "2"))
 EDITOR = "inventory-test-editor-credential"
 CREDENTIALS = {"west": "independent-west-read-token", "east": "independent-east-read-token"}
@@ -57,11 +58,31 @@ class InventoryExport(unittest.TestCase):
         self.revisions = [SCHEMA, SCHEMA]
         self.access = []
         self.refuse_final_authority = False
+        self.fence = {"active": False, "generation": 0, "definition_version": 0, "definition_digest": "", "fence_id": ""}
+        self.during_snapshot = None
+        self.refuse_acquire = False
+        self.drop_acquire_reply = False
+        self.snapshot_fence_overrides = {}
 
-    def cli(self):
+    def cli(self, *options):
         def request(client, method, path, *args, **kwargs):
-            self.assertEqual(method, "GET")
             self.access.append((path, client._token))
+            if path == f"/v1/projects/{PROJECT}/write-fence":
+                self.assertEqual(client._token, EDITOR)
+                if method == "PUT":
+                    self.assertEqual(args, ({"expected_generation": self.fence["generation"], "active": True,
+                                             "definition_version": 2, "definition_digest": DIGEST},))
+                    if self.refuse_acquire:
+                        raise exporter.NexusError(409, {"error": {"code": "fence_conflict", "message": EDITOR}})
+                    self.assertFalse(self.fence["active"])
+                    self.fence = {"active": True, "generation": self.fence["generation"] + 1,
+                                  "definition_version": 2, "definition_digest": DIGEST, "fence_id": FENCE_ID}
+                    if self.drop_acquire_reply:
+                        raise exporter.NexusError(502, {"code": "invalid_upstream_response"})
+                else:
+                    self.assertEqual(method, "GET")
+                return self.fence.copy()
+            self.assertEqual(method, "GET")
             if path == f"/v1/projects/{PROJECT}/keys":
                 if client._token != EDITOR or (self.refuse_final_authority and len(self.revisions) == 1):
                     raise exporter.NexusError(403, {"error": {"message": CREDENTIALS["west"]}})
@@ -70,18 +91,30 @@ class InventoryExport(unittest.TestCase):
                 self.assertEqual(client._token, EDITOR)
                 return self.revisions.pop(0)
             self.assertEqual(path, f"/v1/projects/{PROJECT}/catalog/copies/snapshot")
+            view = self.views[client._token].copy()
+            if options:
+                query = kwargs.pop("query")
+                self.assertEqual(set(query), {"fence_generation", "fence_id"})
+                self.assertEqual(query["fence_id"], FENCE_ID)
+                reported = self.snapshot_fence_overrides.get(client._token,
+                                                              {"generation": query["fence_generation"],
+                                                               "fence_id": query["fence_id"]})
+                if reported is not None:
+                    view["write_fence"] = reported
             self.assertEqual(kwargs, {"binary": True, "limit": 8 << 20})
-            return json.dumps(self.views[client._token]).encode()
+            if self.during_snapshot is not None:
+                self.during_snapshot(client._token)
+            return json.dumps(view).encode()
 
         with patch.object(exporter.NexusClient, "_request", request), \
                 patch.dict(os.environ, {"NEXUS_PROJECT_KEY": EDITOR}), contextlib.redirect_stdout(io.StringIO()):
             exporter.main(["--url", "http://127.0.0.1", "--project-id", PROJECT, "--workflow", "reserve",
-                           "--sources-file", str(self.keys), "--out", str(self.out)])
+                           "--sources-file", str(self.keys), "--out", str(self.out), *options])
 
-    def rejected(self):
+    def rejected(self, *options):
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as exit_status:
-            self.cli()
+            self.cli(*options)
         self.assertNotEqual(exit_status.exception.code, 0)
         self.assertEqual(set(self.root.iterdir()), {self.keys})
         for secret in (EDITOR, *CREDENTIALS.values()):
@@ -107,6 +140,7 @@ class InventoryExport(unittest.TestCase):
         self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in self.access],
                          ["keys", "schema", "snapshot", "snapshot", "keys", "schema"])
         self.assertEqual({f.name for f in (self.out / "public").iterdir()}, {"index.php"})
+        self.assertFalse((self.out / "handoff.json").exists())
         self.assertEqual((self.out / "composer.lock").read_bytes(), (exporter.LARAVEL_TEMPLATES / "composer.lock").read_bytes())
         for f in self.out.rglob("*"):
             self.assertNotIn(f.name, {"catalog.php", "catalog.sqlite", "vendor", ".env"})
@@ -117,6 +151,126 @@ class InventoryExport(unittest.TestCase):
         self.assertTrue(os.access(self.out / "artisan", os.X_OK))
         self.assertTrue(os.access(self.out / "bin/init-inventory.php", os.X_OK))
         self.assertTrue((self.out / "storage/framework/cache/data").is_dir())
+
+    def test_acquire_binds_generation_to_exact_seed_and_never_reopens_source(self):
+        self.fence["generation"] = 8
+        self.cli("--acquire-fence")
+        self.assertTrue(self.fence["active"])
+        self.assertEqual(self.fence["generation"], 9)
+        handoff = json.loads((self.out / "handoff.json").read_bytes())
+        manifest = json.loads((self.out / "manifest.json").read_bytes())
+        self.assertEqual(handoff, {"format": "nexuscore.inventory-handoff.v1", "generation": 9, "fence_id": FENCE_ID,
+                                   "definition_digest": DIGEST, "definition_version": 2, "project_id": PROJECT,
+                                   "dataset_id": manifest["dataset_id"],
+                                   "seed_sha256": hashlib.sha256((self.out / "seed.sqlite").read_bytes()).hexdigest()})
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in self.access],
+                         ["keys", "schema", "write-fence", "write-fence", "snapshot", "snapshot",
+                          "keys", "schema", "write-fence"])
+
+    def test_resume_after_scoped_capture_fails(self):
+        self.views[CREDENTIALS["west"]]["rows"][0]["count"] = -1
+        self.assertIn("stock", self.rejected("--acquire-fence"))
+        self.assertTrue(self.fence["active"])
+        self.assertEqual(self.fence["generation"], 1)
+        self.revisions = [SCHEMA, SCHEMA]
+        self.assertIn("already fenced", self.rejected("--acquire-fence"))
+        self.views[CREDENTIALS["west"]] = snapshot(ITEM_B, 5)
+        self.revisions = [SCHEMA, SCHEMA]
+        self.cli("--fence-generation", "1", "--fence-id", FENCE_ID)
+        self.assertEqual(json.loads((self.out / "handoff.json").read_bytes())["generation"], 1)
+        self.assertTrue(self.fence["active"])
+
+    def test_intervening_release_and_reacquire_aborts_publication(self):
+        def replace_between_scopes(key):
+            if key == CREDENTIALS["east"]:
+                self.fence["generation"] += 2
+
+        self.during_snapshot = replace_between_scopes
+        self.assertIn("selected generation", self.rejected("--acquire-fence"))
+        self.assertTrue(self.fence["active"])
+        self.assertEqual(self.fence["generation"], 3)
+
+    def test_rejected_compare_and_set_stops_before_any_scope_reads(self):
+        self.refuse_acquire = True
+        self.assertIn("HTTP 409", self.rejected("--acquire-fence"))
+        self.assertFalse(any(path.endswith("/snapshot") for path, _ in self.access))
+
+    def test_independent_acquisition_at_same_generation_aborts_publication(self):
+        def switch_to_fork(key):
+            if key == CREDENTIALS["east"]:
+                self.fence["fence_id"] = "9" * 32
+        self.during_snapshot = switch_to_fork
+        self.assertIn("fence ID", self.rejected("--acquire-fence"))
+        self.assertEqual(self.fence["generation"], 1)
+
+    def test_scoped_snapshot_must_report_editor_selected_fence(self):
+        state = {"active": True, "generation": 1, "definition_version": 2,
+                 "definition_digest": DIGEST, "fence_id": FENCE_ID}
+        for echo in (None, {}, {"generation": 1, "fence_id": "d" * 32}, {"generation": 3, "fence_id": FENCE_ID},
+                     {"generation": "1", "fence_id": FENCE_ID}, {"generation": True, "fence_id": FENCE_ID}):
+            with self.subTest(echo=echo):
+                self.revisions = [SCHEMA, SCHEMA]
+                self.fence = state.copy()
+                self.snapshot_fence_overrides[CREDENTIALS["west"]] = echo
+                self.assertIn("Scoped stock snapshot", self.rejected("--fence-generation", "1", "--fence-id", FENCE_ID))
+
+    def test_resume_requires_both_identifiers_before_source_access(self):
+        for options in (("--fence-generation", "1"), ("--fence-id", FENCE_ID),
+                        ("--fence-generation", "1", "--fence-id", ""), ("--acquire-fence", "--fence-id", FENCE_ID)):
+            with self.subTest(options=options):
+                self.rejected(*options)
+                self.assertEqual(self.access, [])
+
+    def test_lost_acquire_reply_requires_deliberate_resume(self):
+        self.drop_acquire_reply = True
+        self.assertIn("HTTP 502", self.rejected("--acquire-fence"))
+        self.assertFalse(any(path.endswith("/snapshot") for path, _ in self.access))
+        self.revisions = [SCHEMA, SCHEMA]
+        self.assertIn("already fenced", self.rejected("--acquire-fence"))
+        self.revisions = [SCHEMA, SCHEMA]
+        self.cli("--fence-generation", str(self.fence["generation"]), "--fence-id", self.fence["fence_id"])
+        self.assertTrue(self.fence["active"])
+        self.assertEqual(json.loads((self.out / "handoff.json").read_bytes())["generation"], 1)
+
+    def test_missing_read_credential_prevents_fencing(self):
+        for invalid in ({"east": ""}, {}, {"east": None}):
+            with self.subTest(invalid=invalid):
+                self.keys.write_text(json.dumps(invalid))
+                self.rejected("--acquire-fence")
+                self.assertEqual(self.access, [])
+                self.assertFalse(self.fence["active"])
+
+    def test_fence_generation_must_be_active_and_match_frozen_definition(self):
+        state = {"active": True, "generation": 5, "definition_version": 2, "definition_digest": DIGEST, "fence_id": FENCE_ID}
+        for mismatch in ({"generation": 7}, {"active": False}, {"generation": True}, {"definition_version": 1},
+                         {"definition_digest": "3" * 64}, {"active": 1}, {"fence_id": ""}, {"fence_id": "3" * 32}):
+            with self.subTest(mismatch=mismatch):
+                self.access.clear()
+                self.revisions = [SCHEMA, SCHEMA]
+                self.fence = {**state, **mismatch}
+                self.assertIn("fence", self.rejected("--fence-generation", "5", "--fence-id", FENCE_ID))
+                self.assertFalse(any(path.endswith("/snapshot") for path, _ in self.access))
+
+    def test_sdk_requires_bounded_compare_and_set_fields_before_http(self):
+        client = exporter.NexusClient("http://127.0.0.1", PROJECT, EDITOR)
+        with patch.object(client, "_request") as http:
+            for index, value in ((0, -1), (0, True), (0, 1 << 63), (1, "true"), (2, 0), (2, True),
+                                 (3, "F" * 64), (3, 23)):
+                with self.subTest(index=index, value=value), self.assertRaises(ValueError):
+                    args = [0, True, 2, DIGEST]
+                    args[index] = value
+                    client.set_write_fence(*args)
+            for active, fence_id in ((False, None), (False, ""), (False, "C" * 32), (True, FENCE_ID)):
+                with self.subTest(active=active, fence_id=fence_id), self.assertRaises(ValueError):
+                    client.set_write_fence(7, active, 2, DIGEST, fence_id)
+            for generation, fence_id in ((None, FENCE_ID), (1, None), (True, FENCE_ID), (1, "C" * 32)):
+                with self.subTest(generation=generation, fence_id=fence_id), self.assertRaises(ValueError):
+                    client.catalog_snapshot("copies", fence_generation=generation, fence_id=fence_id)
+            http.assert_not_called()
+            client.set_write_fence(7, False, 2, DIGEST, FENCE_ID)
+            http.assert_called_once_with("PUT", f"/v1/projects/{PROJECT}/write-fence",
+                                         {"expected_generation": 7, "active": False,
+                                          "definition_version": 2, "definition_digest": DIGEST, "fence_id": FENCE_ID})
 
     def test_stock_values_and_grant_projection_must_be_exact(self):
         for value in (True, "1", -1, 1 << 63, 1.0, None):

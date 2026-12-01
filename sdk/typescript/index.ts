@@ -15,7 +15,19 @@ export interface Resource { name: string; fields: Field[]; owner_field?: string;
 export interface AccountRole { user_id: string; role: string | null; pending_restore_role?: string }
 export interface RoleReviewPage { items: { user_id: string; role: string }[]; next_cursor: string | null }
 export interface Spec { session_access?: "assigned_role"; resources: Resource[]; workflows?: JSONValue; functions?: JSONValue; policies?: JSONValue }
-export interface Schema { version: number; mode: string; spec: Spec }
+export interface Schema { version: number; mode: string; spec: Spec; digest?: string }
+export interface WriteFence {
+  active: boolean;
+  generation: number;
+  definition_version: number;
+  definition_digest: string;
+  fence_id: string;
+}
+export type WriteFenceChange = {
+  expected_generation: number;
+  definition_version: number;
+  definition_digest: string;
+} & ({active: true; fence_id?: never} | {active: false; fence_id: string});
 
 export class NexusError extends Error {
   public readonly status: number;
@@ -35,6 +47,12 @@ function userUuid(value: string) {
     throw new Error("Expected a project user UUID");
   }
   return value;
+}
+function isDefinitionDigest(value: unknown) {
+  return typeof value === "string" && value.length === 64 && /^[0-9a-f]+$/.test(value);
+}
+function isFenceId(value: unknown) {
+  return typeof value === "string" && value.length === 32 && /^[0-9a-f]+$/.test(value);
 }
 
 export class NexusClient {
@@ -100,6 +118,35 @@ export class NexusClient {
   schema(resource?: string) { return this.request<Schema>("GET", this.base + "/schema", undefined, resource ? { resource: segment(resource) } : undefined); }
   changeSchema(baseVersion: number, spec: Spec, plan = true) { return this.request("POST", this.base + (plan ? "/schema/plan" : "/schema"), { base_version: baseVersion, spec }); }
   freeze() { return this.request("POST", this.base + "/freeze", {}); }
+  private async requestWriteFence(method: "GET" | "PUT", change?: WriteFenceChange) {
+    const state = await this.request<WriteFence>(method, this.base + "/write-fence", change);
+    if (typeof state?.active !== "boolean" || !Number.isSafeInteger(state.generation) || state.generation < 0 ||
+        !Number.isSafeInteger(state.definition_version) || state.definition_version < 0 ||
+        (state.definition_digest !== "" && !isDefinitionDigest(state.definition_digest)) ||
+        (state.active ? !isFenceId(state.fence_id) : state.fence_id !== "")) {
+      throw new NexusError(502, {code: "invalid_upstream_response"});
+    }
+    return state;
+  }
+  writeFence() {
+    return this.requestWriteFence("GET");
+  }
+  setWriteFence(change: WriteFenceChange) {
+    if (typeof change.active !== "boolean") throw new Error("Expected a boolean fence state");
+    if (change.active && "fence_id" in change) throw new Error("Acquire without a fence ID");
+    if (!change.active && !isFenceId(change.fence_id)) throw new Error("Release with the acquired fence ID");
+    if (!Number.isSafeInteger(change.expected_generation) || change.expected_generation < 0 ||
+        change.expected_generation >= Number.MAX_SAFE_INTEGER) {
+      throw new Error("Expected a nonnegative generation with a safe successor");
+    }
+    if (!Number.isSafeInteger(change.definition_version) || change.definition_version < 1) {
+      throw new Error("Expected a positive safe definition version");
+    }
+    if (!isDefinitionDigest(change.definition_digest)) {
+      throw new Error("Expected a lowercase SHA-256 definition digest");
+    }
+    return this.requestWriteFence("PUT", change);
+  }
   list<T = unknown>(resource: string, query?: Query) { return this.request<T[]>("GET", this.base + "/data/" + segment(resource), undefined, query); }
   get<T = unknown>(resource: string, id: string, query?: Query) { return this.request<T>("GET", this.base + "/data/" + segment(resource) + "/" + segment(id), undefined, query); }
   create<T = unknown>(resource: string, data: Record<string, JSONValue>, idempotencyKey?: string) { return this.request<T>("POST", this.base + "/data/" + segment(resource), data, undefined, idempotencyKey); }

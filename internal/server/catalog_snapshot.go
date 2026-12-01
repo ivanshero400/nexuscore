@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"nexuscore/internal/engine"
@@ -40,13 +42,36 @@ func (c catalogDownload) WriteHTTP(w http.ResponseWriter) {
 	_, _ = w.Write(c)
 }
 
+type catalogFence struct {
+	Generation int64  `json:"generation"`
+	ID         string `json:"fence_id"`
+}
+
+func snapshotFence(u *url.URL) (*catalogFence, error) {
+	if u.RawQuery == "" && !u.ForceQuery {
+		return nil, nil
+	}
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || len(q) != 2 || len(q["fence_generation"]) != 1 || len(q["fence_id"]) != 1 {
+		return nil, invalid
+	}
+	raw, id := q.Get("fence_generation"), q.Get("fence_id")
+	generation, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || generation <= 0 || strconv.FormatInt(generation, 10) != raw ||
+		len(id) != 32 || strings.Trim(id, "0123456789abcdef") != "" {
+		return nil, invalid
+	}
+	return &catalogFence{generation, id}, nil
+}
+
 type catalogMetadata struct {
-	Format   string   `json:"format"`
-	Project  string   `json:"project_id"`
-	Resource string   `json:"resource"`
-	Version  int      `json:"definition_version"`
-	Digest   string   `json:"definition_digest"`
-	Fields   []string `json:"fields"`
+	Format   string        `json:"format"`
+	Project  string        `json:"project_id"`
+	Resource string        `json:"resource"`
+	Version  int           `json:"definition_version"`
+	Digest   string        `json:"definition_digest"`
+	Fields   []string      `json:"fields"`
+	Fence    *catalogFence `json:"write_fence,omitempty"`
 }
 
 func encodeCatalog(meta catalogMetadata, rows json.RawMessage) (catalogDownload, error) {
@@ -72,8 +97,9 @@ func (a *API) catalogSnapshot(r *http.Request, c store.Credential) (any, error) 
 	if !strings.HasPrefix(c.Role, "role:") && c.Role != "user" {
 		return nil, forbidden
 	}
-	if r.URL.RawQuery != "" || r.URL.ForceQuery {
-		return nil, invalid
+	fence, err := snapshotFence(r.URL)
+	if err != nil {
+		return nil, err
 	}
 	release, err := acquireTransfer()
 	if err != nil {
@@ -117,7 +143,21 @@ func (a *API) catalogSnapshot(r *http.Request, c store.Credential) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	meta := catalogMetadata{"nexuscore.catalog-scope.v1", project, resource, s.Version, s.Digest, fields}
+	if fence != nil {
+		// Read from the same MVCC snapshot as the scoped rows. A proxy may route
+		// this request to a different database than the editor preflight request.
+		var matched bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+            SELECT FROM nexus.write_fence WHERE singleton AND active AND generation=$1 AND fence_id=$2
+              AND definition_version=$3 AND definition_digest=$4)`, fence.Generation, fence.ID, s.Version, s.Digest).Scan(&matched); err != nil {
+			return nil, err
+		}
+		if !matched {
+			return nil, fail(409, "fence_conflict", "The scoped snapshot does not match the selected write fence.")
+		}
+	}
+	meta := catalogMetadata{Format: "nexuscore.catalog-scope.v1", Project: project, Resource: resource,
+		Version: s.Version, Digest: s.Digest, Fields: fields, Fence: fence}
 	out, err := encodeCatalog(meta, rows)
 	if err != nil {
 		return nil, err

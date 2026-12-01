@@ -22,6 +22,8 @@ Use `plan_schema` with the current revision and a complete project definition be
 
 Call `check_resource` with the resource name for read-only contract checks against the live schema, OpenAPI and a one-ID data query. Its result contains checks and status only.
 
+During a standalone inventory handoff, call `write_fence` with `{}` or read `nexus://project/write-fence` using the source project's editor credential. The response contains `active`, `generation`, `fence_id`, `definition_version` and `definition_digest`. Each acquisition issues a fresh ID. The inactive state carries an empty ID. Both reads work in a `--read-only` session. The operator acquires or releases the fence through the project HTTP API or SDK. [Standalone inventory handoff](../docs/standalone-inventory.md)
+
 Available tools include scoped record reads and writes, workflow execution, compilation previews and application, provider instructions, schema revisions, audit, OpenAPI and Python/TypeScript client generation. Resources include `nexus://project/schema`, `nexus://project/openapi` and `nexus://service/capabilities`. Inspect a failed tool call's `isError` and structured HTTP details. Validation of the MCP request itself uses JSON-RPC errors.
 
 ## Assign a role to an account

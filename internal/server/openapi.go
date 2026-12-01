@@ -185,9 +185,17 @@ func catalogSnapshotContract(resource string) obj {
 		"fields":             obj{"type": "array", "items": obj{"type": "string"}, "uniqueItems": true},
 		"rows":               obj{"type": "array", "maxItems": 2000, "items": obj{"$ref": "#/components/schemas/" + resource}},
 	}
+	generation := obj{"type": "integer", "format": "int64", "minimum": 1}
+	fenceID := obj{"type": "string", "pattern": "^[0-9a-f]{32}$"}
+	props["write_fence"] = obj{"type": "object", "additionalProperties": false,
+		"required": []string{"generation", "fence_id"}, "properties": obj{"generation": generation, "fence_id": fenceID}}
 	operation := contract("snapshot_catalog_"+resource, obj{"type": "object", "additionalProperties": false,
 		"properties": props, "required": []string{"format", "project_id", "resource", "definition_version", "definition_digest", "fields", "rows"}}, nil)
 	operation["description"] = "Capture the authorized fields and rows of one frozen resource in a consistent read. Above 2,000 rows or 8 MiB the entire snapshot is refused."
+	operation["parameters"] = []obj{
+		{"name": "fence_generation", "in": "query", "schema": generation, "description": "Supply together with fence_id for a snapshot under an active write fence."},
+		{"name": "fence_id", "in": "query", "schema": fenceID, "description": "Capture only if this activation matches inside the scoped read transaction."},
+	}
 	return obj{"get": operation}
 }
 
@@ -240,6 +248,7 @@ func (a *API) openapi(r *http.Request, c store.Credential) (any, error) {
 		if role == "editor" {
 			paths["/users/{user}/role"] = accountRoleContract(s.Spec.Policies)
 			paths["/role-reviews"] = roleReviewsContract()
+			paths["/write-fence"] = writeFenceContract()
 		}
 		if !strings.HasPrefix(role, "function:") && !strings.HasPrefix(role, "operation:") {
 			if err := addRecordContracts(paths, models, s, role, c.ID); err != nil {

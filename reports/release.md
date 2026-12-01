@@ -636,3 +636,39 @@ Three five-second-per-stage campaigns offered 100, 500, 1,000 and 2,000 **new pu
 The generated application ran with two PHP-FPM workers, OPcache and Laravel's optimized configuration on one local host. Both journal configurations used full synchronous writes. These measurements cover durable stock purchases in the illustrated workload. The evidence includes P50/P95/P99, CPU, peak sampled RSS, all generator drops and independent SQL reconciliation.
 
 [Machine-readable measurements](standalone-inventory.json) · [Reproduce the runs](../tests/README.md#writable-laravel-inventory-reservations) · [Export and operate the service](../docs/standalone-inventory.md)
+
+## Source inventory handoff
+
+A project editor can pause changes to a frozen project's records and definition while scoped reads remain available. PostgreSQL drains admitted transactions and installs the guards in one commit. Each activation has a generation and a random ID. The Laravel exporter verifies both inside every seller's snapshot transaction and checks the hold again before publication.
+
+In the final two-replica bookstore run, six clients sent 120 new reservations. The source accepted 12 and returned `409 project_write_fenced` to 108. A separate committed reservation lost its response. After both API processes were killed, repeating it with the original key recovered its receipt. The source ledger held exactly 13 reservations. The fence acknowledgement took 34.763 ms in this run. All 40 seller reads and 48 health checks succeeded during the traffic window.
+
+| Seller | Initial native units | Native debits | Final native units | Laravel opening units | Laravel after purchase and retry |
+|---|---:|---:|---:|---:|---:|
+| East | 400 | 13 | 387 | 387 | 385 |
+| West | 500 | 10 | 490 | 490 | 490 |
+
+The drill killed the exporter while it received the second scoped snapshot. The destination directory had not been published. After confirming the active acquisition, a fresh process completed the export. Then the test removed the source database and served a purchase through Laravel 13.44.1 and PHP-FPM. Retrying that purchase left one reservation and one receipt. A separate capture that changed acquisitions between sellers returned HTTP 409 on its second read and produced no bundle.
+
+### Recovery and authority
+
+A process killed during trigger installation left generation zero and zero guards. A transaction admitted on the previous native release completed before a later fence acknowledgement. The held database refused fresh writes and rolled back a signed definition change from both the previous and current binaries. The previous API reported a generic HTTP 500. The current API returned HTTP 409 with `project_write_fenced`. A PostgreSQL process kill and an API restart preserved the confirmed balance and the acquisition. The exact signed change succeeded after the editor released the hold.
+
+Logical recovery found a second boundary. Restoring an earlier backup and acquiring the hold independently on two branches produced the same project, generation and definition, with 15 units on one branch and 20 on the other. The random activation IDs differed. The recovered branch rejected both a scoped read and a release addressed to the original acquisition. The shipped restore script also rejected its backup when supplied the other branch’s handoff receipt. A matching restore preserved its guard, 15 units and the original purchase receipt. Taking a subsequent logical backup of a recovered cluster supports an explicit current PostgreSQL operator via `NEXUS_BACKUP_USER`.
+
+Three trusted backups and four attempts verified the restore gate. A damaged fixture retained its stock row and all three guard triggers under the wrong resource table name. Supplying the correct project receipt still stopped recovery. The matching restore completed in 6.129 seconds in this drill. Passing native regressions included 305 Go tests and subtests against PostgreSQL, race checks in eight packages, 53 standalone exporter tests and the six-account marketplace scenario.
+
+### Read traffic while sales are paused
+
+Six five-second stages alternated the order of fenced and unfenced runs. Each successful read verified three authorized rows, their exact fields and balances on one of two replicas. The generator scheduled 32,500 arrivals, dropped 608 before dispatch and validated all 31,892 transmitted responses. Latencies below start at the scheduled arrival. Throughput includes drain time.
+
+| Offered reads/s | State | Valid reads/s | P50 / P95 / P99 (ms) | Dropped before dispatch |
+|---:|---|---:|---:|---:|
+| 250 | Open | 250.00 | 1.846 / 4.806 / 8.766 | 0 |
+| 250 | Fenced | 250.00 | 1.864 / 5.024 / 8.323 | 0 |
+| 1,000 | Fenced | 996.49 | 2.964 / 11.551 / 43.660 | 12 |
+| 1,000 | Open | 994.47 | 2.683 / 10.522 / 42.741 | 27 |
+| 2,000 | Open | 1,946.46 | 6.849 / 26.275 / 44.989 | 259 |
+| 2,000 | Fenced | 1,936.24 | 6.630 / 28.726 / 44.233 | 310 |
+
+These rates describe short local reads. The machine report includes sampled API CPU, RSS and database connections. After the load, a new purchase was refused and a restart recovered the balance and original receipt. Deployment cutover still requires one authoritative destination ledger and independent reconciliation of payments and uncertain source orders. [Machine results](inventory-handoff.json) · [Reproduce locally](../tests/README.md#source-inventory-handoff-and-recovery) · [Operator guide](../docs/standalone-inventory.md)

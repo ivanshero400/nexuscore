@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestCatalogDefinitionUsesKnownSemantics(t *testing.T) {
 }
 
 func TestEncodeCatalogCountsWireBytes(t *testing.T) {
-	meta := catalogMetadata{"nexuscore.catalog-scope.v1", "project", "books", 1, "digest", []string{"id", "title"}}
+	meta := catalogMetadata{Format: "nexuscore.catalog-scope.v1", Project: "project", Resource: "books", Version: 1, Digest: "digest", Fields: []string{"id", "title"}}
 	stub := []byte(`[{"id":"id","title":""}]`)
 	base, err := encodeCatalog(meta, stub)
 	if err != nil || !json.Valid(base) {
@@ -43,5 +44,25 @@ func TestEncodeCatalogCountsWireBytes(t *testing.T) {
 	}
 	if result, err := encodeCatalog(meta, append(data, ' ')); !errors.Is(err, engine.ErrCatalogSnapshotLimit) || result != nil {
 		t.Fatal("oversized wire response must not return a partial catalog")
+	}
+}
+
+func TestSnapshotFenceSelector(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	fence, err := snapshotFence(&url.URL{})
+	if err != nil || fence != nil {
+		t.Fatal("unguarded snapshot must stay compatible")
+	}
+	query := "fence_generation=7&fence_id=" + id
+	fence, err = snapshotFence(&url.URL{RawQuery: query})
+	if err != nil || fence == nil || fence.Generation != 7 || fence.ID != id {
+		t.Fatal("valid fence selection failed")
+	}
+	for _, raw := range []string{"", "fence_generation=7", "fence_id=" + id, query + "&extra=1",
+		query + "&fence_id=" + id, "fence_generation=07&fence_id=" + id, "fence_generation=0&fence_id=" + id,
+		"fence_generation=9223372036854775808&fence_id=" + id, query + "z"} {
+		if _, err := snapshotFence(&url.URL{RawQuery: raw, ForceQuery: true}); err == nil {
+			t.Fatal("accepted invalid query", raw)
+		}
 	}
 }

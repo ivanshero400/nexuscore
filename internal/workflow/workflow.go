@@ -355,6 +355,8 @@ func Run(ctx context.Context, tx *sql.Tx, spec Spec, schema engine.Spec, name st
 				var state interface{ SQLState() string }
 				if errors.As(err, &state) {
 					switch state.SQLState() {
+					case engine.ProjectWriteFenceSQLState:
+						return nil, engine.ErrProjectWriteFenced
 					case "23505", "23503", "23514", "23502":
 						return nil, &Error{"constraint_conflict", 409, "the update conflicts with a data constraint"}
 					case "40001", "40P01":

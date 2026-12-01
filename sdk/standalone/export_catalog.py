@@ -57,13 +57,20 @@ def read_sources(path):
     return sources
 
 
-def parse_snapshot(raw, project_id, resource):
+def parse_snapshot(raw, project_id, resource, *, expected_fence=None):
     if len(raw) > MAX_SNAPSHOT_BYTES:
         raise ExportError("Snapshot exceeds 8 MiB.")
     try:
         doc = wire.loads(raw)
     except (ValueError, RecursionError) as exc:
         raise ExportError("Invalid catalog snapshot JSON.") from exc
+    if expected_fence is not None:
+        generation, fence_id = expected_fence
+        observed = doc.pop("write_fence", None) if isinstance(doc, dict) else None
+        if (not isinstance(observed, dict) or observed.keys() != {"generation", "fence_id"}
+                or type(observed["generation"]) is not wire.Number or observed["generation"] != str(generation)
+                or type(observed["fence_id"]) is not str or observed["fence_id"] != fence_id):
+            raise ExportError("Scoped stock snapshot does not match the active write fence generation and ID.")
     if (not isinstance(doc, dict) or doc.keys() != SNAPSHOT_MEMBERS or
             doc["format"] != "nexuscore.catalog-scope.v1" or type(doc["project_id"]) is not str or
             doc["project_id"] != project_id or doc["resource"] != resource):

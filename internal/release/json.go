@@ -23,14 +23,16 @@ func canonical(value any, normalizeNumbers bool) ([]byte, error) {
 	return json.Marshal(parsed)
 }
 
-func exactObject(data []byte, fields ...string) error {
+// ValidateObjectFields requires an object with the exact listed non-null fields
+// and rejects ambiguous JSON such as duplicate names.
+func ValidateObjectFields(data []byte, fields ...string) error {
 	value, err := parse(data, false)
 	if err != nil {
 		return err
 	}
 	obj, ok := value.(map[string]any)
 	if !ok || len(obj) != len(fields) {
-		return errors.New("unexpected release fields")
+		return errors.New("unexpected object fields")
 	}
 	for _, name := range fields {
 		if obj[name] == nil {

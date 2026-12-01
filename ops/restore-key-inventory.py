@@ -1,4 +1,4 @@
-"""Read a trusted key inventory and emit validated PostgreSQL COPY text rows."""
+"""Validate an operator-supplied key inventory or active handoff evidence for restore."""
 
 import json
 import os
@@ -21,7 +21,7 @@ def unique_fields(pairs):
     return obj
 
 
-def inventory_rows(path):
+def trusted_document(path):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags), "rb") as source:
         info = os.fstat(source.fileno())
@@ -32,7 +32,11 @@ def inventory_rows(path):
         data = source.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError("oversized inventory")
-    document = json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
+
+
+def inventory_rows(path):
+    document = trusted_document(path)
     if (not isinstance(document, dict) or set(document) != {"version", "keys"}
             or type(document["version"]) is not int or document["version"] != 1
             or not isinstance(document["keys"], list)):
@@ -52,11 +56,39 @@ def inventory_rows(path):
     return rows
 
 
+def handoff_rows(path):
+    document = trusted_document(path)
+    receipts = document if isinstance(document, list) else [document]
+    if not receipts:
+        raise ValueError("expected at least one active handoff")
+    seen = set()
+    rows = []
+    fields = {"format", "project_id", "generation", "fence_id", "definition_version", "definition_digest", "dataset_id", "seed_sha256"}
+    for receipt in receipts:
+        if (not isinstance(receipt, dict) or set(receipt) != fields
+                or receipt["format"] != "nexuscore.inventory-handoff.v1"):
+            raise ValueError("invalid handoff receipt")
+        project, gen, version = (receipt[k] for k in ("project_id", "generation", "definition_version"))
+        if (not isinstance(project, str) or not ID.fullmatch(project) or project in seen
+                or not isinstance(receipt["fence_id"], str) or not re.fullmatch(r"[0-9a-f]{32}", receipt["fence_id"])
+                or type(gen) is not int or not 0 < gen < 1 << 63
+                or type(version) is not int or not 0 < version < 1 << 31
+                or any(not isinstance(receipt[k], str) or not re.fullmatch(r"[0-9a-f]{64}", receipt[k])
+                       for k in ("definition_digest", "dataset_id", "seed_sha256"))):
+            raise ValueError("invalid or duplicate handoff")
+        seen.add(project)
+        rows.append((project, str(gen), str(version), receipt["definition_digest"], receipt["fence_id"]))
+    return rows
+
+
 if __name__ == "__main__":
+    handoffs = len(sys.argv) == 3 and sys.argv[1] == "--handoffs"
+    if not handoffs and len(sys.argv) != 2:
+        sys.exit("Usage: restore-key-inventory.py [--handoffs] TRUSTED_JSON_FILE")
     try:
-        rows = inventory_rows(sys.argv[1])
+        rows = handoff_rows(sys.argv[-1]) if handoffs else inventory_rows(sys.argv[-1])
     except (OSError, ValueError, RecursionError):
-        sys.exit("Invalid service key inventory. Use a trusted regular UTF-8 JSON file up to 1 MiB with unique version-1 entries.")
-    # All field grammars above exclude COPY delimiters and backslash escapes.
+        subject = "handoff evidence" if handoffs else "service key inventory"
+        sys.exit(f"Invalid {subject}. Use a trusted regular UTF-8 JSON file up to 1 MiB with unique entries.")
     for row in rows:
         print("\t".join(row))

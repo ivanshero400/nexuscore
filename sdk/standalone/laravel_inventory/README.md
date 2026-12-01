@@ -4,7 +4,11 @@ This service executes the frozen operation named in `manifest.json`. It decremen
 
 ## Install and initialize
 
-Use 64-bit PHP 8.3 or later supported by the lock, Composer, and PDO SQLite on a local filesystem that supports file locking and hard links. Start in this release directory. Keep the release and private state on the server. Before capturing the opening balances, stop new reservations on the source, drain its in-flight writes and resolve uncertain requests against the source ledger. Keep those writers stopped through cutover. Retry a request against the system that first received it. Source reservations and their retry history stay in the source ledger. Point all workers at the same live database.
+Use 64-bit PHP 8.3 or later supported by the lock, Composer, and PDO SQLite on a local filesystem that supports file locking and hard links. Start in this release directory. Keep the release and private state on the server.
+
+When `handoff.json` is present, it records the source project's active write fence generation and unique fence ID, definition revision, dataset ID and seed checksum. Each seller's opening balance was captured under that same fence. Before enabling purchases, use the source editor's credential to read `GET /v1/projects/{id}/write-fence`. Confirm the same active generation, fence ID and revision on the authoritative source. Keep the source fenced while this service owns writes. A source restore or a change of authority requires reconciliation before switching traffic. For a manual export, the operator must drain and stop all source stock writers before capture and keep them stopped through cutover.
+
+Resolve uncertain native purchases by retrying the original request, with the same principal and idempotency key, on the source that first received it. The source retains its reservations and retry history. Point all destination workers at one live database when enabling new purchases.
 
 ```sh
 composer install --no-dev --prefer-dist --no-interaction
