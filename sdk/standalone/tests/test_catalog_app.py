@@ -126,6 +126,7 @@ class StandaloneCatalog(unittest.TestCase):
 
     def test_database_digest_and_open_handle(self):
         client = self.app().test_client()
+        self.assertEqual(client.get(URL + "/" + ID_A, headers=self.auth("catalog")).json["title"], "First")
         replacement = self.root / "updated.sqlite"
         create_database(replacement, [("catalog", ID_A, json.dumps({"id": ID_A, "title": "Revised"}))])
         os.replace(replacement, self.db)
@@ -133,7 +134,8 @@ class StandaloneCatalog(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "verified catalog database"):
             self.app()
         self.save_manifest()
-        self.assertEqual(self.app().test_client().get(URL, headers=self.auth("catalog")).json[0]["title"], "Revised")
+        self.assertEqual(self.app().test_client().get(URL + "/" + ID_A, headers=self.auth("catalog")).json["title"],
+                         "Revised")
 
     def test_corrupt_row_projection_fails_closed(self):
         db = sqlite3.connect(self.db)
@@ -147,6 +149,77 @@ class StandaloneCatalog(unittest.TestCase):
         reply = self.app().test_client().get(URL, headers=self.auth("catalog"))
         self.assertEqual((reply.status_code, reply.json["error"]["code"]), (503, "catalog_unavailable"))
         self.assertNotIn(b"private", reply.data)
+
+    def traced_client(self):
+        reads = []
+        connect = sqlite3.connect
+
+        def trace_connection(*args, **kwargs):
+            db = connect(*args, **kwargs)
+            db.set_trace_callback(lambda sql: reads.append(sql) if sql.startswith("SELECT id,body") else None)
+            return db
+
+        with patch.object(sqlite3, "connect", trace_connection):
+            return self.app().test_client(), reads
+
+    def test_warm_cache_requires_current_scope_and_projection(self):
+        client, reads = self.traced_client()
+        public, seller = self.auth("catalog"), self.auth("seller")
+        url = URL + "?fields=id"
+        first = client.get(url, headers=public)
+        self.assertEqual(first.json, [{"id": ID_A}, {"id": ID_C}])
+        again = client.get(url, headers=public)
+        self.assertEqual(again.data, first.data)
+        self.assertEqual(again.headers["Cache-Control"], "no-store")
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(client.get(url, headers=seller).json, [{"id": ID_A}, {"id": ID_B}])
+        self.assertEqual(client.get(URL + "?fields=title", headers=public).json,
+                         [{"title": "First"}, {"title": "Second"}])
+        self.assertEqual(client.get(URL + "/" + ID_A + "?fields=id", headers=public).json, {"id": ID_A})
+        self.assertEqual(client.get(URL + "/" + ID_A.upper() + "?fields=id", headers=public).json, {"id": ID_A})
+        self.assertEqual(len(reads), 4)
+        self.assertEqual(client.get(url).status_code, 401)
+        self.assertEqual(client.get(url.replace(PROJECT, "cd" * 12), headers=public).status_code, 403)
+        self.assertEqual(client.get(URL + "?fields=adjustments", headers=public).status_code, 400)
+        self.assertEqual(len(reads), 4)
+        for _ in range(2):
+            self.assertEqual(client.get(URL + "/" + ID_B, headers=public).status_code, 404)
+        self.assertEqual(len(reads), 6)
+        self.keyfile.write_text(json.dumps({"seller": self.keys["seller"]}))
+        self.assertEqual(self.app().test_client().get(url, headers=public).status_code, 403)
+
+    def test_cache_capacity_and_lru_recency(self):
+        client, reads = self.traced_client()
+
+        def page(offset):
+            reply = client.get(URL + f"?limit=1&fields=id&offset={offset}", headers=self.auth("catalog"))
+            self.assertEqual(reply.status_code, 200)
+
+        for offset in range(64):
+            page(offset)
+        self.assertEqual(len(reads), 64)
+        page(0)
+        page(64)
+        page(0)
+        self.assertEqual(len(reads), 65)
+        page(1)
+        self.assertEqual(len(reads), 66)
+
+    def test_cache_skips_large_payloads(self):
+        db = sqlite3.connect(self.db)
+        try:
+            db.execute("UPDATE entries SET body=? WHERE scope='catalog' AND id=?",
+                       (json.dumps({"id": ID_A, "title": "x" * 32768}), ID_A))
+            db.commit()
+        finally:
+            db.close()
+        self.save_manifest()
+        client, reads = self.traced_client()
+        for _ in range(2):
+            reply = client.get(URL + "/" + ID_A, headers=self.auth("catalog"))
+            self.assertEqual(reply.status_code, 200)
+            self.assertGreater(len(reply.data), 32768)
+        self.assertEqual(len(reads), 2)
 
     def test_threaded_scope_selection(self):
         service = self.app()

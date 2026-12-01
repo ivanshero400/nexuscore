@@ -38,7 +38,7 @@ BOOKS = {
     "Tide Draft": ("seller_b", 950, False), "East Wind": ("seller_b", 9007199254740993, True),
 }
 RATES = (100, 500, 1000, 2000)
-SECONDS, CLIENTS, QUEUE_CAPACITY = 5, 16, 32
+CLIENTS, QUEUE_CAPACITY = 16, 32
 LATE_LIMIT_SECONDS = 0.1
 LAUNCH = """
 from importlib.metadata import version
@@ -110,7 +110,7 @@ def metadata_ok(headers, version):
             and "no-store" in headers.get("Cache-Control", ""))
 
 
-def measure(origin, path, keys, version, oracle, pid, rate):
+def measure(origin, path, keys, version, oracle, pid, rate, seconds):
     pending = Queue(maxsize=QUEUE_CAPACITY)
     ready = threading.Barrier(CLIENTS + 1)
     done = threading.Event()
@@ -159,7 +159,7 @@ def measure(origin, path, keys, version, oracle, pid, rate):
             rss = [before["rss_bytes"]]
             start = time.monotonic()
             sample_at = start + 0.2
-            for i in range(rate * SECONDS):
+            for i in range(rate * seconds):
                 due = start + i / rate
                 pause = due - time.monotonic()
                 if pause > 0:
@@ -180,10 +180,10 @@ def measure(origin, path, keys, version, oracle, pid, rate):
         samples = [sample for thread in threads for sample in thread.result(timeout=20)]
     after = proc_usage(pid)
     rss.append(after["rss_bytes"])
-    total = rate * SECONDS
+    total = rate * seconds
     verify(len(samples) + sum(dropped.values()) == total, "Measured arrivals do not add up")
     valid = [row for row in samples if row[1] == "valid"]
-    elapsed = max(SECONDS, max((row[4] - start for row in samples), default=0))
+    elapsed = max(seconds, max((row[4] - start for row in samples), default=0))
     cpu = after["cpu_seconds"] - before["cpu_seconds"]
     return {"offered_rps": rate, "offered_requests": total, "sent_requests": len(samples),
             "dropped_requests": sum(dropped.values()), "drop_reasons": dict(dropped),
@@ -197,7 +197,8 @@ def measure(origin, path, keys, version, oracle, pid, rate):
             "server_start_rss_bytes": rss[0], "server_peak_sampled_rss_bytes": max(rss), "server_end_rss_bytes": rss[-1]}
 
 
-def run(catalog, python):
+def run(catalog, python, sustain=False):
+    rates, seconds = ((2000,), 60) if sustain else (RATES, 5)
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="nexus-catalog-load-") as tmp:
         private = Path(tmp)
@@ -224,11 +225,11 @@ def run(catalog, python):
         with local_service(python, service, keyfile) as (origin, pid, config):
             version = str(manifest["definition_version"])
             oracle = reference_rows(origin, path, keys, version)
-            stages = [measure(origin, path, keys, version, oracle, pid, rate) for rate in RATES]
+            stages = [measure(origin, path, keys, version, oracle, pid, rate, seconds) for rate in rates]
     return {"started_utc": started, "completed_utc": datetime.now(timezone.utc).isoformat(),
             "catalog_sha256": manifest["catalog_sha256"], "definition_version": manifest["definition_version"],
             "server": {"wsgi": "Waitress", "processes": 1, **config}, "load_host": host_limits(),
-            "client_workers": CLIENTS, "queue_capacity": QUEUE_CAPACITY, "seconds_per_stage": SECONDS,
+            "client_workers": CLIENTS, "queue_capacity": QUEUE_CAPACITY, "seconds_per_stage": seconds,
             "generator_lateness_drop_threshold_ms": int(LATE_LIMIT_SECONDS * 1000),
             "warmup_reads_per_client_per_stage": len(SCOPES),
             "workload": "round-robin public, seller A and seller B GET listings ordered by id",
@@ -239,10 +240,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", required=True, type=Path, help="synthetic artifact from run_standalone_catalog.py --example-out")
     parser.add_argument("--python", required=True, type=os.path.abspath, help="private venv with Flask and Waitress")
+    parser.add_argument("--sustain", action="store_true", help="offer 2,000 reads/second for one minute")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    result = run(args.catalog.resolve(), args.python)
+    result = run(args.catalog.resolve(), args.python, args.sustain)
     output = json.dumps(result, indent=2) + "\n"
     if args.output:
         args.output.write_text(output, encoding="utf-8")

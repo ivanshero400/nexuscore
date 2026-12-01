@@ -1,5 +1,6 @@
 """WSGI application serving one immutable, scoped NexusCore catalog snapshot."""
 
+from collections import OrderedDict
 from contextlib import closing
 import hashlib
 import hmac
@@ -177,10 +178,47 @@ def create_app():
     scopes = manifest["scopes"]
     keys = load_keys(scopes)
     db = open_verified_catalog(directory / "catalog.sqlite", manifest["catalog_sha256"])
-    lock = threading.Lock()
+    db_lock = threading.Lock()
+    cache_lock = threading.Lock()
+    cache = OrderedDict()
+    scope_fields = {alias: frozenset(fields) for alias, fields in scopes.items()}
     creator = os.getpid()
     service = Flask(__name__, static_folder=None)
     weakref.finalize(service, db.close)
+
+    def read_page(scope, record_id, fields, order, limit, offset):
+        # A cache belongs to exactly one verified snapshot and its scope mapping.
+        key = (scope, record_id, fields, order, limit, offset)
+        with cache_lock:
+            hit = cache.get(key)
+            if hit is not None:
+                cache.move_to_end(key)
+                return hit
+        if record_id is None:
+            direction = "DESC" if order == "-id" else "ASC"
+            sql = f"SELECT id,body FROM entries WHERE scope=? ORDER BY id {direction} LIMIT ? OFFSET ?"
+            params = (scope, limit, offset)
+        else:
+            sql = "SELECT id,body FROM entries WHERE scope=? AND id=?"
+            params = (scope, record_id)
+        with db_lock, closing(db.execute(sql, params)) as cursor:
+            rows = cursor.fetchall()
+        if record_id is not None and not rows:
+            return None
+        projected = []
+        for row_id, body in rows:
+            row = wire.loads(body)
+            if not isinstance(row, dict) or row.keys() != scope_fields[scope] or row["id"] != row_id:
+                raise ValueError("Invalid snapshot row")
+            projected.append({field: row[field] for field in fields})
+        payload = wire.dumps(projected if record_id is None else projected[0]).encode("utf-8")
+        if len(payload) <= 32 * 1024:
+            with cache_lock:
+                cache[key] = payload
+                cache.move_to_end(key)
+                if len(cache) > 64:
+                    cache.popitem(last=False)
+        return payload
 
     @service.after_request
     def headers(response):
@@ -224,25 +262,11 @@ def create_app():
             return error(400, "invalid_input", "Check the requested fields and query parameters.", exc.field)
         if os.getpid() != creator:
             return error(503, "catalog_unavailable", "Load the catalog in each WSGI worker.")
-        if record_id is None:
-            ordering = "DESC" if order == "-id" else "ASC"
-            sql = f"SELECT id,body FROM entries WHERE scope=? ORDER BY id {ordering} LIMIT ? OFFSET ?"
-            params = (scope, limit, offset)
-        else:
-            sql = "SELECT id,body FROM entries WHERE scope=? AND id=?"
-            params = (scope, record_id.lower())
+        normalized_id = record_id.lower() if record_id is not None else None
         try:
-            with lock, closing(db.execute(sql, params)) as cursor:
-                rows = cursor.fetchall()
-            if record_id is not None and not rows:
+            result = read_page(scope, normalized_id, tuple(fields), order, limit, offset)
+            if result is None:
                 return error(404, "not_found", "The requested resource or record was not found.", "")
-            projected = []
-            for row_id, body in rows:
-                row = wire.loads(body)
-                if not isinstance(row, dict) or row.keys() != set(scopes[scope]) or row["id"] != row_id:
-                    raise ValueError("Invalid snapshot row")
-                projected.append({field: row[field] for field in fields})
-            result = wire.dumps(projected if record_id is None else projected[0])
         except (sqlite3.Error, TypeError, ValueError, RecursionError):
             return error(503, "catalog_unavailable", "The catalog could not be read.")
         response = Response(result, content_type="application/json")

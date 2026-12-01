@@ -626,3 +626,24 @@ python3 -B tests/run_standalone_flask.py --core .nexus/function-core --worker .n
 ```
 
 The deterministic expression comparison checks the current Go evaluator against the shipped Python interpreter. The HTTP comparison exports `quote` and `fee` from a frozen bookstore through both a saved schema and the editor API. It stops the source API, removes the fixture database and compares the generated service's responses with the earlier source responses, then repeats the comparison after restarting Flask. The test uses separate secrets in temp files and checks for omitted catalog data and source credentials.
+
+### Standalone Flask catalog and scoped snapshots
+
+Use Linux, a locally cached PostgreSQL image, the compiled core and a Python 3.11+ virtual environment with Flask 3.1.3. The wire comparison also uses Node with native TypeScript support. The optional load measurement adds Waitress 3.0.2 to the benchmark virtual environment. The fixture starts all HTTP services on loopback.
+
+```sh
+go build -o .nexus/catalog-core ./cmd/nexus
+python3 -B tests/run_standalone_catalog.py --core .nexus/catalog-core --python "$PWD/.venv/bin/python" --example-out .nexus/catalog-example --output .nexus/catalog-http.json
+python3 -B tests/run_catalog_admission.py --core .nexus/catalog-core --output .nexus/catalog-admission.json
+python3 -B tests/run_catalog_wire.py --core .nexus/catalog-core --python "$PWD/.venv/bin/python" --output .nexus/catalog-wire.json
+.venv/bin/python -m pip install 'waitress==3.0.2'
+python3 -B tests/run_standalone_catalog_load.py --catalog .nexus/catalog-example --python "$PWD/.venv/bin/python" --output .nexus/catalog-load.json
+```
+
+Choose a new directory for `--example-out`. The first fixture uses a named catalog key and two assigned seller sessions. It closes both source API processes, removes PostgreSQL and repeats its reads before and after a standalone restart. The admission test checks complete-response boundaries at 2,000 rows and 8 MiB, simultaneous two-row updates, unsupported stored rules, and authorization failures. The wire test compares native bytes returned by the Python and TypeScript SDKs and checks numeric, Unicode, binary and null values against detached read responses.
+
+The benchmark accepts the generated test bookstore and starts its own Waitress process. It checks every returned row for the selected scope. Four five-second stages offer 100, 500, 1,000 and 2,000 requests per second. Check arrivals dropped by the generator, achieved throughput, response counts and latency separately.
+
+For the before/after comparison of repeated reads, use the same generated database, manifest and key mapping. Keep the uncached runner and template from Git revision `7d59ce6` in a separate checkout. Copy the generated example to a private test directory and replace only its `app.py` with the one from that checkout. Run that checkout's load script against this copy and the current checkout's load script against the current example. Run the stages in separate processes on an otherwise idle host. The release measurements used the order uncached, current, current, uncached. Each startup generated fresh keys and checked all three scopes.
+
+For the one-minute sustained measurement, rerun the load command with `--sustain`. It offers 120,000 listing reads with the same Waitress process and clients.

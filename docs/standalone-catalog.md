@@ -39,3 +39,5 @@ Read `GET /v1/guides/standalone-catalog` or call the MCP `guide` tool with `{"to
 This export serves a static catalog. A live storefront still needs its account lifecycle, writes, inventory transactions, order handling and payment integration.
 
 [Generated project's README](../sdk/standalone/catalog/README.md) · [Standalone pricing functions](standalone-flask.md)
+
+Repeated reads of small immutable pages share a bounded in-process cache. Every request still authenticates and validates the selected fields. Entries are scoped to the same catalog, grant, record or list, fields and pagination. A worker retains up to 64 successful response bodies of at most 32 KiB each. Restarting the worker reloads its keys and database and clears its cached pages.

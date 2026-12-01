@@ -1,0 +1,997 @@
+{
+  "completed_utc": "2026-12-01T01:16:16.604869+00:00",
+  "binary_sha256": {
+    "core": "90f001855ede73958734906fd3d83be4b79f45afc0d3657971ce0f2b52dc40f8",
+    "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  },
+  "catalog_http": {
+    "result": "passed",
+    "core_sha256": "90f001855ede73958734906fd3d83be4b79f45afc0d3657971ce0f2b52dc40f8",
+    "source_mode": "production",
+    "definition_version": 1,
+    "source_rows": 7,
+    "scoped_openapi_roles_checked": [
+      "catalog",
+      "seller_a",
+      "seller_b"
+    ],
+    "editor_openapi_omits_snapshot": true,
+    "source": {
+      "scopes": {
+        "seller_a": {
+          "book_titles": [
+            "Moon Atlas",
+            "Night Draft",
+            "North Wind"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor",
+            "published",
+            "seller_note"
+          ],
+          "visible_rows": 3,
+          "inaccessible_rows": 4
+        },
+        "seller_b": {
+          "book_titles": [
+            "East Wind",
+            "Tide Draft",
+            "Tide Tables"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor",
+            "published",
+            "seller_note"
+          ],
+          "visible_rows": 3,
+          "inaccessible_rows": 4
+        },
+        "catalog": {
+          "book_titles": [
+            "East Wind",
+            "Moon Atlas",
+            "North Wind",
+            "Tide Tables"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor"
+          ],
+          "visible_rows": 4,
+          "inaccessible_rows": 3
+        }
+      },
+      "calls": 55
+    },
+    "after_source_shutdown": 55,
+    "after_restart": 55,
+    "source_apis_stopped": 2,
+    "source_database_removed": true,
+    "source_assigned_role_sellers": 2,
+    "revoked_source_seller_reexport_refused": true,
+    "original_export_available_after_source_revocation": true,
+    "previous_standalone_seller_key_after_rotation_http": 403,
+    "standalone_write_http": 405,
+    "source_private_and_unscoped_data_excluded": true,
+    "generated_files_sha256": {
+      "README.md": "26fb012a4d4bd62179ea9fc2415bf14fd27a98bbbb8a9678c5c245794f7e1597",
+      "app.py": "6bb48fb9bafd2e96d0b17ad322bb870a40b12c4bdfbf81aeb4f6b1316f292929",
+      "catalog.sqlite": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+      "manifest.json": "15efc79cbcc28d2ca60f2b8ede963710adb6dfeca1b562ae7c2404be72cb644c",
+      "requirements.txt": "35fde835d2cdf4ccbfb67738c7e5d2f8829fd441d3cbcb34b1f4c948a0a11cd4",
+      "wire.py": "f8cc2d68153e5e4b18c965a7b322b2c02ad3f8f828294f9ff408d610afe54cba"
+    }
+  },
+  "admission": {
+    "forward_policy": {
+      "fixture": "one additional stored grant member in a separate test project via PostgreSQL",
+      "unsupported": {
+        "http": 409,
+        "code": "catalog_unsupported_policy"
+      },
+      "original_definition_and_snapshot_restored": true,
+      "core_health_http": 200
+    },
+    "refusals": {
+      "development": {
+        "http": 409,
+        "code": "catalog_not_frozen"
+      },
+      "instance_admin": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "editor": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "deploy": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "reader": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "writer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "post_only": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "other_project": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "missing_bearer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "unknown_bearer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "revoked": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "query": {
+        "http": 400,
+        "code": "invalid_request"
+      },
+      "no_resource_grant": {
+        "http": 403,
+        "code": "forbidden"
+      }
+    },
+    "row_boundary": {
+      "exact_eligible": 2000,
+      "excluded_unpublished": 1,
+      "exact_http": 200,
+      "one_row_over": {
+        "http": 413,
+        "code": "catalog_snapshot_limit"
+      },
+      "neighbor_scope_http": 200,
+      "restored_exact_ids": true
+    },
+    "concurrency": {
+      "full_snapshots": 12,
+      "matching_bookends": 12,
+      "committed_two_row_batches": 27,
+      "snapshots_with_a_batch_ack_during_http_request": 12,
+      "distinct_editions_observed": 12
+    },
+    "wire_boundary": {
+      "exact_bytes": 8388608,
+      "exact_http": 200,
+      "one_byte_over": {
+        "http": 413,
+        "code": "catalog_snapshot_limit"
+      },
+      "recovered_bytes": 8001199,
+      "recovered_matches_initial": true
+    },
+    "status": "passed",
+    "started_utc": "2026-12-01T01:07:47.310072+00:00",
+    "completed_utc": "2026-12-01T01:07:54.254192+00:00",
+    "core_sha256": "90f001855ede73958734906fd3d83be4b79f45afc0d3657971ce0f2b52dc40f8",
+    "data_setup": "HTTP project, schema, record and batch endpoints"
+  },
+  "wire_fidelity": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T01:13:19.142570+00:00",
+    "core_sha256": "90f001855ede73958734906fd3d83be4b79f45afc0d3657971ce0f2b52dc40f8",
+    "node_version": "v24.22.3",
+    "sdk_snapshot": {
+      "sha256": "020d7717c81aae59d93bfc57f2053a3918ade25060cca7758882e40c7f2ad9ca",
+      "bytes": 1172,
+      "python_bytes_identical": true,
+      "typescript_bytes_digest_identical": true
+    },
+    "native_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "source_database_removed": true,
+    "independent_flask_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "verified_values": {
+      "integer_min": "-9223372036854775808",
+      "integer_max": "9223372036854775807",
+      "decimal_string": "98765432109876543210.12345678901234567890000",
+      "nested_integer": "900719925474099312345678901234567890123456789",
+      "nested_fraction": "0.123456789012345678901234567890123456789",
+      "nested_exponent": "9.87654321098765432109876543210987654321e-70",
+      "base64_decoded_bytes": 256,
+      "unicode_text": "كتاب «المكتبة» – 𐍈 📚",
+      "typed_boolean_and_json_null": true,
+      "nullable_column": true
+    }
+  },
+  "load_baseline_revision": "7d59ce6",
+  "load_comparison": [
+    {
+      "runtime": "baseline",
+      "measurements": {
+        "started_utc": "2026-12-01T01:13:24.175240+00:00",
+        "completed_utc": "2026-12-01T01:13:44.909557+00:00",
+        "catalog_sha256": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+        "definition_version": 1,
+        "server": {
+          "wsgi": "Waitress",
+          "processes": 1,
+          "version": "3.0.2",
+          "python": "3.12.14",
+          "threads": 4,
+          "connection_limit": 100,
+          "backlog": 1024,
+          "channel_timeout": 120
+        },
+        "load_host": {
+          "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+          "available_cpu_ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "cgroup_cpu_max": "400000 100000",
+          "cgroup_memory_max_bytes": "17179869184"
+        },
+        "client_workers": 16,
+        "queue_capacity": 32,
+        "seconds_per_stage": 5,
+        "generator_lateness_drop_threshold_ms": 100,
+        "warmup_reads_per_client_per_stage": 3,
+        "workload": "round-robin public, seller A and seller B GET listings ordered by id",
+        "stage_results": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 167,
+              "catalog": 167,
+              "seller_b": 166
+            },
+            "elapsed_with_drain_seconds": 5.0359,
+            "valid_responses_per_second": 99.29,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.276,
+              "p95": 5.3,
+              "p99": 22.746
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 1.099,
+              "p95": 4.67,
+              "p99": 17.839
+            },
+            "server_cpu_seconds": 0.64,
+            "server_cpu_percent_of_one_core": 12.71,
+            "server_start_rss_bytes": 27471872,
+            "server_peak_sampled_rss_bytes": 27553792,
+            "server_end_rss_bytes": 27553792
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 834,
+              "seller_a": 833,
+              "seller_b": 833
+            },
+            "elapsed_with_drain_seconds": 5.0015,
+            "valid_responses_per_second": 499.85,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.727,
+              "p95": 2.115,
+              "p99": 8.114
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.596,
+              "p95": 1.714,
+              "p99": 7.318
+            },
+            "server_cpu_seconds": 1.37,
+            "server_cpu_percent_of_one_core": 27.39,
+            "server_start_rss_bytes": 27566080,
+            "server_peak_sampled_rss_bytes": 27578368,
+            "server_end_rss_bytes": 27578368
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 4916,
+            "dropped_requests": 84,
+            "drop_reasons": {
+              "full_client_queue": 84
+            },
+            "valid_responses": 4916,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 1642,
+              "seller_b": 1640,
+              "catalog": 1634
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 983.2,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.702,
+              "p95": 48.739,
+              "p99": 60.491
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.576,
+              "p95": 21.075,
+              "p99": 29.207
+            },
+            "server_cpu_seconds": 3.23,
+            "server_cpu_percent_of_one_core": 64.6,
+            "server_start_rss_bytes": 27578368,
+            "server_peak_sampled_rss_bytes": 27602944,
+            "server_end_rss_bytes": 27602944
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 4809,
+            "dropped_requests": 5191,
+            "drop_reasons": {
+              "full_client_queue": 5191
+            },
+            "valid_responses": 4809,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1621,
+              "seller_a": 1601,
+              "seller_b": 1587
+            },
+            "elapsed_with_drain_seconds": 5.0695,
+            "valid_responses_per_second": 948.62,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 45.806,
+              "p95": 84.645,
+              "p99": 111.582
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 14.794,
+              "p95": 30.921,
+              "p99": 50.063
+            },
+            "server_cpu_seconds": 5.61,
+            "server_cpu_percent_of_one_core": 110.66,
+            "server_start_rss_bytes": 27602944,
+            "server_peak_sampled_rss_bytes": 27615232,
+            "server_end_rss_bytes": 27615232
+          }
+        ],
+        "verified_all_sent_responses": true
+      }
+    },
+    {
+      "runtime": "candidate",
+      "measurements": {
+        "started_utc": "2026-12-01T01:13:45.012297+00:00",
+        "completed_utc": "2026-12-01T01:14:05.461621+00:00",
+        "catalog_sha256": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+        "definition_version": 1,
+        "server": {
+          "wsgi": "Waitress",
+          "processes": 1,
+          "version": "3.0.2",
+          "python": "3.12.14",
+          "threads": 4,
+          "connection_limit": 100,
+          "backlog": 1024,
+          "channel_timeout": 120
+        },
+        "load_host": {
+          "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+          "available_cpu_ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "cgroup_cpu_max": "400000 100000",
+          "cgroup_memory_max_bytes": "17179869184"
+        },
+        "client_workers": 16,
+        "queue_capacity": 32,
+        "seconds_per_stage": 5,
+        "generator_lateness_drop_threshold_ms": 100,
+        "warmup_reads_per_client_per_stage": 3,
+        "workload": "round-robin public, seller A and seller B GET listings ordered by id",
+        "stage_results": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 166,
+              "seller_a": 167,
+              "catalog": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.842,
+              "p95": 2.632,
+              "p99": 7.331
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.686,
+              "p95": 1.347,
+              "p99": 7.192
+            },
+            "server_cpu_seconds": 0.35,
+            "server_cpu_percent_of_one_core": 7.0,
+            "server_start_rss_bytes": 27422720,
+            "server_peak_sampled_rss_bytes": 27475968,
+            "server_end_rss_bytes": 27475968
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 834,
+              "seller_a": 833,
+              "seller_b": 833
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 500.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.561,
+              "p95": 1.206,
+              "p99": 3.858
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.437,
+              "p95": 0.817,
+              "p99": 3.005
+            },
+            "server_cpu_seconds": 0.95,
+            "server_cpu_percent_of_one_core": 19.0,
+            "server_start_rss_bytes": 27488256,
+            "server_peak_sampled_rss_bytes": 27488256,
+            "server_end_rss_bytes": 27488256
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 4983,
+            "dropped_requests": 17,
+            "drop_reasons": {
+              "full_client_queue": 17
+            },
+            "valid_responses": 4983,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1662,
+              "seller_a": 1660,
+              "seller_b": 1661
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 996.6,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.507,
+              "p95": 1.657,
+              "p99": 43.107
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.396,
+              "p95": 1.187,
+              "p99": 18.936
+            },
+            "server_cpu_seconds": 1.73,
+            "server_cpu_percent_of_one_core": 34.6,
+            "server_start_rss_bytes": 27488256,
+            "server_peak_sampled_rss_bytes": 27516928,
+            "server_end_rss_bytes": 27516928
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 9986,
+            "dropped_requests": 14,
+            "drop_reasons": {
+              "full_client_queue": 14
+            },
+            "valid_responses": 9986,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 3329,
+              "catalog": 3329,
+              "seller_a": 3328
+            },
+            "elapsed_with_drain_seconds": 5.0008,
+            "valid_responses_per_second": 1996.87,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.623,
+              "p95": 7.306,
+              "p99": 20.011
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.479,
+              "p95": 5.489,
+              "p99": 11.066
+            },
+            "server_cpu_seconds": 3.95,
+            "server_cpu_percent_of_one_core": 78.99,
+            "server_start_rss_bytes": 27521024,
+            "server_peak_sampled_rss_bytes": 27541504,
+            "server_end_rss_bytes": 27541504
+          }
+        ],
+        "verified_all_sent_responses": true
+      }
+    },
+    {
+      "runtime": "candidate",
+      "measurements": {
+        "started_utc": "2026-12-01T01:14:05.605018+00:00",
+        "completed_utc": "2026-12-01T01:14:26.078944+00:00",
+        "catalog_sha256": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+        "definition_version": 1,
+        "server": {
+          "wsgi": "Waitress",
+          "processes": 1,
+          "version": "3.0.2",
+          "python": "3.12.14",
+          "threads": 4,
+          "connection_limit": 100,
+          "backlog": 1024,
+          "channel_timeout": 120
+        },
+        "load_host": {
+          "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+          "available_cpu_ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "cgroup_cpu_max": "400000 100000",
+          "cgroup_memory_max_bytes": "17179869184"
+        },
+        "client_workers": 16,
+        "queue_capacity": 32,
+        "seconds_per_stage": 5,
+        "generator_lateness_drop_threshold_ms": 100,
+        "warmup_reads_per_client_per_stage": 3,
+        "workload": "round-robin public, seller A and seller B GET listings ordered by id",
+        "stage_results": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 166,
+              "catalog": 167,
+              "seller_a": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.041,
+              "p95": 1.718,
+              "p99": 7.579
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.854,
+              "p95": 1.504,
+              "p99": 6.92
+            },
+            "server_cpu_seconds": 0.39,
+            "server_cpu_percent_of_one_core": 7.8,
+            "server_start_rss_bytes": 27426816,
+            "server_peak_sampled_rss_bytes": 27484160,
+            "server_end_rss_bytes": 27484160
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 834,
+              "seller_a": 833,
+              "seller_b": 833
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 500.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.559,
+              "p95": 1.264,
+              "p99": 2.694
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.435,
+              "p95": 0.851,
+              "p99": 2.137
+            },
+            "server_cpu_seconds": 0.94,
+            "server_cpu_percent_of_one_core": 18.8,
+            "server_start_rss_bytes": 27496448,
+            "server_peak_sampled_rss_bytes": 27496448,
+            "server_end_rss_bytes": 27496448
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 5000,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 5000,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 1667,
+              "seller_b": 1666,
+              "catalog": 1667
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 1000.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.539,
+              "p95": 1.513,
+              "p99": 5.633
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.421,
+              "p95": 1.018,
+              "p99": 4.828
+            },
+            "server_cpu_seconds": 1.84,
+            "server_cpu_percent_of_one_core": 36.8,
+            "server_start_rss_bytes": 27500544,
+            "server_peak_sampled_rss_bytes": 27529216,
+            "server_end_rss_bytes": 27529216
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 9981,
+            "dropped_requests": 19,
+            "drop_reasons": {
+              "full_client_queue": 19
+            },
+            "valid_responses": 9981,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 3325,
+              "seller_b": 3327,
+              "catalog": 3329
+            },
+            "elapsed_with_drain_seconds": 5.0006,
+            "valid_responses_per_second": 1995.95,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.587,
+              "p95": 6.04,
+              "p99": 20.92
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.446,
+              "p95": 4.358,
+              "p99": 11.008
+            },
+            "server_cpu_seconds": 3.79,
+            "server_cpu_percent_of_one_core": 75.79,
+            "server_start_rss_bytes": 27529216,
+            "server_peak_sampled_rss_bytes": 27537408,
+            "server_end_rss_bytes": 27537408
+          }
+        ],
+        "verified_all_sent_responses": true
+      }
+    },
+    {
+      "runtime": "baseline",
+      "measurements": {
+        "started_utc": "2026-12-01T01:14:26.210395+00:00",
+        "completed_utc": "2026-12-01T01:14:46.882387+00:00",
+        "catalog_sha256": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+        "definition_version": 1,
+        "server": {
+          "wsgi": "Waitress",
+          "processes": 1,
+          "version": "3.0.2",
+          "python": "3.12.14",
+          "threads": 4,
+          "connection_limit": 100,
+          "backlog": 1024,
+          "channel_timeout": 120
+        },
+        "load_host": {
+          "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+          "available_cpu_ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "cgroup_cpu_max": "400000 100000",
+          "cgroup_memory_max_bytes": "17179869184"
+        },
+        "client_workers": 16,
+        "queue_capacity": 32,
+        "seconds_per_stage": 5,
+        "generator_lateness_drop_threshold_ms": 100,
+        "warmup_reads_per_client_per_stage": 3,
+        "workload": "round-robin public, seller A and seller B GET listings ordered by id",
+        "stage_results": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 167,
+              "catalog": 167,
+              "seller_b": 166
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.222,
+              "p95": 2.055,
+              "p99": 5.117
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 1.045,
+              "p95": 1.563,
+              "p99": 3.803
+            },
+            "server_cpu_seconds": 0.45,
+            "server_cpu_percent_of_one_core": 9.0,
+            "server_start_rss_bytes": 27475968,
+            "server_peak_sampled_rss_bytes": 27570176,
+            "server_end_rss_bytes": 27570176
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 833,
+              "seller_b": 833,
+              "catalog": 834
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 500.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.673,
+              "p95": 1.36,
+              "p99": 3.154
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.55,
+              "p95": 1.012,
+              "p99": 2.747
+            },
+            "server_cpu_seconds": 1.23,
+            "server_cpu_percent_of_one_core": 24.6,
+            "server_start_rss_bytes": 27582464,
+            "server_peak_sampled_rss_bytes": 27594752,
+            "server_end_rss_bytes": 27594752
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 4424,
+            "dropped_requests": 576,
+            "drop_reasons": {
+              "full_client_queue": 576
+            },
+            "valid_responses": 4424,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 1476,
+              "seller_b": 1464,
+              "catalog": 1484
+            },
+            "elapsed_with_drain_seconds": 5.0487,
+            "valid_responses_per_second": 876.27,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.682,
+              "p95": 81.76,
+              "p99": 105.087
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.55,
+              "p95": 32.198,
+              "p99": 49.209
+            },
+            "server_cpu_seconds": 3.8,
+            "server_cpu_percent_of_one_core": 75.27,
+            "server_start_rss_bytes": 27594752,
+            "server_peak_sampled_rss_bytes": 27619328,
+            "server_end_rss_bytes": 27619328
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 4625,
+            "dropped_requests": 5375,
+            "drop_reasons": {
+              "full_client_queue": 5375
+            },
+            "valid_responses": 4625,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1521,
+              "seller_a": 1557,
+              "seller_b": 1547
+            },
+            "elapsed_with_drain_seconds": 5.0784,
+            "valid_responses_per_second": 910.71,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 48.486,
+              "p95": 83.714,
+              "p99": 112.821
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 15.637,
+              "p95": 34.128,
+              "p99": 47.515
+            },
+            "server_cpu_seconds": 5.68,
+            "server_cpu_percent_of_one_core": 111.85,
+            "server_start_rss_bytes": 27619328,
+            "server_peak_sampled_rss_bytes": 27627520,
+            "server_end_rss_bytes": 27627520
+          }
+        ],
+        "verified_all_sent_responses": true
+      }
+    }
+  ],
+  "sustained_load": {
+    "started_utc": "2026-12-01T01:14:56.027487+00:00",
+    "completed_utc": "2026-12-01T01:15:56.480908+00:00",
+    "catalog_sha256": "549a1ead4df8803745576ee79c62267ff937d406e1cc7584612f9a62d0b8247e",
+    "definition_version": 1,
+    "server": {
+      "wsgi": "Waitress",
+      "processes": 1,
+      "version": "3.0.2",
+      "python": "3.12.14",
+      "threads": 4,
+      "connection_limit": 100,
+      "backlog": 1024,
+      "channel_timeout": 120
+    },
+    "load_host": {
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "available_cpu_ids": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "cgroup_cpu_max": "400000 100000",
+      "cgroup_memory_max_bytes": "17179869184"
+    },
+    "client_workers": 16,
+    "queue_capacity": 32,
+    "seconds_per_stage": 60,
+    "generator_lateness_drop_threshold_ms": 100,
+    "warmup_reads_per_client_per_stage": 3,
+    "workload": "round-robin public, seller A and seller B GET listings ordered by id",
+    "stage_results": [
+      {
+        "offered_rps": 2000,
+        "offered_requests": 120000,
+        "sent_requests": 119926,
+        "dropped_requests": 74,
+        "drop_reasons": {
+          "full_client_queue": 74
+        },
+        "valid_responses": 119926,
+        "errors": 0,
+        "error_breakdown": {},
+        "valid_by_scope": {
+          "seller_a": 39975,
+          "seller_b": 39975,
+          "catalog": 39976
+        },
+        "elapsed_with_drain_seconds": 60.0001,
+        "valid_responses_per_second": 1998.76,
+        "valid_latency_ms_from_scheduled": {
+          "p50": 0.538,
+          "p95": 5.8,
+          "p99": 15.117
+        },
+        "valid_latency_ms_from_send": {
+          "p50": 0.411,
+          "p95": 4.619,
+          "p99": 9.282
+        },
+        "server_cpu_seconds": 43.61,
+        "server_cpu_percent_of_one_core": 72.68,
+        "server_start_rss_bytes": 27426816,
+        "server_peak_sampled_rss_bytes": 27557888,
+        "server_end_rss_bytes": 27557888
+      }
+    ],
+    "verified_all_sent_responses": true
+  },
+  "regressions": {
+    "go_tests_and_subtests": 285,
+    "race_packages": 8,
+    "standalone_unit_tests": 28,
+    "formula_comparisons": 1942,
+    "standalone_function_http_cases": 19,
+    "signed_pricing_successful_quotes": 100,
+    "signed_pricing_ordinary_errors": 0,
+    "bookstore_account_sessions": 6,
+    "preview_catalog_guide_http_mcp": true,
+    "preview_database_retained": true,
+    "generated_catalog_flask_cli": true
+  }
+}

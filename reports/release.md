@@ -538,3 +538,32 @@ The downloadable example was exported from the frozen `examples/price-function` 
 On the final image, three further signed-price runs completed 303 quotes with zero ordinary rollout errors. They also passed the worker interruption and replay checks. All 283 Go tests and subtests passed against a disposable PostgreSQL instance, race checks passed in eight packages, and 14 standalone target unit tests passed. Loopback HTTP and MCP returned the new export guide. The preview's existing database, projected store schema and sample product survived the update.
 
 [Measurements and HTTP outcomes](standalone-flask.json) · [Reproduce](../tests/README.md#standalone-flask-expression-export) · [Export a frozen function](../docs/standalone-flask.md)
+
+## Standalone Flask catalog for publishers and sellers
+
+A frozen bookstore contained seven books. A named catalog key could read four published titles with their IDs and prices. Two verified seller sessions were assigned a named role. Each could read its own three books, including its draft and seller notes. The native database applied both the role policy and row ownership before the exporter received any rows.
+
+The source, detached Flask service and restarted Flask service each passed the same 55 checks. The fixture verified field selections, individual records, missing or invisible books, pagination and scope isolation. Both source API processes and the private database were gone during detached and restart checks. Withdrawing a seller role on the source blocked a fresh export. The existing copy kept its independent access policy, and rejected the old seller key after standalone key rotation and restart. A catalog write returned HTTP 405.
+
+Source admission passed 13 refusal controls. Exactly 2,000 authorized rows or 8,388,608 response bytes succeeded. One extra row or byte returned HTTP 413 and an error envelope. The neighboring scope remained available. Twelve full snapshots observed matching editions on the first and last book during 27 committed two-book updates. The test inserted one future, unsupported policy member into a separate project's stored definition to verify that HTTP returned 409. Restoring its original definition restored the original snapshot.
+
+The Python and TypeScript SDKs received identical snapshot bytes from the source. Native reads and the detached service agreed on both signed 64-bit boundaries, an exact decimal price string, a nested 45-digit integer, a long JSON fraction and exponent, nulls, Unicode and 256 binary bytes.
+
+### Repeated catalog reads under load
+
+One Waitress process with four threads served three scoped listings on loopback. Sixteen persistent clients checked every response against that scope's complete expected data. The generator used a bounded queue and counted arrivals dropped before transmission. A small per-worker cache holds up to 64 successful, scope-specific responses of at most 32 KiB each. Authentication and field validation still run on each request.
+
+At the 2,000 requests/s stage of four five-second-per-stage runs, the uncached implementation delivered 949 and 911 valid responses/s. With the same SQLite file, the cached implementation delivered 1,997 and 1,996 valid responses/s. The two cached runs dropped 14 and 19 arrivals before sending them. All transmitted responses passed validation in each run. These measurements cover repeated reads of the illustrated three catalog listings.
+
+| One-minute sustained run | Observed |
+|---|---:|
+| Offered / sent / validated responses | 120,000 / 119,926 / 119,926 |
+| Dropped by the generator / response errors | 74 / 0 |
+| Valid responses per second, including drain | 1,998.76 |
+| Scheduled arrival to completion P50 / P95 / P99 | 0.538 / 5.800 / 15.117 ms |
+| Send to completion P50 / P95 / P99 | 0.411 / 4.619 / 9.282 ms |
+| Server CPU time / peak sampled resident memory | 43.61 s / 27,557,888 bytes |
+
+The PostgreSQL-backed Go suite passed 285 tests and subtests, with the race detector green in eight packages. All 28 standalone target unit tests passed. The existing standalone pricing, signed function update and six-account bookstore fixtures also passed. The local preview kept its original database container and sample store data and served the catalog guide over both HTTP and MCP.
+
+[Machine-readable results](standalone-catalog.json) · [Reproduce](../tests/README.md#standalone-flask-catalog-and-scoped-snapshots) · [Catalog operator guide](../docs/standalone-catalog.md)
