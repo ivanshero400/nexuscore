@@ -1,0 +1,279 @@
+{
+  "resources": [
+    {
+      "name": "lots",
+      "fields": [
+        {
+          "name": "available",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "cleared",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "lanes",
+      "fields": [
+        {
+          "name": "slots",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "refrigerated",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "accounts",
+      "fields": [
+        {
+          "name": "credit_cents",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "fields": [
+        {
+          "name": "state",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "required": true,
+          "references": "lots"
+        },
+        {
+          "name": "lane_id",
+          "type": "uuid",
+          "required": true,
+          "references": "lanes"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "required": true,
+          "references": "accounts"
+        },
+        {
+          "name": "request_ref",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "inspection_required",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "shipments",
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true,
+          "references": "orders",
+          "unique": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ledger",
+      "fields": [
+        {
+          "name": "shipment_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shipments"
+        },
+        {
+          "name": "amount_cents",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "manifests",
+      "fields": [
+        {
+          "name": "shipment_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shipments"
+        },
+        {
+          "name": "lane_id",
+          "type": "uuid",
+          "required": true,
+          "references": "lanes"
+        }
+      ]
+    },
+    {
+      "name": "seals",
+      "fields": [
+        {
+          "name": "shipment_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shipments"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "required": true,
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "inspections",
+      "fields": [
+        {
+          "name": "shipment_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shipments"
+        }
+      ]
+    }
+  ],
+  "workflows": {
+    "dispatch": {
+      "inputs": {
+        "order": "uuid",
+        "lot": "uuid",
+        "lane": "uuid",
+        "account": "uuid",
+        "seal": "text",
+        "inspect": "boolean"
+      },
+      "steps": [
+        {
+          "name": "claim",
+          "op": "update",
+          "resource": "orders",
+          "id": "$in.order",
+          "when": {
+            "state": "ready",
+            "lot_id": "$in.lot",
+            "lane_id": "$in.lane",
+            "account_id": "$in.account",
+            "inspection_required": "$in.inspect"
+          },
+          "set": {
+            "state": "booked"
+          }
+        },
+        {
+          "name": "stock",
+          "op": "update",
+          "resource": "lots",
+          "id": "$in.lot",
+          "when": {
+            "cleared": true
+          },
+          "take": {
+            "available": 1
+          }
+        },
+        {
+          "name": "capacity",
+          "op": "update",
+          "resource": "lanes",
+          "id": "$in.lane",
+          "when": {
+            "refrigerated": true
+          },
+          "take": {
+            "slots": 1
+          }
+        },
+        {
+          "name": "debit",
+          "op": "update",
+          "resource": "accounts",
+          "id": "$in.account",
+          "when": {
+            "enabled": true
+          },
+          "take": {
+            "credit_cents": 7500
+          }
+        },
+        {
+          "name": "shipment",
+          "op": "insert",
+          "resource": "shipments",
+          "set": {
+            "order_id": "$step.claim",
+            "state": "booked"
+          }
+        },
+        {
+          "name": "charge",
+          "op": "insert",
+          "resource": "ledger",
+          "set": {
+            "shipment_id": "$step.shipment",
+            "amount_cents": 7500
+          }
+        },
+        {
+          "name": "manifest",
+          "op": "insert",
+          "resource": "manifests",
+          "set": {
+            "shipment_id": "$step.shipment",
+            "lane_id": "$step.capacity"
+          }
+        },
+        {
+          "name": "inspection",
+          "op": "insert",
+          "resource": "inspections",
+          "if": {
+            "inspect": true
+          },
+          "set": {
+            "shipment_id": "$step.shipment"
+          }
+        },
+        {
+          "name": "seal",
+          "op": "insert",
+          "resource": "seals",
+          "set": {
+            "shipment_id": "$step.shipment",
+            "code": "$in.seal"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- A frozen cold-chain dispatch project executes eight or nine synchronous business operations per request. Two API processes reconciled all 4,416 measured dispatches, including shared inventory, transport capacity and credit. PostgreSQL crash recovery preserved 24,467 business records and the original dispatch receipt. [Definition and local run](examples/coldchain/README.md) · [Measured results](reports/release.md#cold-chain-dispatch)
+
 - A complete frozen definition within the Laravel CRUD profile generates independent resource tables, record routes and role policies. In the publisher exercise, the native and generated services agreed on 28 HTTP cases for two sellers, including creation, updates, deletion and forbidden reads/writes. The generated service ran after the source shut down. With two PHP-FPM workers and one SQLite database, two short runs completed 361 and 512 requests/s at 1,000 offered requests/s. The bounded client queue dropped 1,885 and 1,416 arrivals in those stages. [Supported declarations](docs/standalone-project.md) · [Reproduce the checks](tests/README.md#full-definition-laravel-crud-export)
 
 - An already-active Laravel reservation service can migrate between compatible exports on the same SQLite database. The upgrade keeps seller balances, buyer aliases, reservation IDs and replay receipts. A self-contained backup precedes activation. [Operator procedure](docs/standalone-inventory.md#upgrade-a-live-laravel-ledger) · [Recovery and load measurements](reports/release.md#upgrade-a-live-laravel-ledger)

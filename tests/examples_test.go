@@ -12,7 +12,7 @@ import (
 
 // Keep the distributable definitions compatible with both public compilers.
 func TestExampleDefinitions(t *testing.T) {
-	for _, name := range []string{"store", "social", "booking", "rides", "knowledge"} {
+	for _, name := range []string{"store", "social", "booking", "rides", "knowledge", "coldchain"} {
 		t.Run(name, func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join("..", "examples", name, "spec.json"))
 			if err != nil {

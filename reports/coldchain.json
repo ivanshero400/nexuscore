@@ -1,0 +1,369 @@
+{
+  "started_utc": "2026-12-01T15:29:30.432766+00:00",
+  "core_sha256": "cab9b966aa7adb00ecdb426cb71b9de4b6625b82493ffc45761f7cea8ad41df3",
+  "spec_file_sha256": "b40227a9fb94e2542d42221c86bd43af50c84734c0d039f2eeb9f385f6c52f0a",
+  "frozen_version": 1,
+  "frozen_digest": "0aa6060b438a9e1cd9410c15b925d642ebe03e4b89dbfd2682aa5ff2911b379b",
+  "resources": 9,
+  "workflow_step_order": [
+    "claim",
+    "stock",
+    "capacity",
+    "debit",
+    "shipment",
+    "charge",
+    "manifest",
+    "inspection",
+    "seal"
+  ],
+  "cases": {
+    "inspected": {
+      "steps": 9,
+      "record_ids": {
+        "capacity": "32004983-7ce5-4474-a83b-60a8b4ba1a68",
+        "charge": "ffe9d968-f2d9-4a30-94c2-886896072f6a",
+        "claim": "2011faab-4ccf-48fe-a82f-9580727aeaa6",
+        "debit": "1fedf99b-0cde-49e6-8ae0-b6471963a3a8",
+        "inspection": "a78e4629-3b91-47d2-b791-6557df9c83a4",
+        "manifest": "e281c510-d954-40f2-bfe9-a3b90d815e6f",
+        "seal": "51c1e975-25e7-423a-b4a1-9ed072923b05",
+        "shipment": "823e2f80-052c-40d9-8dec-6aed49ad1004",
+        "stock": "4d721e9c-c600-4cf2-a3d3-61dbf20a8d00"
+      },
+      "charged_cents": 7500
+    },
+    "without_inspection": {
+      "steps": 8,
+      "record_ids": {
+        "capacity": "d0f9affb-37c8-4125-930b-11567156b97d",
+        "charge": "b2b7d714-c333-4a18-9c27-2c8032d49375",
+        "claim": "5dde5f39-36e3-4e93-a327-cf0fd22f6ec1",
+        "debit": "077d6112-b9cf-4072-89d2-390a9c7e48ff",
+        "manifest": "9e89b4a9-1e69-498d-8646-0c27c4418032",
+        "seal": "43832838-3dc4-4ea1-bed2-3415a0ad829d",
+        "shipment": "b647fcfc-c980-4ce2-b3e9-24512d8391d3",
+        "stock": "bad834c0-ed98-49e4-9225-f453a85b4cec"
+      },
+      "charged_cents": 7500
+    },
+    "corrected_after_conflict": {
+      "steps": 9,
+      "record_ids": {
+        "capacity": "85027bfc-3028-41dd-ba5e-acbfffc9394b",
+        "charge": "480fe07c-21dd-4a7c-9be3-2f82283bd92d",
+        "claim": "d9e03d5f-9e7d-480d-bf82-26db821bda46",
+        "debit": "b2b59e6d-97a6-4d71-8336-93565e857990",
+        "inspection": "283a6677-315f-4c80-857d-ec6bc1b3fe99",
+        "manifest": "24c09502-35dc-4f86-b7ea-287cacc2ce45",
+        "seal": "41d4dfaf-2ee1-407a-a050-7166c2ff171c",
+        "shipment": "1dd449ad-82ca-4e8c-82a2-98b30c5e5c7d",
+        "stock": "6d858f03-b5ff-467c-9e6e-d04e2a7d3f6d"
+      },
+      "charged_cents": 7500
+    },
+    "refused_with_nine_tables_unchanged": {
+      "already_booked": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "uncleared_lot": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "no_stock": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "lane_not_refrigerated": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "no_capacity": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "account_disabled": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "credit_one_cent_short": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "wrong_account": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "wrong_lot": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "wrong_lane": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "required_inspection_omitted": {
+        "http": 409,
+        "code": "condition_failed"
+      },
+      "unrecognized_client_price": {
+        "http": 400,
+        "code": "invalid_input"
+      },
+      "duplicate_seal_at_last_step": {
+        "http": 409,
+        "code": "constraint_conflict"
+      }
+    },
+    "reader_dispatch": {
+      "http": 403,
+      "code": "forbidden"
+    },
+    "operation_key_direct_edit": {
+      "http": 403,
+      "code": "forbidden"
+    },
+    "neighbor_operation_key": {
+      "http": 403,
+      "code": "forbidden"
+    }
+  },
+  "contention": {
+    "competing_seals": {
+      "independent_orders": 2,
+      "committed_with_contested_seal": 1,
+      "last_step_conflicts": 1,
+      "losing_order_uncharged_before_correction": true,
+      "replacement_seal_committed": true
+    },
+    "distinct_orders": {
+      "requests": 32,
+      "booked": 7,
+      "condition_failed": 25,
+      "ready": 25,
+      "booked_by_replica": [
+        5,
+        2
+      ],
+      "remaining_slots": 0,
+      "remaining_stock": 26,
+      "debited_cents": 52500
+    },
+    "same_key": {
+      "requests": 16,
+      "identical_receipts": 16,
+      "booked": 1,
+      "debited_cents": 7500
+    },
+    "tables_reconciled_per_replica": 9,
+    "replicas_checked_after_each_race": 2
+  },
+  "interrupted_before_commit": {
+    "waited_on": "app.r_seals",
+    "waiter_mode": "RowExclusiveLock",
+    "earlier_write_locks": 8,
+    "fault": "one PostgreSQL backend terminated before commit",
+    "http_status": 500,
+    "error_code": "database_error",
+    "uncommitted_order_hidden": true,
+    "rollback_reconciled_tables": 9,
+    "retry_commits": 1,
+    "same_key_replay_identical": true,
+    "post_retry_reconciled_tables": 9,
+    "replicas_checked": 2
+  },
+  "lost_reply_after_commit": {
+    "upstream_committed": true,
+    "downstream_reply_lost": true,
+    "issuing_api_exit_signal": "SIGKILL",
+    "recovered_on_new_api": true,
+    "identical_replay": true,
+    "step_ids": {
+      "seal": "2ae7a0b6-3261-4f9a-9bb5-dba9f29c04e4",
+      "claim": "b674cc58-deca-4d7c-8db8-fc198f5b93e7",
+      "debit": "b7aef4fb-a0be-4b46-a81d-4088e1b4ad6d",
+      "stock": "800a2aa9-80e4-41fb-a893-383f3185408a",
+      "charge": "af6f636c-2cfc-4104-9843-e0c93c97d120",
+      "capacity": "6e7a6326-82f8-4802-bad2-274520761a58",
+      "manifest": "eeb490b9-eed9-4a9b-9ca6-e7d00d9c7c87",
+      "shipment": "dda7e975-e7a1-4bff-b60b-32050c871910",
+      "inspection": "0025b9fd-03f4-4468-a821-eb7e8ceb022b"
+    },
+    "order_state": "booked",
+    "balances": {
+      "available": 3,
+      "slots": 2,
+      "credit_cents": 17500
+    },
+    "related_row_counts": {
+      "shipments": 1,
+      "ledger": 1,
+      "manifests": 1,
+      "inspections": 1,
+      "seals": 1
+    },
+    "charge_cents": 7500,
+    "changed_input_http": 409,
+    "changed_input_code": "idempotency_conflict"
+  },
+  "load": {
+    "profile": "closed loop, one dispatch per order, one shared lot, lane and account per stage",
+    "active_requests_cap_per_replica": 8,
+    "stages": [
+      {
+        "clients": 1,
+        "prepared_orders": 32,
+        "completed_workflows": 32,
+        "elapsed_seconds": 0.158594,
+        "successful_workflows_per_second": 201.77,
+        "latency_ms_including_client_slot_wait": {
+          "p50": 4.571,
+          "p95": 8.695,
+          "p99": 9.081
+        },
+        "latency_ms_from_send": {
+          "p50": 4.569,
+          "p95": 8.692,
+          "p99": 9.079
+        },
+        "http_200_by_replica": {
+          "primary": 16,
+          "secondary": 16
+        },
+        "inventory_consumed": 32,
+        "lane_slots_consumed": 32,
+        "credit_debited_cents": 240000,
+        "inspection_receipts": 16,
+        "exact_state_verified_on_both_replicas": true
+      },
+      {
+        "clients": 8,
+        "prepared_orders": 96,
+        "completed_workflows": 96,
+        "elapsed_seconds": 0.463964,
+        "successful_workflows_per_second": 206.91,
+        "latency_ms_including_client_slot_wait": {
+          "p50": 29.932,
+          "p95": 81.176,
+          "p99": 107.531
+        },
+        "latency_ms_from_send": {
+          "p50": 29.93,
+          "p95": 81.174,
+          "p99": 107.529
+        },
+        "http_200_by_replica": {
+          "primary": 48,
+          "secondary": 48
+        },
+        "inventory_consumed": 96,
+        "lane_slots_consumed": 96,
+        "credit_debited_cents": 720000,
+        "inspection_receipts": 48,
+        "exact_state_verified_on_both_replicas": true
+      },
+      {
+        "clients": 24,
+        "prepared_orders": 192,
+        "completed_workflows": 192,
+        "elapsed_seconds": 0.773388,
+        "successful_workflows_per_second": 248.26,
+        "latency_ms_including_client_slot_wait": {
+          "p50": 38.793,
+          "p95": 234.615,
+          "p99": 555.288
+        },
+        "latency_ms_from_send": {
+          "p50": 36.246,
+          "p95": 159.307,
+          "p99": 234.614
+        },
+        "http_200_by_replica": {
+          "primary": 96,
+          "secondary": 96
+        },
+        "inventory_consumed": 192,
+        "lane_slots_consumed": 192,
+        "credit_debited_cents": 1440000,
+        "inspection_receipts": 96,
+        "exact_state_verified_on_both_replicas": true
+      },
+      {
+        "clients": 16,
+        "prepared_orders": 4096,
+        "completed_workflows": 4096,
+        "elapsed_seconds": 16.062249,
+        "successful_workflows_per_second": 255.01,
+        "latency_ms_including_client_slot_wait": {
+          "p50": 39.805,
+          "p95": 185.233,
+          "p99": 298.142
+        },
+        "latency_ms_from_send": {
+          "p50": 39.804,
+          "p95": 185.231,
+          "p99": 298.141
+        },
+        "http_200_by_replica": {
+          "primary": 2048,
+          "secondary": 2048
+        },
+        "inventory_consumed": 4096,
+        "lane_slots_consumed": 4096,
+        "credit_debited_cents": 30720000,
+        "inspection_receipts": 2048,
+        "exact_state_verified_on_both_replicas": true
+      }
+    ],
+    "initial_rows": {
+      "lots": 16,
+      "lanes": 16,
+      "accounts": 16,
+      "orders": 47,
+      "shipments": 15,
+      "ledger": 15,
+      "manifests": 15,
+      "seals": 15,
+      "inspections": 12
+    },
+    "final_rows": {
+      "lots": 20,
+      "lanes": 20,
+      "accounts": 20,
+      "orders": 4463,
+      "shipments": 4431,
+      "ledger": 4431,
+      "manifests": 4431,
+      "seals": 4431,
+      "inspections": 2220
+    },
+    "rows_added": {
+      "lots": 4,
+      "lanes": 4,
+      "accounts": 4,
+      "orders": 4416,
+      "shipments": 4416,
+      "ledger": 4416,
+      "manifests": 4416,
+      "seals": 4416,
+      "inspections": 2208
+    }
+  },
+  "database_crash": {
+    "postgres_kill_signal": "SIGKILL",
+    "unchanged_rows": {
+      "lots": 20,
+      "lanes": 20,
+      "accounts": 20,
+      "orders": 4463,
+      "shipments": 4431,
+      "ledger": 4431,
+      "manifests": 4431,
+      "seals": 4431,
+      "inspections": 2220
+    },
+    "original_nine_step_receipt_replayed": true
+  },
+  "status": "passed",
+  "completed_utc": "2026-12-01T15:29:58.753651+00:00"
+}

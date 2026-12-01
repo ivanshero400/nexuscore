@@ -735,3 +735,26 @@ All 6,118 dispatched requests across the two runs returned the expected content.
 The database-backed Go suite passed 323 tests and subtests. Eight packages passed the race detector. Go vet, module verification, 95 standalone Python tests, 13 harness tests, four MCP tests and seven TypeScript tests passed. The prior Laravel reservation exporter passed its independent HTTP exercise. The updated loopback preview retained the same database, schema and product and served matching project-export instructions over HTTP and read-only MCP.
 
 [Measurements and package fingerprints](laravel-project-export.json) · [Operator guide](../docs/standalone-project.md) · [Test commands](../tests/README.md#full-definition-laravel-crud-export)
+
+## Cold-chain dispatch
+
+The native binary from checkpoint 281f0a8 served two independent API processes on a disposable PostgreSQL 17 cluster. A new frozen definition modeled nine resources. One operation credential could dispatch a whole order and could not edit balances directly. A successful response represented eight writes, or nine for an order that required an inspection request. The stored order bound the account, inventory lot, transport lane and inspection requirement. Each dispatch consumed one inventory unit, one refrigerated slot and 7,500 cents in internal credit.
+
+All thirteen functional refusals left the nine business tables unchanged. Among 32 competing orders, seven obtained slots and 25 stayed ready. Another 16 simultaneous calls with the same credential, key and payload produced one charge and the same receipt. Two unrelated orders with separate inventories, lanes and balances also competed for one unique seal at the final write. Both replicas independently verified the losing order and its balances before it retried successfully with a replacement seal.
+
+The interruption fixture observed write locks on the first eight business tables while the ninth insert waited on the seals table. It terminated that one PostgreSQL session. HTTP returned 500 with code `database_error`, and all nine tables matched their pre-dispatch state. Retrying booked the shipment once. In a separate attempt, the commit completed and the downstream HTTP response was lost. A replacement API process replayed the same nine identifiers. The account showed one charge. A changed request using the committed key returned HTTP 409.
+
+The closed-loop campaign shared one lot, lane and account per stage and alternated calls across the two APIs. Half of the orders required inspection. Timings cover full dispatch requests and include time waiting for a client slot. Setup and independent reconciliation are outside the timed interval.
+
+| Concurrent clients | Dispatches | Seconds | Dispatches/s | P50 ms | P95 ms | P99 ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 32 | 0.159 | 201.77 | 4.57 | 8.70 | 9.08 |
+| 8 | 96 | 0.464 | 206.91 | 29.93 | 81.18 | 107.53 |
+| 24 | 192 | 0.773 | 248.26 | 38.79 | 234.62 | 555.29 |
+| 16 | 4,096 | 16.062 | 255.01 | 39.81 | 185.23 | 298.14 |
+
+Both APIs returned the expected result for all 4,416 dispatches. Reading every row back after each stage verified 37,536 workflow steps and 33,120,000 cents of debits. At the end, the fixture killed and restarted the PostgreSQL container. All 24,467 business rows across the nine tables matched their pre-crash contents, and the original nine-step receipt replayed without an extra booking. These are local short-run measurements. Inventory clearance and inspection requests are application records. External payments, physical inspections and carrier callbacks were outside the exercise.
+
+The PostgreSQL-backed Go suite passed 324 tests and subtests, the race detector passed eight packages, and Go vet passed.
+
+[Machine-readable results](coldchain.json) · [Arabic guide, request and reproduction command](../examples/coldchain/README.md) · [Workflow definition](../examples/coldchain/spec.json)

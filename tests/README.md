@@ -795,3 +795,7 @@ python3 -B tests/run_laravel_project_load.py "${php_args[@]}" \
 ```
 
 The preflight test submits the seven-resource ebook marketplace definition through the normal API, checks the issue paths for its unsupported modules and verifies that no partial release appeared. It also races four publishers on one new directory. The HTTP test removes its native service and disposable PostgreSQL container before exercising two seller roles against the generated Laravel application. The isolation test checks queued writes across grant rotation and reassignment, project/database identity and persistence across restart. The load test runs two PHP-FPM workers against one disposable SQLite database with 100, 500 and 1,000 offered requests/s, measures latency and records generator drops. [Operator guide and supported subset](../docs/standalone-project.md)
+
+### Cold-chain dispatch
+
+Run the dedicated fixture to exercise a frozen dispatch workflow, compare persisted records with its receipts, and test contention, retries and recovery on disposable PostgreSQL. [Local commands and request contract](../examples/coldchain/README.md)
