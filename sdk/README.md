@@ -60,3 +60,5 @@ Omit `--resource` to include every readable resource. The test checks bounded li
 Both SDKs expose targeted core recipes (`guide`), public identity status (`providers`), atomic batches, project file list/upload/download/delete, isolated function calls, queue submission and worker leases, portable project import/export and resource invalidation streams. Python `events(resource, after)` yields integer event IDs; TypeScript `events(resource, after)` yields decimal strings. Reconnect using the last received ID and fetch updated records through the usual authorized data route.
 
 Portable archives are bytes in both SDKs. Keeping the original archive bytes preserves large integers across runtime languages. Store archives in a private location and import into a new development project. Attachments are project-wide; applications can reference a file's returned ID in a resource field.
+
+To generate a standalone Flask service for selected frozen project expressions, use the operator exporter. [Flask export](../docs/standalone-flask.md)

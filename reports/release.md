@@ -526,3 +526,15 @@ Two books priced at 299 minor units gave a total of 598 before the change and 47
 The previous release accepted five ambiguous spellings or repetitions of the function argument member. Three duplicate cases selected the later amount of 375. After correction, all five returned `400 invalid_arguments` with zero new function admission events. Five valid input cases, including the signed 64-bit limits, still succeeded. The offline worker's command-line entry point also rejected the repeated member.
 
 [Pricing measurements](book-price-release.json) · [Argument validation before and after](function-arguments.json) · [Reproduce](../tests/README.md#signed-pricing-updates-and-worker-interruption)
+
+## Standalone Flask pricing service
+
+The first standalone export target packages selected expression functions from a frozen project. A temporary bookstore defined a catalog, a quantity discount, a fee and a third, unselected function. Two exports using a live editor request and a saved schema produced byte-identical files. The generated service contained the two selected functions. The source database row, catalog field, third function and source credentials were absent from the bundle.
+
+The test stopped the source API, confirmed that its listener closed, removed its private PostgreSQL container, deleted the saved schema and started the exported service. All 19 HTTP cases agreed with the source, including price and fee, signed 64-bit limits, checked overflow, rejected quantities, exact input envelope, 4096-byte body limit, cross-function permissions and success-only revision headers. The same 19 passed after a Flask restart. Five additional checks exercised missing and source credentials, inaccessible projects/functions and the unavailable catalog route. A deterministic corpus of 1,942 expressions, arguments and expected errors compared the Python evaluator against the Go implementation.
+
+The downloadable example was exported from the frozen `examples/price-function` project. It contains five files and obtains a fresh operator key at startup. The documented Flask CLI returned 375 for three books at 125 minor units after the source was stopped. The application test also observed HTTP 422 for zero quantity. The example was exercised on Linux with Python 3.12 and Flask 3.1.3. Server authentication, TLS ingress, traffic limits and release of this new service are configured independently.
+
+On the final image, three further signed-price runs completed 303 quotes with zero ordinary rollout errors. They also passed the worker interruption and replay checks. All 283 Go tests and subtests passed against a disposable PostgreSQL instance, race checks passed in eight packages, and 14 standalone target unit tests passed. Loopback HTTP and MCP returned the new export guide. The preview's existing database, projected store schema and sample product survived the update.
+
+[Measurements and HTTP outcomes](standalone-flask.json) · [Reproduce](../tests/README.md#standalone-flask-expression-export) · [Export a frozen function](../docs/standalone-flask.md)

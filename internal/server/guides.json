@@ -672,6 +672,48 @@
       "payments"
     ]
   },
+  "standalone-flask": {
+    "title": "Export selected frozen project functions to standalone Flask",
+    "setup": [
+      "From the NexusCore source checkout, use Python 3.11+ and select an expression function from a frozen project.",
+      "Set the editor's NEXUS_PROJECT_KEY in the operator environment and run python3 sdk/standalone/export_flask.py --url <NexusCore-origin> --project-id <id> --function quote --out ./book-pricing. Repeat --function for another expression.",
+      "For a trusted saved full schema response, use --schema <file> instead of --url. Use the original project's ID.",
+      "Follow the generated README to install Flask and generate a private keys file for the chosen functions. Start the generated WSGI app. Its calculation endpoints run independently of NexusCore.",
+      "Create a fresh export to adopt an updated frozen definition. This target exports only the selected arithmetic rules. Tables, accounts, roles, WASM modules, workflows and payment connections require other deployment support."
+    ],
+    "security": [
+      "Use an authenticated HTTPS source or local loopback. Keep the source editor key and saved schema private.",
+      "Give each enabled exported function its own new random bearer key in NEXUS_EXPORT_KEYS_FILE. Restrict file permissions to the service account, and issue calls from a trusted backend.",
+      "The standalone service evaluates a bounded integer expression. Set ingress traffic limits and TLS when deploying. Verify the artifact using your own deployment trust process."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema",
+        "credential": "source project editor",
+        "purpose": "Read the full frozen schema, revision and digest from the source instance."
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/functions/quote",
+        "credential": "generated service's quote key",
+        "origin": "standalone Flask service",
+        "example_request": {
+          "args": [
+            "3"
+          ]
+        },
+        "example_response": {
+          "result": "375"
+        },
+        "purpose": "Call the exported example that prices each book at 125 minor units. Read Nexus-Definition-Version on success."
+      }
+    ],
+    "related": [
+      "functions",
+      "releases"
+    ]
+  },
   "functions": {
     "title": "Declare and invoke a server-side project function",
     "setup": [
@@ -816,6 +858,7 @@
       }
     ],
     "related": [
+      "standalone-flask",
       "schemas",
       "workflows",
       "releases",

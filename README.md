@@ -4,6 +4,9 @@ NexusCore is a self-hosted backend kernel for applications, dashboards and AI cl
 
 [دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
 
+
+Selected frozen project functions can be exported as an independent Flask service. The generated package runs on its own Python runtime and accepts fresh function-scoped keys. [Export guide](docs/standalone-flask.md)
+
 ## Start on a clean Linux host
 
 Install Docker Engine with Compose v2 and BuildKit, OpenSSL, and Python 3.10+ for the optional console and examples. From this source directory run:

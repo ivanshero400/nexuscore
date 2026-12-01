@@ -614,3 +614,15 @@ python3 tests/run_function_arguments.py --core .nexus/function-core --worker .ne
 ```
 
 The price drill creates two frozen bookstores, sends six baskets across two replicas, applies two signed revisions and interrupts one test-owned native worker. It verifies versioned quotes, limited key access, idempotent release replays and both catalogs. The argument drill checks scoped OpenAPI, HTTP responses, invocation audit counts, and the offline worker CLI. To measure previous argument handling, pass `--legacy` with binaries built from revision `52a5c1b`.
+
+### Standalone Flask expression export
+
+Use Linux, Go on PATH, local Docker with the PostgreSQL image, and a Python 3.11+ virtual environment with Flask 3.1.3. Pass the virtual environment's interpreter to the HTTP comparison.
+
+```sh
+.venv/bin/python -m unittest discover -s sdk/standalone/tests
+python3 -B sdk/standalone/tests/compare_formula.py
+python3 -B tests/run_standalone_flask.py --core .nexus/function-core --worker .nexus/function-worker --python "$PWD/.venv/bin/python" --output .nexus/standalone-flask.json
+```
+
+The deterministic expression comparison checks the current Go evaluator against the shipped Python interpreter. The HTTP comparison exports `quote` and `fee` from a frozen bookstore through both a saved schema and the editor API. It stops the source API, removes the fixture database and compares the generated service's responses with the earlier source responses, then repeats the comparison after restarting Flask. The test uses separate secrets in temp files and checks for omitted catalog data and source credentials.

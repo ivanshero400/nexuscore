@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- Standalone Flask export runs selected frozen expression functions independently. An exported bookstore price and fee passed 19 HTTP cases after the source API and database shut down and again after restart. [Export guide](docs/standalone-flask.md) · [Evidence](reports/release.md#standalone-flask-pricing-service)
+
 - Three signed bookstore pricing updates under concurrent requests returned 296 quotes matching their function revisions. Interrupting one real worker left the neighboring store available. The HTTP and offline worker entry points now require one lowercase `args` member. [Pricing and request validation](reports/release.md#signed-book-prices-under-traffic)
 
 - Independent browser, server clients and MCP create, describe and use project resources. Real SQL tables store the records. Dynamically generated OpenAPI and partial resource projections are exercised by the clients.
@@ -63,7 +65,7 @@
 - Run merchant sandbox checkout, buyer approval, refund and webhook registration with the chosen provider account and deployment URLs. Live card processing, cash custody, wallet balances, chargebacks and a regulated settlement service are outside this release.
 - Configure and test the operator's own OAuth callback domains, SMTP delivery, SMS provider and hardware authenticators. Software tests cover the protocol. External delivery quality and carrier policies depend on the deployment.
 - Test the chosen object store, TLS ingress, signing-key custody, backup retention and recovery objectives. Measure sustained load and high availability on the target hardware. Short local benchmark results are evidence for one workload.
-- Current project transfer and SDK generation target NexusCore deployments. Exporting a standalone Laravel or Flask application would require a target-specific generator and independent authorization and workflow acceptance tests with NexusCore stopped.
+- Project transfer and client SDK generation target NexusCore deployments. The standalone Flask target covers explicitly selected integer expressions and uses fresh per-function credentials. Whole-project code generation for Laravel, PHP and Flask is pending, including persistent data, end-user identity, role policies, transactional workflows and payment operations.
 - The project API supports documented types, relations, declared policies and workflow actions. Custom functions use a bounded scalar ABI. Add and verify a connector before advertising a new provider. Project imports omit secrets, sessions and provider receipts. Upgrades that change column types or need a domain-specific backfill require an operator migration.
 - No public deployment or third-party security certification was performed. Consult the security report and acceptance results when choosing a production rollout.
 
@@ -71,4 +73,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, verify an explicitly selected project pricing function in a generated standalone Flask service. Capture the frozen definition, stop the source fixture, and compare integer results, scope restrictions and business errors after starting the generated project on its own. Whole-project framework export still needs independent acceptance for its data, identities and workflows.
+Next, extend standalone export with a distinct read-only catalog target. Use a temporary bookstore with public and private fields and two seller scopes. Capture source responses, stop its core/database and compare field projections, row ownership, denied reads and pagination at the generated server. Require the compiler to report unsupported policy constructs before exporting a service. Keep purchase and payment workflows on the source until independently implemented and tested.
