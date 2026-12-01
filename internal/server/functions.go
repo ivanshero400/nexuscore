@@ -196,7 +196,7 @@ func (a *API) functionEndpoint(r *http.Request, c store.Credential) (any, error)
 	}
 	args, e := wasmfunc.ParseArgs(raw)
 	if e != nil {
-		return nil, fail(400, "invalid_arguments", "Supply up to eight i64 arguments as decimal strings.")
+		return nil, fail(400, "invalid_arguments", "Send one JSON object with exactly one lowercase 'args' member containing up to eight signed decimal i64 strings.")
 	}
 	if !reserveWorker(project) {
 		return nil, fail(429, "worker_busy", "The function concurrency limit has been reached.")

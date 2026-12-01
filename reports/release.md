@@ -510,3 +510,19 @@ All 282 Go tests and subtests ran on disposable PostgreSQL and passed. The race 
 A previous API request was already waiting in a PostgreSQL transaction at 2026-11-30T23:59:57.822186+00:00. It acquired the phone lock just after the UTC boundary, after waiting 2379.078 ms. That same transaction created the new challenge, consuming the new hour's single slot. The updated peer refused the next request and the original buyer's private receipt remained accessible. A separate same-hour control used two slots and verified the same request path. [In-flight test](../tests/README.md#a-phone-verification-transaction-already-waiting-at-the-utc-boundary)
 
 Real HTTP restores also exercised a first-time UTC migration that began before the source cutoff hour ended and completed after it. [Recovery results](recovery.md#restoring-a-legacy-tenant-across-a-utc-hour-boundary)
+
+## Signed book prices under traffic
+
+On December 1, three fresh local installations each ran two API replicas and two frozen bookstores on PostgreSQL. Four concurrent clients submitted six baskets while the primary store replaced its quantity discount by signed release. Every successful quote matched an independent integer calculation for the revision in its response header. Each replica returned the updated primary price for every request started after acknowledgement. The neighboring store kept its original definition and prices.
+
+| Installation | Successful quotes | HTTP errors during rollout | Release acknowledgement | Quote P50 / P95 / P99 |
+|---|---:|---:|---:|---:|
+| 1 | 99 | 0 | 23.587 ms | 6.871 / 12.447 / 32.278 ms |
+| 2 | 96 | 0 | 23.329 ms | 7.286 / 12.909 / 29.602 ms |
+| 3 | 101 | 0 | 19.578 ms | 7.094 / 11.276 / 24.827 ms |
+
+Two books priced at 299 minor units gave a total of 598 before the change and 479 afterwards. Three books went from 808 to 718. During a second signed revision restoring the original formula, the fixture held an admitted quote in its native worker. Another quote on that project's occupied worker returned 429. The neighboring store on the same replica returned 932, and the other replica returned the restored total of 808. Terminating the held worker returned 503 without a price or version. A fresh request on the original replica returned 808. Both signed replays preserved the existing revisions and all eight catalog rows survived each run. These measurements cover server-side quotes using catalog prices supplied by the calling backend. Checkout and settlement have separate contracts.
+
+The previous release accepted five ambiguous spellings or repetitions of the function argument member. Three duplicate cases selected the later amount of 375. After correction, all five returned `400 invalid_arguments` with zero new function admission events. Five valid input cases, including the signed 64-bit limits, still succeeded. The offline worker's command-line entry point also rejected the repeated member.
+
+[Pricing measurements](book-price-release.json) · [Argument validation before and after](function-arguments.json) · [Reproduce](../tests/README.md#signed-pricing-updates-and-worker-interruption)

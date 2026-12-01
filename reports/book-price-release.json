@@ -1,0 +1,525 @@
+{
+  "binary_sha256": {
+    "core": "8fa0f8e371878003579fd77aef5473bd27964f4b57a39f49e96ab1c15f3eef43",
+    "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  },
+  "runs": [
+    {
+      "result": "passed",
+      "traffic": {
+        "replicas": {
+          "A": {
+            "primary": {
+              "successful_calls": 25,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 9,
+              "overlap_old": 3,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 27,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 10,
+              "after_acknowledgement": 12,
+              "overlap_stable": 5
+            }
+          },
+          "B": {
+            "primary": {
+              "successful_calls": 23,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 8,
+              "overlap_old": 2,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 24,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 8,
+              "after_acknowledgement": 12,
+              "overlap_stable": 4
+            }
+          }
+        },
+        "successful_calls": 99,
+        "http_errors": 0,
+        "release_ack_ms": 23.587,
+        "successful_call_latency_ms": {
+          "p50": 6.871,
+          "p95": 12.447,
+          "p99": 32.278
+        },
+        "quote_cases": [
+          {
+            "unit_price_minor": 299,
+            "quantity": 1,
+            "primary_before": 299,
+            "primary_after": 299,
+            "neighbor": 334
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 2,
+            "primary_before": 598,
+            "primary_after": 479,
+            "neighbor": 633
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 3,
+            "primary_before": 808,
+            "primary_after": 718,
+            "neighbor": 932
+          },
+          {
+            "unit_price_minor": 1299,
+            "quantity": 5,
+            "primary_before": 5846,
+            "primary_after": 5196,
+            "neighbor": 6530
+          },
+          {
+            "unit_price_minor": 50,
+            "quantity": 2,
+            "primary_before": 100,
+            "primary_after": 80,
+            "neighbor": 135
+          },
+          {
+            "unit_price_minor": 2100,
+            "quantity": 3,
+            "primary_before": 5670,
+            "primary_after": 5040,
+            "neighbor": 6335
+          }
+        ]
+      },
+      "worker_interruption": {
+        "unit_price_minor": 299,
+        "quantity": 3,
+        "admitted_formula_version": 2,
+        "acknowledged_version_before_signal": 3,
+        "native_worker_read_job_before_eof": true,
+        "direct_child_and_executable_verified": true,
+        "signal_via": "pidfd",
+        "signal": "SIGKILL",
+        "pidfd_exited": true,
+        "busy": {
+          "http": 429,
+          "code": "worker_busy",
+          "definition_version_header": null
+        },
+        "interrupted": {
+          "http": 503,
+          "code": "worker_unavailable",
+          "definition_version_header": null
+        },
+        "quotes": {
+          "primary_before_fault": {
+            "http": 200,
+            "result_minor": 718,
+            "version": 2
+          },
+          "same_issuer_neighbor_while_held": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          },
+          "second_replica_primary_after_ack_while_held": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "same_issuer_primary_retry": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "second_replica_neighbor_after_fault": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          }
+        },
+        "dispatch_to_signal_ms": 29.048,
+        "signal_to_http_ms": 0.385
+      },
+      "version_history": {
+        "primary": [
+          3,
+          2,
+          1
+        ],
+        "neighbor": [
+          1
+        ]
+      },
+      "catalog_rows_retained": {
+        "primary": 4,
+        "neighbor": 4
+      },
+      "other_project_quote_http": 403,
+      "foreign_signed_update_http": 403,
+      "signed_updates_replayed": 2,
+      "healthy_replicas": 2,
+      "started_utc": "2026-12-01T00:26:37.839995+00:00",
+      "completed_utc": "2026-12-01T00:26:41.383808+00:00",
+      "binary_sha256": {
+        "core": "8fa0f8e371878003579fd77aef5473bd27964f4b57a39f49e96ab1c15f3eef43",
+        "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+        "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+      }
+    },
+    {
+      "result": "passed",
+      "traffic": {
+        "replicas": {
+          "A": {
+            "primary": {
+              "successful_calls": 24,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 9,
+              "overlap_old": 2,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 25,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 9,
+              "after_acknowledgement": 12,
+              "overlap_stable": 4
+            }
+          },
+          "B": {
+            "primary": {
+              "successful_calls": 23,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 8,
+              "overlap_old": 2,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 24,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 8,
+              "after_acknowledgement": 12,
+              "overlap_stable": 4
+            }
+          }
+        },
+        "successful_calls": 96,
+        "http_errors": 0,
+        "release_ack_ms": 23.329,
+        "successful_call_latency_ms": {
+          "p50": 7.286,
+          "p95": 12.909,
+          "p99": 29.602
+        },
+        "quote_cases": [
+          {
+            "unit_price_minor": 299,
+            "quantity": 1,
+            "primary_before": 299,
+            "primary_after": 299,
+            "neighbor": 334
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 2,
+            "primary_before": 598,
+            "primary_after": 479,
+            "neighbor": 633
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 3,
+            "primary_before": 808,
+            "primary_after": 718,
+            "neighbor": 932
+          },
+          {
+            "unit_price_minor": 1299,
+            "quantity": 5,
+            "primary_before": 5846,
+            "primary_after": 5196,
+            "neighbor": 6530
+          },
+          {
+            "unit_price_minor": 50,
+            "quantity": 2,
+            "primary_before": 100,
+            "primary_after": 80,
+            "neighbor": 135
+          },
+          {
+            "unit_price_minor": 2100,
+            "quantity": 3,
+            "primary_before": 5670,
+            "primary_after": 5040,
+            "neighbor": 6335
+          }
+        ]
+      },
+      "worker_interruption": {
+        "unit_price_minor": 299,
+        "quantity": 3,
+        "admitted_formula_version": 2,
+        "acknowledged_version_before_signal": 3,
+        "native_worker_read_job_before_eof": true,
+        "direct_child_and_executable_verified": true,
+        "signal_via": "pidfd",
+        "signal": "SIGKILL",
+        "pidfd_exited": true,
+        "busy": {
+          "http": 429,
+          "code": "worker_busy",
+          "definition_version_header": null
+        },
+        "interrupted": {
+          "http": 503,
+          "code": "worker_unavailable",
+          "definition_version_header": null
+        },
+        "quotes": {
+          "primary_before_fault": {
+            "http": 200,
+            "result_minor": 718,
+            "version": 2
+          },
+          "same_issuer_neighbor_while_held": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          },
+          "second_replica_primary_after_ack_while_held": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "same_issuer_primary_retry": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "second_replica_neighbor_after_fault": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          }
+        },
+        "dispatch_to_signal_ms": 46.535,
+        "signal_to_http_ms": 0.654
+      },
+      "version_history": {
+        "primary": [
+          3,
+          2,
+          1
+        ],
+        "neighbor": [
+          1
+        ]
+      },
+      "catalog_rows_retained": {
+        "primary": 4,
+        "neighbor": 4
+      },
+      "other_project_quote_http": 403,
+      "foreign_signed_update_http": 403,
+      "signed_updates_replayed": 2,
+      "healthy_replicas": 2,
+      "started_utc": "2026-12-01T00:26:42.022560+00:00",
+      "completed_utc": "2026-12-01T00:26:45.955955+00:00",
+      "binary_sha256": {
+        "core": "8fa0f8e371878003579fd77aef5473bd27964f4b57a39f49e96ab1c15f3eef43",
+        "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+        "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+      }
+    },
+    {
+      "result": "passed",
+      "traffic": {
+        "replicas": {
+          "A": {
+            "primary": {
+              "successful_calls": 26,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 12,
+              "overlap_old": 1,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 27,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 12,
+              "after_acknowledgement": 12,
+              "overlap_stable": 3
+            }
+          },
+          "B": {
+            "primary": {
+              "successful_calls": 25,
+              "from_version": 1,
+              "to_version": 2,
+              "before_release": 10,
+              "overlap_old": 2,
+              "overlap_new": 1,
+              "after_acknowledgement": 12
+            },
+            "neighbor": {
+              "successful_calls": 23,
+              "from_version": 1,
+              "to_version": 1,
+              "before_release": 8,
+              "after_acknowledgement": 12,
+              "overlap_stable": 3
+            }
+          }
+        },
+        "successful_calls": 101,
+        "http_errors": 0,
+        "release_ack_ms": 19.578,
+        "successful_call_latency_ms": {
+          "p50": 7.094,
+          "p95": 11.276,
+          "p99": 24.827
+        },
+        "quote_cases": [
+          {
+            "unit_price_minor": 299,
+            "quantity": 1,
+            "primary_before": 299,
+            "primary_after": 299,
+            "neighbor": 334
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 2,
+            "primary_before": 598,
+            "primary_after": 479,
+            "neighbor": 633
+          },
+          {
+            "unit_price_minor": 299,
+            "quantity": 3,
+            "primary_before": 808,
+            "primary_after": 718,
+            "neighbor": 932
+          },
+          {
+            "unit_price_minor": 1299,
+            "quantity": 5,
+            "primary_before": 5846,
+            "primary_after": 5196,
+            "neighbor": 6530
+          },
+          {
+            "unit_price_minor": 50,
+            "quantity": 2,
+            "primary_before": 100,
+            "primary_after": 80,
+            "neighbor": 135
+          },
+          {
+            "unit_price_minor": 2100,
+            "quantity": 3,
+            "primary_before": 5670,
+            "primary_after": 5040,
+            "neighbor": 6335
+          }
+        ]
+      },
+      "worker_interruption": {
+        "unit_price_minor": 299,
+        "quantity": 3,
+        "admitted_formula_version": 2,
+        "acknowledged_version_before_signal": 3,
+        "native_worker_read_job_before_eof": true,
+        "direct_child_and_executable_verified": true,
+        "signal_via": "pidfd",
+        "signal": "SIGKILL",
+        "pidfd_exited": true,
+        "busy": {
+          "http": 429,
+          "code": "worker_busy",
+          "definition_version_header": null
+        },
+        "interrupted": {
+          "http": 503,
+          "code": "worker_unavailable",
+          "definition_version_header": null
+        },
+        "quotes": {
+          "primary_before_fault": {
+            "http": 200,
+            "result_minor": 718,
+            "version": 2
+          },
+          "same_issuer_neighbor_while_held": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          },
+          "second_replica_primary_after_ack_while_held": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "same_issuer_primary_retry": {
+            "http": 200,
+            "result_minor": 808,
+            "version": 3
+          },
+          "second_replica_neighbor_after_fault": {
+            "http": 200,
+            "result_minor": 932,
+            "version": 1
+          }
+        },
+        "dispatch_to_signal_ms": 37.949,
+        "signal_to_http_ms": 0.596
+      },
+      "version_history": {
+        "primary": [
+          3,
+          2,
+          1
+        ],
+        "neighbor": [
+          1
+        ]
+      },
+      "catalog_rows_retained": {
+        "primary": 4,
+        "neighbor": 4
+      },
+      "other_project_quote_http": 403,
+      "foreign_signed_update_http": 403,
+      "signed_updates_replayed": 2,
+      "healthy_replicas": 2,
+      "started_utc": "2026-12-01T00:26:46.543378+00:00",
+      "completed_utc": "2026-12-01T00:26:49.895908+00:00",
+      "binary_sha256": {
+        "core": "8fa0f8e371878003579fd77aef5473bd27964f4b57a39f49e96ab1c15f3eef43",
+        "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+        "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+      }
+    }
+  ]
+}

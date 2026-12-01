@@ -57,19 +57,21 @@ func (j Job) CheckPayload() error {
 	return nil
 }
 
-type request struct {
-	Args []string `json:"args"`
-}
-
 func ParseArgs(raw []byte) ([]int64, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	var req request
-	if err := dec.Decode(&req); err != nil || req.Args == nil || len(req.Args) > MaxArgs || dec.Decode(&struct{}{}) != io.EOF {
+	// A struct decoder folds field names and silently replaces duplicate values.
+	expect := func(want json.Token) bool {
+		token, err := dec.Token()
+		return err == nil && token == want
+	}
+	var args []string
+	if !expect(json.Delim('{')) || !expect("args") ||
+		dec.Decode(&args) != nil || args == nil || len(args) > MaxArgs ||
+		!expect(json.Delim('}')) || dec.Decode(&struct{}{}) != io.EOF {
 		return nil, errors.New("expected one JSON object with up to eight signed decimal string arguments")
 	}
-	result := make([]int64, len(req.Args))
-	for i, s := range req.Args {
+	result := make([]int64, len(args))
+	for i, s := range args {
 		n, err := strconv.ParseInt(s, 10, 64)
 		if err != nil {
 			return nil, errors.New("arguments must be 64-bit signed integer strings")

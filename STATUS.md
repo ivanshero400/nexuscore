@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- Three signed bookstore pricing updates under concurrent requests returned 296 quotes matching their function revisions. Interrupting one real worker left the neighboring store available. The HTTP and offline worker entry points now require one lowercase `args` member. [Pricing and request validation](reports/release.md#signed-book-prices-under-traffic)
+
 - Independent browser, server clients and MCP create, describe and use project resources. Real SQL tables store the records. Dynamically generated OpenAPI and partial resource projections are exercised by the clients.
 - Separate project databases, runtime/migrator logins, revocable scoped keys, owner-bound user sessions, role/field/row policies and ACID workflows. The test suite exercises wrong-project, wrong-field and wrong-role cases and racing business updates.
 - Development changes, stable schema IDs, lossless renames, immutable production, offline-signed updates, independently authorized removals, release replay, signer rotation and restoration. Verified local portability covers tenant data and files; instance backups also include credentials and metadata.
@@ -69,4 +71,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, exercise a signed pricing-formula update in two frozen bookstore projects while clients request quotes. Through the ordinary API, compare every successful response with the old or new integer formula and check the unchanged neighboring store. Record worker errors and the behavior on an interrupted worker. This tests independent project definitions and the isolated function worker under a live update.
+Next, verify an explicitly selected project pricing function in a generated standalone Flask service. Capture the frozen definition, stop the source fixture, and compare integer results, scope restrictions and business errors after starting the generated project on its own. Whole-project framework export still needs independent acceptance for its data, identities and workflows.

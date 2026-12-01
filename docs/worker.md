@@ -19,7 +19,7 @@ The [complete example](../examples/price-function/spec.json) targets a fresh dev
 
 1. With an editor credential, run `nexusctl plan examples/price-function/spec.json`. Review the changes and the returned `base_version`. Apply the reviewed file with `nexusctl apply -base N examples/price-function/spec.json`, substituting that revision for `N`.
 2. Issue a **project-scoped** key through `POST /v1/projects/{id}/keys` with `{"role":"function:quote"}`. Keep the resulting key in the application server's secret store. Configure that process with `NEXUS_URL`, `NEXUS_PROJECT_ID` and `NEXUS_PROJECT_KEY`. Reserve the editor credential for project maintenance.
-3. Call the function with the scoped credential. Arguments and results use signed decimal integer strings to preserve precision across runtimes.
+3. Call the function with the scoped credential. Send one JSON object with exactly one lowercase `args` member. Arguments and results use signed decimal integer strings to preserve precision across runtimes.
 
 ```sh
 curl --fail-with-body "$NEXUS_URL/v1/projects/$NEXUS_PROJECT_ID/functions/quote" \
@@ -80,7 +80,7 @@ The workflow compiler also reports `400 workflow_conflict` when two adjacent upd
 | 400 | `function_invalid_expression` | Check the grammar and numeric literal range. |
 | 400 | `function_limit` | Reduce expression size, depth or node count. |
 | 400 | `function_capability_denied` | Check names, operators, built-ins and argument indexes against the declared arity. |
-| 400 | `invalid_arguments` | Supply the declared number of signed decimal i64 strings. |
+| 400 | `invalid_arguments` | Use the lowercase `args` member once, containing the declared number of signed decimal i64 strings. |
 | 403 | `forbidden` | Check the project and grant for this exact function. |
 | 422 | `function_precondition` | Correct an input that fails a declared business predicate, such as quantity > 0. |
 | 422 | `function_arithmetic` | Check arithmetic range and input values. |

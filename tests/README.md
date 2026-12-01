@@ -603,3 +603,14 @@ python3 tests/run_sms_crossing_transaction.py --previous-core /path/to/22db194/n
 ```
 
 The first command runs a short same-hour control with two slots. For the second command, launch near HH:58 UTC so peer setup finishes 15–180 seconds before the boundary. The migrated store has one slot per UTC hour. The fixture holds the second number’s ordinary PostgreSQL advisory lock. It observes the older API actually waiting in a transaction before the hour changes, then releases the lock just after the boundary. The same transaction must create a challenge in the new hour. A retry on the updated peer must return HTTP 429, and the first buyer must still see the original private receipt. The report includes database timestamps and counts from the isolated TLS verification gateway.
+
+### Signed pricing updates and worker interruption
+
+Use Linux with pidfd support, local Docker, a locally cached PostgreSQL image, and the core, worker and signer from the same build. Each command provisions and removes a private PostgreSQL fixture.
+
+```sh
+python3 tests/run_book_price_release.py --core .nexus/function-core --worker .nexus/function-worker --signer .nexus/function-signer --output .nexus/book-prices.json
+python3 tests/run_function_arguments.py --core .nexus/function-core --worker .nexus/function-worker --output .nexus/function-args.json
+```
+
+The price drill creates two frozen bookstores, sends six baskets across two replicas, applies two signed revisions and interrupts one test-owned native worker. It verifies versioned quotes, limited key access, idempotent release replays and both catalogs. The argument drill checks scoped OpenAPI, HTTP responses, invocation audit counts, and the offline worker CLI. To measure previous argument handling, pass `--legacy` with binaries built from revision `52a5c1b`.

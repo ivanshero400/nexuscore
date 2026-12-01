@@ -804,7 +804,7 @@
           "result": "375"
         },
         "errors": {
-          "invalid_arguments": "wrong count or wire type",
+          "invalid_arguments": "HTTP 400. Send exactly one lowercase args member containing the declared number of signed decimal i64 strings.",
           "forbidden": "wrong grant or project",
           "function_arithmetic": "arithmetic domain or range error",
           "worker_busy": "retry with bounded backoff",
