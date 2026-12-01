@@ -141,6 +141,51 @@ class InitializerTests(unittest.TestCase):
         return subprocess.run([self.php, self.command], env={**os.environ, "NEXUS_PROJECT_DB": str(path or self.db)},
                               capture_output=True, timeout=10)
 
+    def test_independent_installations_get_distinct_persistent_cursor_keys(self):
+        second = self.state / "second.sqlite"
+        keys = []
+        for path in (self.db, second):
+            self.assertEqual(self.run_init(path).returncode, 0)
+            with closing(sqlite3.connect(path)) as db:
+                key, = db.execute("SELECT key FROM nexus_query_cursor WHERE singleton=1").fetchone()
+                self.assertIsInstance(key, bytes)
+                self.assertEqual(len(key), 32)
+                keys.append(key)
+            with closing(sqlite3.connect(path)) as reopened:
+                self.assertEqual(reopened.execute("SELECT key FROM nexus_query_cursor").fetchall(), [(key,)])
+            for public in (self.migration, self.manifest_file):
+                self.assertNotIn(key.hex().encode(), public.read_bytes())
+        self.assertNotEqual(*keys)
+
+    def test_cursor_reopens_only_on_its_original_installation(self):
+        second = self.state / "second.sqlite"
+        for path in (self.db, second):
+            self.assertEqual(self.run_init(path).returncode, 0)
+        script = r"""
+            require $argv[1].'/project.php';
+            require_once $argv[1].'/query_cursor.php';
+            $db = new PDO('sqlite:'.$argv[2]);
+            $key = project_cursor_key($db);
+            $query = (object)['resource' => 'books', 'fields' => ['id']];
+            $signature = project_cursor_binding(hash_file('sha256', $argv[3]), 'test role digest', 'east', $query);
+            $cursor = stream_get_contents(STDIN);
+            try {
+                echo $cursor === '' ? project_seal_cursor($key, $signature, $argv[4])
+                                    : project_open_cursor($key, $signature, $cursor);
+            } catch (ProjectRequestError $error) {
+                echo $error->kind;
+            }
+        """
+
+        def invoke(path, cursor=''):
+            cmd = [self.php, "-r", script, str(STANDALONE / "laravel_project"), str(path), str(self.manifest_file), ITEM]
+            return subprocess.run(cmd, input=cursor, capture_output=True, text=True, timeout=10, check=True).stdout
+
+        cursor = invoke(self.db)
+        self.assertEqual(len(cursor), 96)
+        self.assertEqual(invoke(self.db, cursor), ITEM)
+        self.assertEqual(invoke(second, cursor), 'invalid_cursor')
+
     def test_concurrent_init_and_redeployment(self):
         with ThreadPoolExecutor(max_workers=8) as pool:
             statuses = [r.returncode for r in pool.map(lambda _: self.run_init(), range(8))]

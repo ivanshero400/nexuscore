@@ -1862,12 +1862,15 @@
       "This target starts a new deployment with empty tables. It compiles text, integer and boolean fields, required/private fields, UUID foreign keys between declared resources, and named service-role grants for CRUD, field projection and fixed scalar matches. Unsupported definitions return a structured report with paths to blockers. Accounts, source rows, payment configuration, files, provider credentials and dashboard screens have separate lifecycles.",
       "After a supported plan, repeat with --out /private/new-release instead of --plan. The generated application includes a Composer lock, a SQLite schema migration, HTTP routes and the frozen manifest. Follow its README to install dependencies, initialize a private NEXUS_PROJECT_DB and create fresh independent role tokens in NEXUS_PROJECT_GRANTS_FILE.",
       "For a relationship, declare a field with type uuid and references set to the parent resource name. This stores the parent record ID. A required reference must identify an existing record. A nullable reference may be omitted or set to null. Create the parent first. Clear or reassign child references before deleting a referenced parent.",
-      "Use record routes for related resources. Nested relationship queries, live upgrades of this CRUD database, UUID fields without a reference and fixed UUID row predicates are outside the supported profile.",
+      "Read a resource and up to three distinct outgoing references with POST /v1/projects/{id}/query. Select 1–32 readable fields for each resource. Set limit to 1–100, or omit it for 25. Each related object is keyed by the reference field under related. Full-text search and joins beyond one hop are outside this target.",
+      "If the response includes next_cursor, send the same query with that value in cursor using the same destination credential. The opaque cursor is local to the generated deployment, scoped to its frozen definition and role, and expires after 15 minutes. Start a new query if it expires. Each page uses current rows and grants. A consistent SQLite backup carries this installation's cursor key. A fresh initialization creates a new private key.",
+      "Initialize a fresh deployment. Upgrading an existing CRUD database, bare UUID fields and fixed UUID row predicates require separate support.",
       "Start the generated Laravel service locally, check /healthz, and verify one authorized write, its field projection and a second role’s visibility before routing application requests. Query parameters and operations supported by this target are documented in the generated README."
     ],
     "security": [
       "Keep the source editor credential on the export host. Serve only the generated public directory. Keep the owner-only grants file and SQLite database outside the release and web root.",
       "Apply child and parent role policies independently. A visible foreign key exposes the identifier. Reading parent fields requires access to the parent row and those fields. The database checks that a referenced ID exists. Seller or tenant ownership of that parent requires a separate authorization rule.",
+      "Joined reads require GET on the base resource and each included resource, plus permission to read the reference, selected fields and filter fields. A parent hidden by its row rule or include filter returns null while its visible child stays in the page. Missing GET permission on an included resource denies the request with HTTP 403.",
       "A successful report applies to the declared definition and stated API subset. Review runtime settings held outside the definition separately. Use a fresh deployment directory. Initializing from a definition creates an empty database."
     ],
     "requests": [
@@ -1883,6 +1886,14 @@
         "origin": "generated Laravel gateway",
         "credential": "target role bearer",
         "purpose": "Read only the records and fields granted to the role."
+      },
+      {
+        "method": "POST",
+        "path": "/v1/projects/{id}/query",
+        "origin": "generated Laravel gateway",
+        "credential": "target role bearer with GET on books and publishers",
+        "body": {"resource":"books","fields":["title"],"include":[{"via":"publisher_id","fields":["name"]}],"limit":25},
+        "purpose": "Return each visible book title and its permitted publisher name in one request."
       }
     ],
     "related": [

@@ -1,0 +1,30 @@
+{
+  "resources": [
+    {"name":"books","fields":[
+      {"name":"title","type":"text","required":true},
+      {"name":"copies","type":"integer"},
+      {"name":"seller","type":"text","required":true},
+      {"name":"publisher_id","type":"uuid","required":true,"references":"publishers"},
+      {"name":"distributor_id","type":"uuid","references":"publishers"},
+      {"name":"memo","type":"text","private":true}
+    ]},
+    {"name":"publishers","fields":[
+      {"name":"name","type":"text","required":true},
+      {"name":"listed","type":"boolean"},
+      {"name":"branch","type":"text"},
+      {"name":"office","type":"text","private":true}
+    ]}
+  ],
+  "policies":{
+    "catalog":{"publishers":{"methods":["GET","POST","PATCH"],"fields":["name","listed","branch"]}},
+    "east":{
+      "books":{"methods":["GET","POST"],"fields":["title","copies","publisher_id","distributor_id"],"match":{"seller":"east"}},
+      "publishers":{"methods":["GET"],"fields":["name","branch"],"match":{"listed":true}}
+    },
+    "west":{
+      "books":{"methods":["GET","POST"],"fields":["title","copies","publisher_id","distributor_id"],"match":{"seller":"west"}},
+      "publishers":{"methods":["GET"],"fields":["name","branch"],"match":{"listed":false}}
+    },
+    "limited":{"books":{"methods":["GET"],"fields":["title","publisher_id"],"match":{"seller":"east"}}}
+  }
+}

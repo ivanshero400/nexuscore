@@ -14,7 +14,7 @@ php artisan --version
 
 ## Initialize and grant access
 
-The following Bash commands create a private state directory for this deployment. Save the two absolute paths in your service configuration. All workers and restarts must use the same database and grant file. Run the initialization command once. For a release generated from `publisher-relations.json`, first enter `export NEXUS_DEMO_RELATIONS=1` in this shell. Leave the variable unset for the basic `publisher-project.json` example.
+The following Bash commands create a private state directory for this deployment. Save the two absolute paths in your service configuration. All workers and restarts must use the same database and grant file. Run the initialization command once. Select the walkthrough for your exported definition in this shell. For `publisher-relations.json`, run `export NEXUS_DEMO_RELATIONS=1`. For `publisher-joins.json`, run `export NEXUS_DEMO_RELATIONS=joins`. Leave the variable unset for the basic `publisher-project.json` example.
 
 ```bash
 umask 077
@@ -28,7 +28,7 @@ For a durable deployment, place `state` in persistent storage outside the releas
 
 ```bash
 roles=(east west)
-if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 ]]; then roles+=(catalog); fi
+if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 || ${NEXUS_DEMO_RELATIONS:-0} == joins ]]; then roles+=(catalog); fi
 php -r '
   $m = json_decode(file_get_contents("manifest.json"), true, 512, JSON_THROW_ON_ERROR);
   $grants = [];
@@ -46,7 +46,7 @@ php -r '
 
 ## Try the publisher example
 
-The basic fixture creates a book with a price and a publication flag. Relations mode first creates a shared publisher, links the book to its ID and verifies that deleting the publisher returns HTTP 409 with `constraint_conflict`.
+The basic fixture creates a book with a price and a publication flag. Both relation examples create a publisher and link a book to its ID. The relations walkthrough checks that deleting a referenced publisher returns HTTP 409 with `constraint_conflict`. The joins walkthrough reads the book with its publisher under the east seller’s grant.
 
 Continue in the same shell. This creates one book through the east seller's backend, reads it back, then checks the west seller's list. The service derives the seller column from the authenticated role. The terminal displays the projected book and the empty west list. Set `NEXUS_DEMO_PORT` to a free loopback port if needed. The block stops its temporary server when it finishes.
 
@@ -81,9 +81,11 @@ Continue in the same shell. This creates one book through the east seller's back
     php -r 'echo json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR)["id"];' "$1"
   }
   body='{"title":"Example","price":1200,"published":false}'
-  if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 ]]; then
+  if [[ ${NEXUS_DEMO_RELATIONS:-0} == 1 || ${NEXUS_DEMO_RELATIONS:-0} == joins ]]; then
     publishers="$origin/v1/projects/$project/data/publishers"
-    request catalog --fail-with-body --json '{"name":"Harbor Press"}' "$publishers" > "$state/publisher.json"
+    publisher_body='{"name":"Harbor Press"}'
+    if [[ $NEXUS_DEMO_RELATIONS == joins ]]; then publisher_body='{"name":"Harbor Press","listed":true}'; fi
+    request catalog --fail-with-body --json "$publisher_body" "$publishers" > "$state/publisher.json"
     publisher=$(record_id "$state/publisher.json")
     body=$(php -r 'echo json_encode(["title"=>"Coastal Atlas","publisher_id"=>$argv[1]], JSON_THROW_ON_ERROR);' "$publisher")
   fi
@@ -93,6 +95,14 @@ Continue in the same shell. This creates one book through the east seller's back
     status=$(request catalog --request DELETE --output "$state/delete.json" --write-out '%{http_code}' "$publishers/$publisher")
     [[ $status == 409 ]]
     php -r 'exit(json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR)["error"]["code"] === "constraint_conflict" ? 0 : 1);' "$state/delete.json"
+  elif [[ ${NEXUS_DEMO_RELATIONS:-0} == joins ]]; then
+    request east --fail-with-body --json '{"resource":"books","fields":["title"],"include":[{"via":"publisher_id","fields":["name"]}]}' "$origin/v1/projects/$project/query" > "$state/join.json"
+    php -r '
+      $page = json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+      $row = $page["items"][0];
+      if ($row["data"]["title"] !== "Coastal Atlas" || $row["related"]["publisher_id"] !== ["name" => "Harbor Press"]) { exit(1); }
+      echo json_encode($row, JSON_THROW_ON_ERROR), "\n";
+    ' "$state/join.json"
   fi
   request east --fail-with-body "$books/$id"
   printf '\n'
@@ -108,7 +118,26 @@ Inspect the fields under `profile.resources` in `manifest.json`. A field with `t
 
 With the `publisher-relations.json` fixture, relations mode includes the `catalog` grant. Using the `catalog` token, POST `{"name":"Harbor Press"}` to `/v1/projects/{id}/data/publishers`. Using the `east` token, POST `{"title":"Coastal Atlas","publisher_id":"<returned UUID>"}` to the books collection. Omit the optional distributor or clear it later with PATCH and `{"distributor_id":null}`. To read the name, use the publisher record route with that UUID and `?fields=name`. This fixture explicitly grants sellers that read on the shared publisher table.
 
-A role's permission to read a child reference exposes the parent ID. Reading parent fields takes a separate grant on the parent row. The reference constraint checks existence. It allows a client that can write the child to link a known parent ID independently of the parent's visibility. An application that requires both records to have the same seller needs a separate ownership check. This profile supports direct record operations. Nested joins, the native relationship-query route, bare UUID fields, fixed UUID row predicates and live upgrades of this database are outside its scope.
+A role's permission to read a child reference exposes the parent ID. Reading parent fields takes a separate grant on the parent row. The reference constraint checks existence. It allows a client that can write the child to link a known parent ID independently of the parent's visibility. An application that requires both records to have the same seller needs a separate ownership check. The export profile supports direct record operations and one-hop reads over declared references. Bare UUID fields, fixed UUID row predicates and live upgrades of this database are outside its scope.
+
+## Read a book and its publisher in one request
+
+After running the related-publisher walkthrough, send this JSON with the `east` token to `POST /v1/projects/{id}/query` as `application/json` while the service is running.
+
+```json
+{
+  "resource": "books",
+  "fields": ["title"],
+  "include": [{"via": "publisher_id", "fields": ["name"]}],
+  "limit": 25
+}
+```
+
+The sample result contains `data.title` and `related.publisher_id.name` within each item. GET permission is required on both resources. A role missing the parent GET grant receives HTTP 403. If a readable parent is hidden by its row rule or by the include's own filter, its entry in `related` is `null` and the visible book remains in the result. The same null is returned for an unset optional reference.
+
+Choose 1–32 readable fields per resource, up to three distinct outgoing references, and at most 16 filters per resource. The query accepts up to 100 base rows per page and defaults to 25. Use `eq` or `ne` on text or null. Integer, Boolean and UUID values also support `lt`, `lte`, `gt` and `gte`. PostgreSQL full-text search, text range comparisons and deeper joins are outside this profile. If the items exceed 8 MiB, reduce the requested fields or page limit after HTTP 413 `query_page_too_large`. When `next_cursor` is present, resend the same body with `cursor` set to that value. Use the same role credential. Cursors expire after 15 minutes, and each request sees the current data and grants.
+
+SQLite initialization creates a private per-installation cursor key. A consistent SQLite backup includes it. Review or rotate recovered grants before allowing traffic.
 
 ## Connect another backend
 

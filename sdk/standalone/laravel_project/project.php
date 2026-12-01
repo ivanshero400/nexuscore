@@ -25,30 +25,57 @@ function project_missing(): never
     throw new ProjectRequestError(404, 'not_found', 'The requested record was not found.');
 }
 
-// Both caller input and grant files are flat maps. Check decoded member names
-// before using the map, since PHP normally keeps the last of duplicate members.
-function project_flat_map(string $raw): array
+// Decode first so token counting can rely on valid JSON strings and delimiters.
+// Count keys across the whole tree to detect a duplicate at any nesting depth,
+// including two differently escaped spellings of the same name.
+function project_member_count(stdClass|array $node): int
 {
-    $decoded = json_decode($raw, false, 8, JSON_THROW_ON_ERROR);
+    $count = $node instanceof stdClass ? count(get_object_vars($node)) : 0;
+    foreach ($node as $value) {
+        if (is_array($value) || $value instanceof stdClass) {
+            $count += project_member_count($value);
+        }
+    }
+    return $count;
+}
+
+function project_json_object(string $raw, bool $query = false): stdClass
+{
+    $decoded = json_decode($raw, false, 16, JSON_THROW_ON_ERROR);
     if (!$decoded instanceof stdClass) {
         throw new UnexpectedValueException();
     }
-    $map = get_object_vars($decoded);
-    foreach ($map as $value) {
-        if (is_array($value) || is_object($value)) {
-            throw new UnexpectedValueException();
-        }
-    }
-    $pattern = '~"(?:[^"\\\\]++|\\\\.)*+"\s*(:)?~s';
+    $pattern = '~("(?:[^"\\\\]++|\\\\.)*+"|-?[0-9][0-9.eE+-]*|true|false|null)\s*(:)?~s';
     if (preg_match_all($pattern, $raw, $tokens, PREG_SET_ORDER) === false) {
         throw new UnexpectedValueException();
     }
     $count = 0;
+    $filterValue = false;
     foreach ($tokens as $token) {
-        $count += isset($token[1]) ? 1 : 0;
+        if (isset($token[2])) {
+            ++$count;
+            $filterValue = $query && json_decode($token[1], false, 2, JSON_THROW_ON_ERROR) === 'value';
+        } else {
+            // Native QueryFilter.Value limits the supplied JSON bytes, even for escaped text.
+            if ($filterValue && strlen($token[1]) > 8192) {
+                project_invalid('A filter value exceeds the query limit.');
+            }
+            $filterValue = false;
+        }
     }
-    if ($count !== count($map)) {
+    if ($count !== project_member_count($decoded)) {
         throw new UnexpectedValueException();
+    }
+    return $decoded;
+}
+
+function project_flat_map(string $raw): array
+{
+    $map = get_object_vars(project_json_object($raw));
+    foreach ($map as $value) {
+        if (is_array($value) || is_object($value)) {
+            throw new UnexpectedValueException();
+        }
     }
     return $map;
 }
@@ -299,13 +326,47 @@ function project_records(PDO $db, string $resource, stdClass $fields, stdClass $
     return $list ? '[' . implode(',', $rows) . ']' : $rows[0];
 }
 
+function project_query_page(PDO $db, stdClass $profile, string $role, string $digest, string $fingerprint,
+                            stdClass $body): string
+{
+    require_once __DIR__ . '/related.php';
+    require_once __DIR__ . '/query_cursor.php';
+    $cursor = $body->cursor ?? '';
+    $resource = $body->resource ?? '';
+    if (!is_string($cursor) || !is_string($resource)) {
+        throw new ProjectRequestError(400, 'invalid_request', 'Check the resource and cursor types.');
+    }
+    unset($body->cursor);
+    if (($body->limit ?? 0) === 0) {
+        $body->limit = 25;
+    }
+    try {
+        $binding = project_cursor_binding($fingerprint, $digest, $role, $body);
+    } catch (JsonException) {
+        project_invalid('Query values must be representable as JSON.');
+    }
+    $key = null;
+    $after = '';
+    if ($cursor !== '') {
+        $key = project_cursor_key($db);
+        $after = project_open_cursor($key, $binding, $cursor);
+    }
+    [$items, $anchor] = project_query($db, $profile, $role, $resource, $body, $after);
+    $out = '{"items":' . $items;
+    if ($anchor !== null) {
+        $next = project_seal_cursor($key ?? project_cursor_key($db), $binding, $anchor);
+        $out .= ',"next_cursor":' . json_encode($next, JSON_THROW_ON_ERROR);
+    }
+    return $out . '}';
+}
+
 function project_response(string $release, string $method, string $uri, string $auth, bool $unsupportedHeaders, string $raw): array
 {
     $headers = ['Content-Type' => 'application/json', 'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
     try {
         [$path, $query] = array_pad(explode('?', $uri, 2), 2, '');
         $health = $path === '/healthz';
-        if (!$health && !preg_match('#\A/v1/projects/([0-9a-f]{24})/data/([a-z][a-z0-9_]{0,47})(?:/([^/]+))?\z#', $path, $route)) {
+        if (!$health && !preg_match('#\A/v1/projects/([0-9a-f]{24})/(query|data/([a-z][a-z0-9_]{0,47})(?:/([^/]+))?)\z#', $path, $route)) {
             project_missing();
         }
         $manifest = file_get_contents($release . '/manifest.json', false, null, 0, (8 << 20) + 1);
@@ -317,14 +378,14 @@ function project_response(string $release, string $method, string $uri, string $
             throw new RuntimeException();
         }
         $grants = project_grants($release, $m->profile->policies);
-        $write = $method !== 'GET';
+        $joined = !$health && $route[2] === 'query';
+        $write = !$joined && $method !== 'GET';
         if ($health) {
             if ($method !== 'GET' || $query !== '' || $raw !== '') {
                 project_invalid('Use GET /healthz without parameters.');
             }
         } else {
-            [, $project, $resource] = $route;
-            $id = $route[3] ?? null;
+            $project = $route[1];
             if ($project !== $m->project_id) {
                 project_denied();
             }
@@ -336,42 +397,68 @@ function project_response(string $release, string $method, string $uri, string $
             if ($role === null) {
                 project_denied();
             }
-            $grant = $m->profile->policies->$role->$resource ?? null;
-            if (!$grant || !in_array($method, $grant->methods, true)) {
-                project_denied();
-            }
-            if (($method === 'POST' && $id !== null) || (in_array($method, ['PATCH', 'DELETE'], true) && $id === null)) {
-                project_invalid('Select the correct record or collection endpoint.');
-            }
-            if ($id !== null) {
-                $id = project_uuid($id);
+            if (!$joined) {
+                $resource = $route[3];
+                $id = $route[4] ?? null;
+                $grant = $m->profile->policies->$role->$resource ?? null;
+                if (!$grant || !in_array($method, $grant->methods, true)) {
+                    project_denied();
+                }
+                if (($method === 'POST' && $id !== null) || (in_array($method, ['PATCH', 'DELETE'], true) && $id === null)) {
+                    project_invalid('Select the correct record or collection endpoint.');
+                }
+                if ($id !== null) {
+                    $id = project_uuid($id);
+                }
             }
             if ($unsupportedHeaders) {
                 project_invalid('Idempotency, conditional requests, ranges and method overrides are unsupported.');
             }
-            $body = [];
-            if ($method === 'POST' || $method === 'PATCH') {
-                try {
-                    $body = project_flat_map($raw);
-                } catch (JsonException | UnexpectedValueException) {
-                    project_invalid('Supply a JSON object containing unique scalar fields.');
+            if ($joined) {
+                if ($method !== 'POST') {
+                    $headers['Allow'] = 'POST';
+                    throw new ProjectRequestError(405, 'method_not_allowed', 'Use POST for a relationship query.');
                 }
-            } elseif ($raw !== '') {
-                project_invalid('This endpoint does not accept a body.');
+                if ($query !== '') {
+                    project_invalid('Supply query parameters in the JSON body.');
+                }
+                try {
+                    $queryBody = project_json_object($raw, true);
+                } catch (JsonException | UnexpectedValueException) {
+                    throw new ProjectRequestError(400, 'invalid_request', 'Supply a JSON object with distinct keys.');
+                }
+            } else {
+                $body = [];
+                if ($method === 'POST' || $method === 'PATCH') {
+                    try {
+                        $body = project_flat_map($raw);
+                    } catch (JsonException | UnexpectedValueException) {
+                        project_invalid('Supply a JSON object containing unique scalar fields.');
+                    }
+                } elseif ($raw !== '') {
+                    project_invalid('This endpoint does not accept a body.');
+                }
             }
         }
         $db = project_database($release);
         $db->exec($write ? 'BEGIN IMMEDIATE' : 'BEGIN');
         try {
             $identity = $db->query('SELECT project_id,definition_version,definition_digest,manifest_sha256 FROM nexus_project WHERE singleton=1')->fetchAll(PDO::FETCH_NUM);
-            if ($identity !== [[$m->project_id, $m->definition_version, $m->definition_digest, hash('sha256', $manifest)]]) {
+            $fingerprint = hash('sha256', $manifest);
+            if ($identity !== [[$m->project_id, $m->definition_version, $m->definition_digest, $fingerprint]]) {
                 throw new RuntimeException();
             }
             if (!$health && (project_grants($release, $m->profile->policies)[$digest] ?? null) !== $role) {
                 project_denied();
             }
-            $out = $health ? '{"status":"ok"}' : project_records($db, $resource, $m->profile->resources->$resource->fields,
-                $grant, $method, $id, $query, $body);
+            if ($health) {
+                $out = '{"status":"ok"}';
+            } elseif ($joined) {
+                $out = project_query_page($db, $m->profile, $role, $digest, $fingerprint, $queryBody);
+            } else {
+                $out = project_records($db, $resource, $m->profile->resources->$resource->fields,
+                    $grant, $method, $id, $query, $body);
+            }
             $db->exec('COMMIT');
         } catch (Throwable $error) {
             $db->exec('ROLLBACK');

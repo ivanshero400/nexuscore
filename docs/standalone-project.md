@@ -23,7 +23,7 @@ Read the machine-readable preflight result. It includes `supported`, an inventor
 |---|---|
 | Storage | Each declared resource gets its own SQLite table. Supported field types are text/string, integer/int/bigint and boolean/bool, plus UUID foreign keys to another declared resource ID or the same resource ID. Fields can be required or private. The generated SQL migration initializes a fresh database. |
 | Authorization | Named service roles, explicit per-resource GET/POST/PATCH/DELETE grants, permitted fields and fixed non-null text, integer or Boolean row matches. Access requires a matching role credential issued by the generated service's operator. |
-| API | List, create, read, patch and delete records through the generated Laravel router. Field projection and bounded list pagination use the granted fields. |
+| API | Record CRUD and a read-only query endpoint for projecting base rows and their direct references. Grants apply separately to each resource. |
 | Declarations beyond this profile | Bare UUID fields, fixed UUID row matches, user-declared indexes or uniqueness, resource ownership, assigned-user sessions, custom functions, workflows, triggers and schedules require additional target support. The preflight reports affected declarations and blocks generation. |
 | State outside the frozen definition | Records, files, user accounts, passwords, service keys, provider settings, secrets and payment state belong to their own stores. The exported service starts with fresh state. Configure per-client rate limits, operational quotas and audit collection for the new deployment. Inspect those dependencies before planning a cutover of an existing site. |
 
@@ -56,7 +56,30 @@ The related-publisher example gives the `catalog` service CRUD access to a share
 
 The database enforces the existence of referenced rows. Every GET of a parent or child runs that resource's own row and field policy. A visible ID alone gives no permission to read the parent. A writer with a known parent ID may link to it even if their role cannot read it. Use shared parent resources for this pattern. A requirement such as “a book may reference only this seller’s private publishers” needs an authorization check covering both records. This export profile cannot enforce that rule.
 
-Use individual CRUD requests for parent and child records. Nested joins and the native relationship-query route are outside this target. Provisioning initializes a fresh SQLite database. Changing the definition of an installed CRUD service requires a separate migration.
+## Query books and their publishers
+
+Send the following JSON as `POST /v1/projects/{id}/query` on the generated service with the `east` bearer and `Content-Type: application/json`. After creating the sample book and publisher above, the response contains their two requested fields.
+
+```json
+{
+  "resource": "books",
+  "fields": ["title"],
+  "include": [{"via": "publisher_id", "fields": ["name"]}],
+  "limit": 25
+}
+```
+
+```json
+{"items":[{"data":{"title":"Coastal Atlas"},"related":{"publisher_id":{"name":"Harbor Press"}}}]}
+```
+
+Select 1–32 readable fields for the base resource and each included parent. Each `via` must be a distinct, readable outgoing UUID reference on the base resource. A query can include up to three such references, one hop from each base row. Its role needs GET on the base resource and on each included resource. Omitting a parent's GET permission causes HTTP 403 for the entire query. A missing optional reference, a parent outside its grant's row predicate, or a parent excluded by an include filter yields `null` at that reference. The base row still appears if it meets its own predicates.
+
+Place `where` on the base resource or on an include. For example, `"where":[{"field":"name","op":"eq","value":"Harbor Press"}]` inside the publisher include selects that name. Use readable fields for all filters. Each resource accepts up to 16 filters. Use `eq` or `ne` on text or null. Integer, Boolean and UUID values also support `lt`, `lte`, `gt` and `gte`. Text ranges, PostgreSQL full-text `search` and joins beyond one hop are outside this deployment profile. If the encoded items exceed 8 MiB, HTTP 413 `query_page_too_large` asks the caller to reduce the limit or projection.
+
+Specify a page limit from 1 to 100, or omit it to receive up to 25 rows. Pages follow ascending base record ID. If `next_cursor` is present, repeat the same request with `cursor` set to that value. Keep the same destination credential, role, frozen definition, query and limit. The cursor expires after 15 minutes. A continuation evaluates current rows and grants. For a consistent multi-page view, keep the queried data stable during traversal.
+
+A new installation generates its own private cursor key during SQLite initialization. A consistent database backup carries that installation's key. Restoring a backup can therefore retain valid, unexpired continuations if their credentials and query still match. Review the current grants before serving the restored database and issue fresh credentials when revocation is required. Upgrading an existing CRUD database to a different definition or format requires a separate migration.
 
 ## Verify the boundary
 

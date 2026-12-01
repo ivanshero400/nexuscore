@@ -11,7 +11,7 @@ Freeze the desired project revision. For a new Laravel service, run the project 
 
 | Target | What the generated application runs |
 |---|---|
-| Laravel | A fresh, writable multi-resource backend with UUID foreign keys, named service roles, field projections and fixed row predicates. Separate profiles support read-only catalogs and stock reservations with durable receipts. [Full-definition CRUD export](docs/standalone-project.md) · [Catalog](docs/standalone-catalog.md) · [Reservations and upgrades](docs/standalone-inventory.md) |
+| Laravel | A fresh, writable multi-resource backend with UUID foreign keys, paginated one-hop relationship reads, named service roles, field projections and fixed row predicates. Separate profiles support read-only catalogs and stock reservations with durable receipts. [Full-definition CRUD export](docs/standalone-project.md) · [Catalog](docs/standalone-catalog.md) · [Reservations and upgrades](docs/standalone-inventory.md) |
 | Plain PHP | A read-only catalog containing the fields and records authorized at capture. [Catalog](docs/standalone-catalog.md) |
 | Python / Flask | A read-only catalog, or a service running selected frozen integer expression functions such as a price calculation. [Catalog](docs/standalone-catalog.md) · [Functions](docs/standalone-flask.md) |
 

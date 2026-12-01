@@ -814,3 +814,18 @@ python3 -B tests/run_laravel_relation_recovery.py --core .nexus/project-core "${
 ```
 
 Choose a fresh directory for the example. The first fixture compares native and detached record responses. The second tests deletion within cycles and independent parent permissions. The third races two real PHP HTTP processes, restores a SQLite backup to a new file, then verifies every record and the new credentials through the restored service. In the generated example, set `NEXUS_DEMO_RELATIONS=1` before following its README to run the publisher/book walkthrough.
+
+### Scoped relationship reads in generated Laravel projects
+
+Use the prerequisites and `php_args` array from the full-definition CRUD instructions above. Each command creates a private source database, exports a project and runs Laravel locally with fresh credentials. Choose a new path for the generated example.
+
+```bash
+python3 -B tests/run_laravel_joined_reads.py --core .nexus/project-core "${php_args[@]}" \
+  --example-out .nexus/publisher-joins --output .nexus/joins-http.json
+python3 -B tests/run_laravel_join_recovery.py --core .nexus/project-core "${php_args[@]}" \
+  --output .nexus/joins-restore.json
+python3 -B tests/run_laravel_join_size.py --core .nexus/project-core "${php_args[@]}" \
+  --output .nexus/joins-size.json
+```
+
+The HTTP comparison checks the same queries against PostgreSQL and the independent SQLite application. The recovery test interrupts a Laravel process after the first page, restores a SQLite backup to a separate file, and checks credential and installation boundaries. The size test varies the limit and field projection over the same 71 books. On Linux it samples the server process's peak resident memory. [Request and limits](../docs/standalone-project.md) · [Recorded local results](../reports/laravel-joined-reads.json)

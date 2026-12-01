@@ -1,0 +1,573 @@
+{
+  "status": "passed",
+  "native_and_detached_http": {
+    "status": "passed",
+    "core_sha256": "4d5c53c5d28e45e341a2fa8219fa1b4f893af59f70a0a6859a312ea980c7e4a5",
+    "definition_digest": "7853b9a51e5f9152508bc401310d229253bff28b483669ceb52338955130c475",
+    "spec_file_sha256": "7cc2082f2780d03facf01ac8623b94f6bb7ccbf09aed71022e92f1178f9b88a0",
+    "native_source_and_database_removed": true,
+    "separate_laravel_process_resumed_cursor": true,
+    "query_calls_per_backend": 34,
+    "after_restart": 5,
+    "normalized_outcomes": {
+      "east_single_hop": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Coast Press"
+            }
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        }
+      ],
+      "west_single_hop": [
+        {
+          "data": {
+            "title": "Index"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Inland Press"
+            },
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Notes"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Inland Press"
+            }
+          }
+        }
+      ],
+      "limited_base_only": [
+        {
+          "data": {
+            "title": "Atlas"
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          }
+        }
+      ],
+      "default_operator": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        }
+      ],
+      "int_range": [
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Coast Press"
+            }
+          }
+        }
+      ],
+      "null_filter": [
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        }
+      ],
+      "independent_parent_filter": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Coast Press"
+            }
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": null
+          }
+        }
+      ],
+      "all_null_parent_projection": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": {
+              "branch": null
+            }
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": {
+              "branch": null
+            }
+          }
+        }
+      ],
+      "unknown_query_key": [
+        400,
+        "invalid_request"
+      ],
+      "object_where_include_array_required": [
+        400,
+        "invalid_request"
+      ],
+      "wrong_filter_op_type": [
+        400,
+        "invalid_request"
+      ],
+      "no_parent_read": [
+        403,
+        "forbidden"
+      ],
+      "no_base_read": [
+        403,
+        "forbidden"
+      ],
+      "base_private_field": [
+        400,
+        "invalid_input"
+      ],
+      "parent_private_field": [
+        400,
+        "invalid_input"
+      ],
+      "private_parent_filter": [
+        400,
+        "invalid_input"
+      ],
+      "hidden_parent_predicate_field": [
+        400,
+        "invalid_input"
+      ],
+      "hidden_seller_filter": [
+        400,
+        "invalid_input"
+      ],
+      "ungranted_reference": [
+        400,
+        "invalid_input"
+      ],
+      "repeated_include": [
+        400,
+        "invalid_input"
+      ],
+      "nonreference_include": [
+        400,
+        "invalid_input"
+      ],
+      "invalid_limit": [
+        400,
+        "invalid_input"
+      ],
+      "repeated_projection": [
+        400,
+        "invalid_input"
+      ],
+      "null_inequality": [
+        400,
+        "invalid_input"
+      ],
+      "integer_type_confusion": [
+        400,
+        "invalid_input"
+      ],
+      "cursor_wrong_role": [
+        400,
+        "invalid_cursor"
+      ],
+      "cursor_new_limit": [
+        400,
+        "invalid_cursor"
+      ],
+      "cursor_new_fields": [
+        400,
+        "invalid_cursor"
+      ],
+      "complete_cursor_traversal": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Coast Press"
+            }
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        }
+      ],
+      "after_restart_east": [
+        {
+          "data": {
+            "title": "Atlas"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Beacon"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Coast Press"
+            }
+          }
+        },
+        {
+          "data": {
+            "title": "Map"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Coast Press"
+            },
+            "distributor_id": null
+          }
+        }
+      ],
+      "after_restart_west": [
+        {
+          "data": {
+            "title": "Index"
+          },
+          "related": {
+            "publisher_id": {
+              "name": "Inland Press"
+            },
+            "distributor_id": null
+          }
+        },
+        {
+          "data": {
+            "title": "Notes"
+          },
+          "related": {
+            "publisher_id": null,
+            "distributor_id": {
+              "name": "Inland Press"
+            }
+          }
+        }
+      ],
+      "after_restart_parent_denied": [
+        403,
+        "forbidden"
+      ]
+    },
+    "generated_file_sha256": {
+      "README.md": "09126af5d8b4fec5e8a16e250e32888d314d282c32cf99e9d626e61ec315b13a",
+      "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161",
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "bin/init-project.php": "b4dbd442d32afdf20b43129a3927441a9140b486606677f3039552996de4448d",
+      "bootstrap/app.php": "5e6a9c129fd8048833000aa865ad6a4d2c63c740902aa5a504838921ea55b925",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "composer.json": "69fb71329c9744cc9bce7ec17cfca75091fa769945b73c96edf5e4def15f8619",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "database/migrations/001_initial.sql": "fde2693364b8d4eae525b3f7099434ee2e4f1fea0c98579921439f5cd4b8bc1d",
+      "manifest.json": "8f8f73dc0967d1f1854300a18434aa3deb744a84089c99eb4ca4e7ad232905f7",
+      "project.php": "cf39a3c7a8e2a3566ccaf1398e60026477b0dbc31b72152bdd14359ab5a2f530",
+      "public/index.php": "1760c0c1755b86574c007c780ac2524ead36a8915b90a7e96052344f885c55bb",
+      "query_cursor.php": "7ca0f7208fccabb99b15e16650303bfb3241345617f185f80d59e4af53af610b",
+      "related.php": "416c0427256ca5a230e8e08876a4889813e3a647eadfcb082b295a9b8dd10c96",
+      "routes/project.php": "c05f83f7430bfcf96b8a95cc67702eae601e773974a2327a92d7b5ff23221862"
+    },
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "project_controller_registered": true,
+      "composer_network_disabled": true
+    }
+  },
+  "cursor_recovery": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:06:22.943446+00:00",
+    "core_sha256": "4d5c53c5d28e45e341a2fa8219fa1b4f893af59f70a0a6859a312ea980c7e4a5",
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "project_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "source_definition_digest": "1a42203a070ad6dad09c05b02a2a36c079dd6573a2ba6aecba48280140a6f823",
+    "books": 5,
+    "page_sizes": [
+      2,
+      2,
+      1
+    ],
+    "restart_read_current_parent": true,
+    "backup_read_snapshot_parent": true,
+    "other_role": "invalid_cursor",
+    "same_token_reassigned_role": "invalid_cursor",
+    "revoked_grant": "forbidden",
+    "replacement_grant": "invalid_cursor",
+    "independent_database_with_same_manifest_and_grants": "invalid_cursor",
+    "foreign_key_violations": 0
+  },
+  "page_size": {
+    "status": "passed",
+    "completed_utc": "2026-12-01T23:06:14.916319+00:00",
+    "core_sha256": "4d5c53c5d28e45e341a2fa8219fa1b4f893af59f70a0a6859a312ea980c7e4a5",
+    "definition_digest": "1a42203a070ad6dad09c05b02a2a36c079dd6573a2ba6aecba48280140a6f823",
+    "framework": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "project_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "book_count": 71,
+    "publisher_name_bytes": 60000,
+    "projected_parent_names_per_book": 2,
+    "native": {
+      "rejected_page_limit": 70,
+      "http": 413,
+      "code": "query_page_too_large",
+      "error_wire_bytes": 111,
+      "accepted_page_limit": 69,
+      "first_page_wire_bytes": 8288612,
+      "continued_page_rows": 2,
+      "continued_page_wire_bytes": 240258,
+      "narrow_projection_rows": 71,
+      "narrow_projection_wire_bytes": 13573,
+      "process_peak_rss_bytes_before": 20455424,
+      "process_peak_rss_bytes_after_rejection": 32251904,
+      "process_peak_rss_bytes_after_accepted_pages": 47140864
+    },
+    "detached": {
+      "rejected_page_limit": 70,
+      "http": 413,
+      "code": "query_page_too_large",
+      "error_wire_bytes": 99,
+      "accepted_page_limit": 69,
+      "first_page_wire_bytes": 8288611,
+      "continued_page_rows": 2,
+      "continued_page_wire_bytes": 240257,
+      "narrow_projection_rows": 71,
+      "narrow_projection_wire_bytes": 13572,
+      "process_peak_rss_bytes_before": 33878016,
+      "process_peak_rss_bytes_after_rejection": 42627072,
+      "process_peak_rss_bytes_after_accepted_pages": 61763584
+    }
+  },
+  "route_behavior": {
+    "status": "passed",
+    "framework": "Laravel Framework 13.44.1",
+    "concurrent_immediate_writer_allows_read": true,
+    "cases": {
+      "nested_duplicate": 400,
+      "valid_value_with_key_text": 200,
+      "filter_raw_limit": 400,
+      "unknown_member": 400,
+      "bad_cursor_type": 400,
+      "wrong_method": 405
+    }
+  },
+  "preview": {
+    "status": "passed",
+    "healthy_loopback": true,
+    "core_container_replaced": true,
+    "database_container_retained": true,
+    "verified_guide": "standalone-laravel-project",
+    "read_only_mcp_matches_http": true,
+    "prior_store_schema_and_product_digests_retained": true,
+    "image": "sha256:d231e9bad00d92057386410a88fe4de82a7461978ac315f606fd950c3830733c"
+  },
+  "regressions": {
+    "scalar_crud_http_cases": 28,
+    "direct_reference_http_cases": 51,
+    "go_postgresql_tests_and_subtests_passed": 324,
+    "go_race_packages_passed": 8,
+    "go_vet_passed": true,
+    "go_modules_verified": true,
+    "standalone_python_tests_passed": 105,
+    "mcp_protocol_tests_passed": 4,
+    "recovery_harness_tests_passed": 13
+  },
+  "scope": {
+    "backend": "Laravel 13 on SQLite, freshly initialized with private state",
+    "outgoing_references_per_query": 3,
+    "maximum_join_depth": 1,
+    "target_item_array_budget_bytes": 8388608,
+    "cursor_lifetime_seconds": 900,
+    "excluded": [
+      "text range comparisons",
+      "full-text search",
+      "live CRUD database upgrades",
+      "multi-resource write transactions in the general export"
+    ]
+  },
+  "generated_archive": {
+    "sha256": "b8490f1c8e84992f3cc8c01eaf84cce12299658a34e8f4b4788b2b888158021b",
+    "file_sha256": {
+      "README.md": "09126af5d8b4fec5e8a16e250e32888d314d282c32cf99e9d626e61ec315b13a",
+      "app/Http/Controllers/ProjectController.php": "149bdd1b0e04863aee1cf12b2477ee8cc1cfea6d5a77c2647fdf13dc3b1a4161",
+      "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+      "bin/init-project.php": "b4dbd442d32afdf20b43129a3927441a9140b486606677f3039552996de4448d",
+      "bootstrap/app.php": "5e6a9c129fd8048833000aa865ad6a4d2c63c740902aa5a504838921ea55b925",
+      "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+      "composer.json": "69fb71329c9744cc9bce7ec17cfca75091fa769945b73c96edf5e4def15f8619",
+      "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+      "database/migrations/001_initial.sql": "fde2693364b8d4eae525b3f7099434ee2e4f1fea0c98579921439f5cd4b8bc1d",
+      "manifest.json": "8f8f73dc0967d1f1854300a18434aa3deb744a84089c99eb4ca4e7ad232905f7",
+      "project.php": "cf39a3c7a8e2a3566ccaf1398e60026477b0dbc31b72152bdd14359ab5a2f530",
+      "public/index.php": "1760c0c1755b86574c007c780ac2524ead36a8915b90a7e96052344f885c55bb",
+      "query_cursor.php": "7ca0f7208fccabb99b15e16650303bfb3241345617f185f80d59e4af53af610b",
+      "related.php": "416c0427256ca5a230e8e08876a4889813e3a647eadfcb082b295a9b8dd10c96",
+      "routes/project.php": "c05f83f7430bfcf96b8a95cc67702eae601e773974a2327a92d7b5ff23221862"
+    },
+    "tested_from_zip": true,
+    "readme_blocks_run": 4,
+    "composer_offline": true,
+    "preserved_directories": [
+      "app",
+      "app/Http",
+      "app/Http/Controllers",
+      "bin",
+      "bootstrap",
+      "bootstrap/cache",
+      "config",
+      "database",
+      "database/migrations",
+      "public",
+      "resources",
+      "resources/views",
+      "routes",
+      "storage",
+      "storage/framework",
+      "storage/framework/cache",
+      "storage/framework/cache/data",
+      "storage/framework/sessions",
+      "storage/framework/views",
+      "storage/logs"
+    ],
+    "artisan_executable": true,
+    "returned_east_projection": {
+      "data": {
+        "title": "Coastal Atlas"
+      },
+      "related": {
+        "publisher_id": {
+          "name": "Harbor Press"
+        }
+      }
+    },
+    "west_books": [],
+    "stored_link_checked": true,
+    "foreign_key_check": [],
+    "integrity_check": "ok",
+    "canonical_acceptance_sha256": "a5789b5cfc91d2c30883a4e2dc7f6036a6eb812a6f1177534c242a00c79eda11"
+  }
+}

@@ -21,7 +21,7 @@ from project_schema import render_schema
 
 MAX_MANIFEST_BYTES = 8 << 20  # Same bound as the generated HTTP runtime.
 TEMPLATES = Path(__file__).with_name("laravel_project")
-PROJECT_FILES = ("README.md", "project.php", "bootstrap/app.php", "public/index.php", "routes/project.php",
+PROJECT_FILES = ("README.md", "project.php", "related.php", "query_cursor.php", "bootstrap/app.php", "public/index.php", "routes/project.php",
                  "app/Http/Controllers/ProjectController.php", "bin/init-project.php")
 
 

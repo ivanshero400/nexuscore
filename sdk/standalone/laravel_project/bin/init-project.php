@@ -107,11 +107,14 @@ function projectPublish(string $dir, string $prefix, string $target, stdClass $m
         $db->exec($sql);
         $insert = $db->prepare('INSERT INTO nexus_project(singleton, project_id, definition_version, definition_digest, manifest_sha256) VALUES(1,?,?,?,?)');
         $insert->execute([$manifest->project_id, $manifest->definition_version, $manifest->definition_digest, $fingerprint]);
+        $secret = $db->prepare('INSERT INTO nexus_query_cursor(singleton, key) VALUES(1,?)');
+        $secret->bindValue(1, random_bytes(32), PDO::PARAM_LOB);
+        $secret->execute();
         $db->commit();
         if ($db->query('PRAGMA integrity_check(1)')->fetchColumn() !== 'ok') {
             throw new DomainException('The new database failed its integrity check.');
         }
-        unset($insert, $db);
+        unset($secret, $insert, $db);
         if (!fsync($file) || !link($temp, $target)) {
             throw new DomainException('The new database could not be published at the chosen path.');
         }

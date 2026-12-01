@@ -21,6 +21,9 @@ def render_schema(manifest):
     definition_version INTEGER NOT NULL CHECK (definition_version > 0),
     definition_digest TEXT NOT NULL,
     manifest_sha256 TEXT NOT NULL
+) STRICT, WITHOUT ROWID;""", """CREATE TABLE nexus_query_cursor (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    key BLOB NOT NULL CHECK (length(key) = 32)
 ) STRICT, WITHOUT ROWID;"""]
     resources = manifest["profile"]["resources"]
     for resource, definition in sorted(resources.items()):
