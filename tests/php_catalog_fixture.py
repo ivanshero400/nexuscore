@@ -67,7 +67,7 @@ def export_target(target, origin, project_id, source_keys, directory, *, resourc
     verify(directory.exists() == success, f"Unexpected {target} catalog output directory")
 
 
-def install_laravel(php, composer, directory, home, *, inventory=False):
+def install_laravel(php, composer, directory, home, *, inventory=False, project=False):
     """Install the generated lock into a disposable runtime copy; reuse a private Composer cache when supplied."""
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     env = {**clean_env(), "COMPOSER_HOME": str(home), "COMPOSER_NO_INTERACTION": "1"}
@@ -85,12 +85,18 @@ def install_laravel(php, composer, directory, home, *, inventory=False):
     verify(version.startswith("Laravel Framework "), "Laravel framework did not boot from the generated application")
     routes = json.loads(subprocess.check_output([php, "artisan", "route:list", "--json", "--except-vendor"],
                                                cwd=directory, env=env, timeout=20))
-    name, controller, verb = ("inventory.reserve", "InventoryController", "POST") if inventory else (
-        "catalog.records", "CatalogController", "GET")
-    verify(any(route["name"] == name and controller in route["action"] and verb in route["method"].split("|")
-               for route in routes), "Laravel HTTP router did not register the generated controller")
-    return {"framework": version, "locked_composer_sha256": digest,
-            ("inventory_controller_registered" if inventory else "catalog_controller_registered"): True,
+    if project:
+        verify(any("ProjectController" in route["action"] and "GET" in route["method"].split("|")
+                   and "/data/" in route["uri"] for route in routes),
+               "Laravel HTTP router did not register the generated project data controller")
+        registered = "project_controller_registered"
+    else:
+        name, controller, verb = ("inventory.reserve", "InventoryController", "POST") if inventory else (
+            "catalog.records", "CatalogController", "GET")
+        verify(any(route["name"] == name and controller in route["action"] and verb in route["method"].split("|")
+                   for route in routes), "Laravel HTTP router did not register the generated controller")
+        registered = "inventory_controller_registered" if inventory else "catalog_controller_registered"
+    return {"framework": version, "locked_composer_sha256": digest, registered: True,
             "composer_network_disabled": env.get("COMPOSER_DISABLE_NETWORK") == "1"}
 
 

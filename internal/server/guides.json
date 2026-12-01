@@ -742,7 +742,8 @@
       "permissions",
       "account-roles",
       "standalone-flask",
-      "standalone-inventory"
+      "standalone-inventory",
+      "standalone-laravel-project"
     ]
   },
   "standalone-flask": {
@@ -1852,6 +1853,39 @@
       "write-fence",
       "standalone-ledger-migration",
       "backup-recovery"
+    ]
+  },
+  "standalone-laravel-project": {
+    "title": "Generate an independent Laravel CRUD backend from a frozen definition",
+    "setup": [
+      "Use a project editor credential on a trusted operator host. Run python3 sdk/standalone/export_project.py --url <origin> --project-id <id> --plan with NEXUS_PROJECT_KEY in the environment. The plan inventories declared resources, fields, named role grants and other definition modules.",
+      "This target starts a new deployment with empty tables. It compiles supported text, integer and boolean resource fields, required/private fields and named service-role grants for CRUD, field projection and fixed equality conditions. Unsupported definitions return a structured report with paths to blockers. Accounts, source rows, payment configuration, files, provider credentials and dashboard screens have separate lifecycles.",
+      "After a supported plan, repeat with --out /private/new-release instead of --plan. The generated application includes a Composer lock, a SQLite schema migration, HTTP routes and the frozen manifest. Follow its README to install dependencies, initialize a private NEXUS_PROJECT_DB and create fresh independent role tokens in NEXUS_PROJECT_GRANTS_FILE.",
+      "Start the generated Laravel service locally, check /healthz, and verify one authorized write, its field projection and a second role’s visibility before routing application requests. Query parameters and operations supported by this target are documented in the generated README."
+    ],
+    "security": [
+      "Keep the source editor credential on the export host. Serve only the generated public directory. Keep the owner-only grants file and SQLite database outside the release and web root.",
+      "A successful report applies to the declared definition and stated API subset. Review runtime settings held outside the definition separately. Use a fresh deployment directory. Initializing from a definition creates an empty database."
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/schema",
+        "credential": "project editor",
+        "purpose": "Read the full frozen definition, version and digest."
+      },
+      {
+        "method": "GET",
+        "path": "/v1/projects/{id}/data/{resource}",
+        "origin": "generated Laravel gateway",
+        "credential": "target role bearer",
+        "purpose": "Read only the records and fields granted to the role."
+      }
+    ],
+    "related": [
+      "permissions",
+      "standalone-catalog",
+      "standalone-inventory"
     ]
   }
 }

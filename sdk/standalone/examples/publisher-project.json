@@ -1,0 +1,25 @@
+{
+  "resources": [
+    {"name":"books","fields":[
+      {"name":"title","type":"text","required":true},
+      {"name":"price","type":"integer","required":true},
+      {"name":"published","type":"boolean"},
+      {"name":"seller","type":"text","required":true},
+      {"name":"note","type":"text","private":true}
+    ]},
+    {"name":"publishers","fields":[
+      {"name":"name","type":"text","required":true},
+      {"name":"seller","type":"text","required":true}
+    ]}
+  ],
+  "policies": {
+    "east":{
+      "books":{"methods":["GET","POST","PATCH","DELETE"],"fields":["title","price","published"],"match":{"seller":"east"}},
+      "publishers":{"methods":["GET","POST"],"fields":["name"],"match":{"seller":"east"}}
+    },
+    "west":{
+      "books":{"methods":["GET","POST","PATCH","DELETE"],"fields":["title","price","published"],"match":{"seller":"west"}},
+      "publishers":{"methods":["GET"],"fields":["name"],"match":{"seller":"west"}}
+    }
+  }
+}

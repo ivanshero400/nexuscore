@@ -715,3 +715,23 @@ The native API refused four new purchases during rollout. A lost release acknowl
 Native request replay is tied to schema version. Resolve uncertain native purchases before advancing the definition, or look up the original authorized reservation afterwards. The detached Laravel receipt history supports replay across the verified migrations. End-user accounts, external payment lifecycles and administration screens remain separate work for a whole-project compiler.
 
 [Guarded HTTP and restore evidence](guarded-ledger-update.json) · [Run the example](../docs/standalone-inventory.md) · [Arabic guide](../docs/install-ar.md)
+
+## Full-definition Laravel CRUD export
+
+A frozen publisher definition generated a standalone Laravel 13.44.1 application with two native SQLite tables, seven fields and four grants across two seller roles. Its committed example starts with an empty database. The public source API and the generated HTTP API agreed on 28 cases, including edits, deletion, signed 64-bit integers, row boundaries and private fields. The target ran with the source process and PostgreSQL removed. The download contains the same 14 files used in the comparison. The packaged README was run from an extracted copy with offline Composer, two newly issued server credentials and SQLite integrity verification.
+
+A larger frozen ebook marketplace passed its six-account purchase exercise on NexusCore. Its Laravel preflight returned 50 blocking declarations across seven resources, including all 11 workflows. Plan and export returned the same report and created no partial application. Four simultaneous publishers exporting the supported definition to one new directory produced one complete release. In two independent installations with identical definitions, binding the wrong project's database failed the health check. Changing a grant while a write waited for a SQLite lock denied the pending write, both on credential rotation and on role reassignment.
+
+Two local runs used PHP 8.4.27, SQLite 3.46.1, one Nginx worker and two PHP-FPM workers. Each stage offered concurrent scoped creates and reads for three seconds. Throughput includes the drain time for dispatched requests.
+
+| Offered requests/s | Valid responses/s, run 1 / run 2 | Arrivals dropped before dispatch, run 1 / run 2 | P95 from dispatch, ms, run 1 / run 2 |
+|---:|---:|---:|---:|
+| 100 | 100 / 100 | 0 / 0 | 214.0 / 8.7 |
+| 500 | 425.9 / 497.3 | 176 / 5 | 52.6 / 31.4 |
+| 1,000 | 361.0 / 512.1 | 1,885 / 1,416 | 59.6 / 39.2 |
+
+All 6,118 dispatched requests across the two runs returned the expected content. Both installations reconciled every acknowledged insert by seller after an FPM restart. Results include client saturation and variation on a shared host. The JSON includes P50/P95/P99, CPU, RSS, dispatch counts and database totals per run.
+
+The database-backed Go suite passed 323 tests and subtests. Eight packages passed the race detector. Go vet, module verification, 95 standalone Python tests, 13 harness tests, four MCP tests and seven TypeScript tests passed. The prior Laravel reservation exporter passed its independent HTTP exercise. The updated loopback preview retained the same database, schema and product and served matching project-export instructions over HTTP and read-only MCP.
+
+[Measurements and package fingerprints](laravel-project-export.json) · [Operator guide](../docs/standalone-project.md) · [Test commands](../tests/README.md#full-definition-laravel-crud-export)

@@ -37,16 +37,18 @@ def wait_for(check, message, seconds=5):
     raise AssertionError(message)
 
 
-def configs(run_dir, directory, key_file, port, inventory_db=None):
+def configs(run_dir, directory, key_file, port, inventory_db=None, project_db=None):
     # Keep config interpolation limited to fixture-controlled local paths.
     paths = [run_dir, directory, key_file]
-    if inventory_db is not None:
-        paths.append(inventory_db)
+    verify(inventory_db is None or project_db is None, "Select one database layout")
+    paths.extend(path for path in (inventory_db, project_db) if path is not None)
     for path in paths:
         verify(re.fullmatch(r"[A-Za-z0-9_./-]+", str(path)), "Use simple paths in the private gateway fixture")
     sock = run_dir / "fpm.sock"
     verify(len(os.fsencode(sock)) < 108, "Use a shorter fixture path for the Unix socket")
-    if inventory_db is None:
+    if project_db is not None:
+        environment = f"env[NEXUS_PROJECT_GRANTS_FILE] = {key_file}\nenv[NEXUS_PROJECT_DB] = {project_db}"
+    elif inventory_db is None:
         environment = f"env[NEXUS_CATALOG_KEYS_FILE] = {key_file}"
     else:
         environment = f"env[NEXUS_INVENTORY_KEYS_FILE] = {key_file}\nenv[NEXUS_INVENTORY_DB] = {inventory_db}"
@@ -90,7 +92,7 @@ http {{
             fastcgi_param CONTENT_TYPE $content_type;
             fastcgi_param CONTENT_LENGTH $content_length;
             fastcgi_param HTTP_AUTHORIZATION $http_authorization;
-            fastcgi_param HTTP_IDEMPOTENCY_KEY $http_idempotency_key;
+            fastcgi_param HTTP_IDEMPOTENCY_KEY $http_idempotency_key if_not_empty;
             fastcgi_param HTTP_ACCEPT $http_accept;
             fastcgi_param HTTP_HOST $http_host;
             fastcgi_param REMOTE_ADDR $remote_addr;
@@ -105,13 +107,13 @@ http {{
 
 
 class Gateway:
-    def __init__(self, fpm, nginx, directory, key_file, run_dir, stack, inventory_db=None):
+    def __init__(self, fpm, nginx, directory, key_file, run_dir, stack, inventory_db=None, project_db=None):
         self.fpm = fpm
         self.run_dir = run_dir
         self.stack = stack
         port = loopback_port()
         self.base = f"http://127.0.0.1:{port}"
-        configs(run_dir, directory, key_file, port, inventory_db)
+        configs(run_dir, directory, key_file, port, inventory_db, project_db)
         self.start_master()
         self.nginx = self.launch([nginx, "-p", str(run_dir), "-c", run_dir / "nginx.conf", "-g", "daemon off;"])
         wait_ready(self.nginx, self.base)
@@ -138,11 +140,11 @@ class Gateway:
 
 
 @contextmanager
-def fpm_catalog_app(fpm, nginx, directory, key_file, run_dir, *, inventory_db=None):
+def fpm_catalog_app(fpm, nginx, directory, key_file, run_dir, *, inventory_db=None, project_db=None):
     run_dir = Path(run_dir).absolute()
     run_dir.mkdir(mode=0o700)
     with ExitStack() as stack:
-        yield Gateway(fpm, nginx, Path(directory).absolute(), Path(key_file).absolute(), run_dir, stack, inventory_db)
+        yield Gateway(fpm, nginx, Path(directory).absolute(), Path(key_file).absolute(), run_dir, stack, inventory_db, project_db)
 
 
 def exercise_workers(gateway, route, keys, expected, workers, version):

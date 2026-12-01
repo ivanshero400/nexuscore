@@ -12,3 +12,6 @@ sdk/standalone/laravel_inventory/bin/*
 !sdk/standalone/laravel_inventory/bin/ledger_backup.py
 !sdk/standalone/laravel_inventory/bin/ledger_verify.py
 !sdk/standalone/laravel_inventory/bin/inventory-schema-v1.sql
+!sdk/standalone/laravel_project/bin/
+sdk/standalone/laravel_project/bin/*
+!sdk/standalone/laravel_project/bin/init-project.php

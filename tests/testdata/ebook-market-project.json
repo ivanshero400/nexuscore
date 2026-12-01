@@ -1,0 +1,711 @@
+{
+  "session_access": "assigned_role",
+  "resources": [
+    {
+      "name": "shops",
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "approver_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "approved",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "shop_uploads",
+      "fields": [
+        {
+          "name": "shop_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shops"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "object_key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "claimed",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "books",
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "price_minor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "shop_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shops"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shop_uploads",
+          "unique": true
+        },
+        {
+          "name": "published",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "indexes": [
+        {
+          "name": "buyer_book",
+          "fields": [
+            "buyer_id",
+            "book_id"
+          ],
+          "unique": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "buyer_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "book_id",
+          "type": "uuid",
+          "required": true,
+          "references": "books"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shop_uploads"
+        },
+        {
+          "name": "amount_minor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "shop_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shops"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "payment_id",
+          "type": "text",
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "entitlements",
+      "indexes": [
+        {
+          "name": "buyer_book",
+          "fields": [
+            "buyer_id",
+            "book_id"
+          ],
+          "unique": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "buyer_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "book_id",
+          "type": "uuid",
+          "required": true,
+          "references": "books"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "required": true,
+          "references": "shop_uploads"
+        },
+        {
+          "name": "amount_minor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true,
+          "unique": true,
+          "references": "orders"
+        }
+      ]
+    },
+    {
+      "name": "market_members",
+      "fields": [
+        {
+          "name": "member_id",
+          "type": "uuid",
+          "required": true,
+          "unique": true
+        },
+        {
+          "name": "platform_owner_id",
+          "type": "uuid",
+          "required": true,
+          "private": true
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "wishlist",
+      "owner_field": "user_id",
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": true,
+          "private": true
+        },
+        {
+          "name": "book_id",
+          "type": "uuid",
+          "required": true,
+          "references": "books"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "user_book",
+          "fields": [
+            "user_id",
+            "book_id"
+          ],
+          "unique": true
+        }
+      ]
+    }
+  ],
+  "workflows": {
+    "apply_shop": {
+      "inputs": {
+        "seller_id": "uuid",
+        "approver_id": "uuid",
+        "name": "text"
+      },
+      "steps": [
+        {
+          "name": "shop",
+          "op": "insert",
+          "resource": "shops",
+          "set": {
+            "name": "$in.name",
+            "seller_id": "$in.seller_id",
+            "approver_id": "$in.approver_id",
+            "approved": false
+          }
+        }
+      ]
+    },
+    "approve_shop": {
+      "inputs": {
+        "shop_id": "uuid",
+        "actor": "uuid"
+      },
+      "steps": [
+        {
+          "name": "shop",
+          "op": "update",
+          "resource": "shops",
+          "id": "$in.shop_id",
+          "when": {
+            "approver_id": "$in.actor",
+            "approved": false
+          },
+          "set": {
+            "approved": true
+          }
+        }
+      ]
+    },
+    "register_shop_upload": {
+      "inputs": {
+        "shop_id": "uuid",
+        "seller_id": "uuid",
+        "object_key": "text"
+      },
+      "steps": [
+        {
+          "name": "authorized_shop",
+          "op": "update",
+          "resource": "shops",
+          "id": "$in.shop_id",
+          "when": {
+            "seller_id": "$in.seller_id",
+            "approved": true
+          },
+          "set": {
+            "approved": true
+          }
+        },
+        {
+          "name": "asset",
+          "op": "insert",
+          "resource": "shop_uploads",
+          "set": {
+            "shop_id": "$step.authorized_shop",
+            "seller_id": "$in.seller_id",
+            "object_key": "$in.object_key",
+            "claimed": false
+          }
+        }
+      ]
+    },
+    "publish_book": {
+      "inputs": {
+        "shop_id": "uuid",
+        "seller_id": "uuid",
+        "file_id": "uuid",
+        "title": "text",
+        "price_minor": "positive_integer"
+      },
+      "steps": [
+        {
+          "name": "authorized_shop",
+          "op": "update",
+          "resource": "shops",
+          "id": "$in.shop_id",
+          "when": {
+            "seller_id": "$in.seller_id",
+            "approved": true
+          },
+          "set": {
+            "approved": true
+          }
+        },
+        {
+          "name": "asset",
+          "op": "update",
+          "resource": "shop_uploads",
+          "id": "$in.file_id",
+          "when": {
+            "shop_id": "$in.shop_id",
+            "seller_id": "$in.seller_id",
+            "claimed": false
+          },
+          "set": {
+            "claimed": true
+          }
+        },
+        {
+          "name": "book",
+          "op": "insert",
+          "resource": "books",
+          "set": {
+            "title": "$in.title",
+            "shop_id": "$step.authorized_shop",
+            "file_id": "$step.asset",
+            "seller_id": "$in.seller_id",
+            "price_minor": "$in.price_minor",
+            "published": true
+          }
+        }
+      ]
+    },
+    "edit_book_title": {
+      "inputs": {
+        "book_id": "uuid",
+        "shop_id": "uuid",
+        "seller_id": "uuid",
+        "title": "text"
+      },
+      "steps": [
+        {
+          "name": "authorized_shop",
+          "op": "update",
+          "resource": "shops",
+          "id": "$in.shop_id",
+          "when": {
+            "seller_id": "$in.seller_id",
+            "approved": true
+          },
+          "set": {
+            "approved": true
+          }
+        },
+        {
+          "name": "book",
+          "op": "update",
+          "resource": "books",
+          "id": "$in.book_id",
+          "when": {
+            "shop_id": "$in.shop_id",
+            "seller_id": "$in.seller_id"
+          },
+          "set": {
+            "title": "$in.title"
+          }
+        }
+      ]
+    },
+    "open_order": {
+      "inputs": {
+        "buyer_id": "uuid",
+        "book_id": "uuid",
+        "file_id": "uuid",
+        "amount_minor": "positive_integer",
+        "shop_id": "uuid"
+      },
+      "steps": [
+        {
+          "name": "catalog",
+          "op": "update",
+          "resource": "books",
+          "id": "$in.book_id",
+          "when": {
+            "published": true,
+            "price_minor": "$in.amount_minor",
+            "shop_id": "$in.shop_id",
+            "file_id": "$in.file_id"
+          },
+          "set": {
+            "published": true
+          }
+        },
+        {
+          "name": "order",
+          "op": "insert",
+          "resource": "orders",
+          "set": {
+            "buyer_id": "$in.buyer_id",
+            "book_id": "$in.book_id",
+            "file_id": "$in.file_id",
+            "amount_minor": "$in.amount_minor",
+            "currency": "USD",
+            "shop_id": "$in.shop_id",
+            "status": "created"
+          }
+        }
+      ]
+    },
+    "bind_checkout": {
+      "inputs": {
+        "order_id": "uuid",
+        "payment_id": "text"
+      },
+      "steps": [
+        {
+          "name": "order",
+          "op": "update",
+          "resource": "orders",
+          "id": "$in.order_id",
+          "when": {
+            "status": "created"
+          },
+          "set": {
+            "status": "pending",
+            "payment_id": "$in.payment_id"
+          }
+        }
+      ]
+    },
+    "grant_download": {
+      "inputs": {
+        "buyer_id": "uuid",
+        "book_id": "uuid",
+        "file_id": "uuid",
+        "amount_minor": "positive_integer",
+        "order_id": "uuid",
+        "payment_id": "text"
+      },
+      "steps": [
+        {
+          "name": "order",
+          "op": "update",
+          "resource": "orders",
+          "id": "$in.order_id",
+          "when": {
+            "buyer_id": "$in.buyer_id",
+            "book_id": "$in.book_id",
+            "file_id": "$in.file_id",
+            "amount_minor": "$in.amount_minor",
+            "currency": "USD",
+            "payment_id": "$in.payment_id",
+            "status": "pending"
+          },
+          "set": {
+            "status": "paid"
+          }
+        },
+        {
+          "name": "entitlement",
+          "op": "insert",
+          "resource": "entitlements",
+          "set": {
+            "buyer_id": "$in.buyer_id",
+            "book_id": "$in.book_id",
+            "file_id": "$in.file_id",
+            "amount_minor": "$in.amount_minor",
+            "currency": "USD",
+            "order_id": "$in.order_id"
+          }
+        }
+      ]
+    },
+    "market_register_member": {
+      "inputs": {
+        "member_id": "uuid",
+        "platform_owner_id": "uuid"
+      },
+      "steps": [
+        {
+          "name": "member",
+          "op": "insert",
+          "resource": "market_members",
+          "set": {
+            "member_id": "$in.member_id",
+            "platform_owner_id": "$in.platform_owner_id",
+            "active": false
+          }
+        }
+      ]
+    },
+    "market_grant_reviewer": {
+      "inputs": {
+        "row_id": "uuid",
+        "member_id": "uuid",
+        "actor": "uuid"
+      },
+      "steps": [
+        {
+          "name": "member",
+          "op": "update",
+          "resource": "market_members",
+          "id": "$in.row_id",
+          "when": {
+            "member_id": "$in.member_id",
+            "platform_owner_id": "$in.actor"
+          },
+          "set": {
+            "active": true
+          }
+        }
+      ]
+    },
+    "market_revoke_reviewer": {
+      "inputs": {
+        "row_id": "uuid",
+        "member_id": "uuid",
+        "actor": "uuid"
+      },
+      "steps": [
+        {
+          "name": "member",
+          "op": "update",
+          "resource": "market_members",
+          "id": "$in.row_id",
+          "when": {
+            "member_id": "$in.member_id",
+            "platform_owner_id": "$in.actor"
+          },
+          "set": {
+            "active": false
+          }
+        }
+      ]
+    }
+  },
+  "policies": {
+    "catalog": {
+      "books": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "title",
+          "shop_id",
+          "price_minor"
+        ],
+        "match": {
+          "published": true
+        }
+      }
+    },
+    "market_read": {
+      "shops": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "name",
+          "seller_id",
+          "approved"
+        ]
+      },
+      "shop_uploads": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "shop_id",
+          "seller_id",
+          "object_key",
+          "claimed"
+        ]
+      },
+      "books": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "title",
+          "shop_id",
+          "seller_id",
+          "file_id",
+          "published",
+          "price_minor"
+        ]
+      },
+      "orders": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "buyer_id",
+          "book_id",
+          "file_id",
+          "amount_minor",
+          "currency",
+          "shop_id",
+          "status",
+          "payment_id"
+        ]
+      },
+      "entitlements": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "buyer_id",
+          "book_id",
+          "file_id",
+          "amount_minor",
+          "currency",
+          "order_id"
+        ]
+      },
+      "market_members": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "member_id",
+          "active"
+        ]
+      }
+    },
+    "customer": {
+      "wishlist": {
+        "methods": [
+          "GET",
+          "POST",
+          "PATCH",
+          "DELETE"
+        ],
+        "fields": [
+          "book_id"
+        ]
+      }
+    },
+    "reviewer": {
+      "shops": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "name",
+          "approved"
+        ],
+        "match": {
+          "approved": false
+        }
+      }
+    },
+    "titles_desk": {
+      "books": {
+        "methods": [
+          "GET"
+        ],
+        "fields": [
+          "title"
+        ],
+        "match": {
+          "published": true
+        }
+      }
+    }
+  }
+}

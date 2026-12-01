@@ -7,11 +7,11 @@ NexusCore is a self-hosted backend kernel for applications, dashboards and AI cl
 
 ## Use NexusCore to generate a backend
 
-Freeze the desired project revision and export the part you want to run independently. The generated service can start on another server after the source core and PostgreSQL have shut down.
+Freeze the desired project revision. For a new Laravel service, run the project exporter’s preflight to check every declaration, then generate its tables, routes and role policies in a new release directory. The generated service can start on another server after the source core and PostgreSQL have shut down.
 
 | Target | What the generated application runs |
 |---|---|
-| Laravel | A seller-scoped read-only catalog, or a separately exported writable stock reservation service with its own database, grants and purchase receipts. [Catalog](docs/standalone-catalog.md) · [Reservations and upgrades](docs/standalone-inventory.md) |
+| Laravel | A fresh, writable multi-resource backend with named service roles, field projections and fixed row predicates. Separate profiles support read-only catalogs and stock reservations with durable receipts. [Full-definition CRUD export](docs/standalone-project.md) · [Catalog](docs/standalone-catalog.md) · [Reservations and upgrades](docs/standalone-inventory.md) |
 | Plain PHP | A read-only catalog containing the fields and records authorized at capture. [Catalog](docs/standalone-catalog.md) |
 | Python / Flask | A read-only catalog, or a service running selected frozen integer expression functions such as a price calculation. [Catalog](docs/standalone-catalog.md) · [Functions](docs/standalone-flask.md) |
 

@@ -13,6 +13,7 @@
 - [Plan, apply and recover an upgrade of a live Laravel reservation ledger](docs/standalone-inventory.md#upgrade-a-live-laravel-ledger) (GET /v1/guides/standalone-ledger-migration, MCP guide)
 - [Sign a private stock-field addition while the source stays fenced](docs/standalone-inventory.md#sign-an-update-while-laravel-owns-the-ledger) (GET /v1/guides/guarded-ledger-update)
 - [Pause source record writes, resume capture and verify the handoff](docs/standalone-inventory.md#hand-over-the-stock) (GET /v1/guides/write-fence, MCP write_fence)
+- [Preflight a frozen definition and generate an independent Laravel CRUD backend with named role policies](docs/standalone-project.md) (GET /v1/guides/standalone-laravel-project)
 - [Export one frozen reservation workflow to writable Laravel](docs/standalone-inventory.md) (GET /v1/guides/standalone-inventory)
 - [Export scoped catalog data to Flask, PHP or Laravel](docs/standalone-catalog.md) (GET /v1/guides/standalone-catalog)
 - [Export selected expression functions to standalone Flask](docs/standalone-flask.md) (GET /v1/guides/standalone-flask)

@@ -772,3 +772,26 @@ python3 -B tests/run_guarded_ledger_upgrade.py --core .nexus/inventory-core \
 python3 -B tests/run_restored_guarded_revisions.py --core .nexus/inventory-core \
   --signer .nexus/inventory-signer --output .nexus/restored-guarded-upgrade.json
 ```
+
+### Full-definition Laravel CRUD export
+
+Run these checks on Linux as an unprivileged user. Use Docker with the local PostgreSQL test image, Python 3.11+, 64-bit PHP 8.3+ with PDO SQLite linked to SQLite 3.37+, Composer and a populated Composer cache for the pinned dependencies. The load runner also needs Nginx and PHP-FPM with OPcache. Start in the source root using Bash. Choose an unused sample path for each run.
+
+```bash
+mkdir -p .nexus
+go build -o .nexus/project-core ./cmd/nexus
+export COMPOSER_CACHE_DIR="$(composer config --global --absolute cache-dir)"
+export COMPOSER_DISABLE_NETWORK=1
+php_args=(--php "$(command -v php)" --composer "$(command -v composer)")
+python3 -B tests/run_laravel_project_preflight.py --core .nexus/project-core \
+  --output .nexus/project-preflight.json
+python3 -B tests/run_laravel_project_export.py --core .nexus/project-core "${php_args[@]}" \
+  --example-out .nexus/publisher-service --output .nexus/project-http.json
+python3 -B tests/run_laravel_project_isolation.py --core .nexus/project-core "${php_args[@]}" \
+  --example .nexus/publisher-service --output .nexus/project-isolation.json
+python3 -B tests/run_laravel_project_load.py "${php_args[@]}" \
+  --fpm "$(command -v php-fpm)" --nginx "$(command -v nginx)" --example .nexus/publisher-service \
+  --seconds 3 --output .nexus/project-load.json
+```
+
+The preflight test submits the seven-resource ebook marketplace definition through the normal API, checks the issue paths for its unsupported modules and verifies that no partial release appeared. It also races four publishers on one new directory. The HTTP test removes its native service and disposable PostgreSQL container before exercising two seller roles against the generated Laravel application. The isolation test checks queued writes across grant rotation and reassignment, project/database identity and persistence across restart. The load test runs two PHP-FPM workers against one disposable SQLite database with 100, 500 and 1,000 offered requests/s, measures latency and records generator drops. [Operator guide and supported subset](../docs/standalone-project.md)
