@@ -4,7 +4,7 @@
   "previous_core_revision": "22db194",
   "previous_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
   "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
-  "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+  "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
   "cases": {
     "baseline": {
       "started_utc": "2026-11-30T23:03:06.427273+00:00",
@@ -581,24 +581,24 @@
       }
     },
     "restored": {
-      "started_utc": "2026-11-30T23:11:12.791092+00:00",
+      "started_utc": "2026-11-30T23:20:15.975541+00:00",
       "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
       "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
       "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
-      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
-      "cluster_dump_bytes": 92689,
-      "restore_elapsed_seconds": 7.111,
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "cluster_dump_bytes": 92692,
+      "restore_elapsed_seconds": 5.144,
       "published_ports": 0,
       "result": "passed",
       "mode": "acceptance",
       "hourly_cap": 2,
       "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
       "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
-      "source_pre_backup_utc": "2026-11-30T23:11:19.688333+00:00",
-      "source_budget_exhausted_utc": "2026-11-30T23:11:21.395442+00:00",
-      "recovered_api_ready_utc": "2026-11-30T23:11:29.309354+00:00",
-      "recovered_bucket_simulation_utc": "2026-11-30T23:11:30.910682+00:00",
-      "recovered_checks_completed_utc": "2026-11-30T23:11:34.177598+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:20:23.807339+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:20:25.768511+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:20:31.621490+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:20:33.226928+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:20:35.866001+00:00",
       "source_gateway_at_snapshot": {
         "shop": {
           "sends": 1,
@@ -642,8 +642,8 @@
         }
       },
       "restore_cutoff_utc": {
-        "shop": "2026-11-30T23:11:27.871653+00:00",
-        "neighbor": "2026-11-30T23:11:27.871653+00:00"
+        "shop": "2026-11-30T23:20:30.243984+00:00",
+        "neighbor": "2026-11-30T23:20:30.243984+00:00"
       },
       "physical_usage_at_restore": {
         "shop": 1,
@@ -703,24 +703,24 @@
       "foreign_cluster_session_http": 401
     },
     "restored-old": {
-      "started_utc": "2026-11-30T23:11:36.409781+00:00",
+      "started_utc": "2026-11-30T23:20:38.246536+00:00",
       "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
       "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
       "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
-      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
-      "cluster_dump_bytes": 92691,
-      "restore_elapsed_seconds": 6.612,
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "cluster_dump_bytes": 92693,
+      "restore_elapsed_seconds": 7.245,
       "published_ports": 0,
       "result": "passed",
       "mode": "acceptance",
       "hourly_cap": 2,
       "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
       "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
-      "source_pre_backup_utc": "2026-11-30T23:11:43.794026+00:00",
-      "source_budget_exhausted_utc": "2026-11-30T23:11:46.016496+00:00",
-      "recovered_api_ready_utc": "2026-11-30T23:11:53.487872+00:00",
-      "recovered_bucket_simulation_utc": "2026-11-30T23:11:55.073972+00:00",
-      "recovered_checks_completed_utc": "2026-11-30T23:11:57.670216+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:20:45.579956+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:20:47.716041+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:20:56.214104+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:20:58.062716+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:21:00.842583+00:00",
       "source_gateway_at_snapshot": {
         "shop": {
           "sends": 1,
@@ -764,8 +764,8 @@
         }
       },
       "restore_cutoff_utc": {
-        "shop": "2026-11-30T23:11:51.992773+00:00",
-        "neighbor": "2026-11-30T23:11:51.992773+00:00"
+        "shop": "2026-11-30T23:20:54.212621+00:00",
+        "neighbor": "2026-11-30T23:20:54.212621+00:00"
       },
       "physical_usage_at_restore": {
         "shop": 1,
@@ -825,24 +825,24 @@
       "foreign_cluster_session_http": 401
     },
     "restored-current": {
-      "started_utc": "2026-11-30T23:11:59.841028+00:00",
+      "started_utc": "2026-11-30T23:21:03.054886+00:00",
       "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
       "source_core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
       "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
-      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
-      "cluster_dump_bytes": 95217,
-      "restore_elapsed_seconds": 6.216,
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "cluster_dump_bytes": 95216,
+      "restore_elapsed_seconds": 6.982,
       "published_ports": 0,
       "result": "passed",
       "mode": "acceptance",
       "hourly_cap": 2,
       "scope": "pg_dumpall logical restore using private HTTPS verification gateways",
       "db_hour_start_utc": "2026-11-30T23:00:00+00:00",
-      "source_pre_backup_utc": "2026-11-30T23:12:07.715699+00:00",
-      "source_budget_exhausted_utc": "2026-11-30T23:12:09.775106+00:00",
-      "recovered_api_ready_utc": "2026-11-30T23:12:16.895411+00:00",
-      "recovered_bucket_simulation_utc": "2026-11-30T23:12:18.522654+00:00",
-      "recovered_checks_completed_utc": "2026-11-30T23:12:21.392352+00:00",
+      "source_pre_backup_utc": "2026-11-30T23:21:10.618670+00:00",
+      "source_budget_exhausted_utc": "2026-11-30T23:21:12.431725+00:00",
+      "recovered_api_ready_utc": "2026-11-30T23:21:20.216550+00:00",
+      "recovered_bucket_simulation_utc": "2026-11-30T23:21:22.225262+00:00",
+      "recovered_checks_completed_utc": "2026-11-30T23:21:25.286952+00:00",
       "source_gateway_at_snapshot": {
         "shop": {
           "sends": 1,
@@ -886,8 +886,8 @@
         }
       },
       "restore_cutoff_utc": {
-        "shop": "2026-11-30T23:12:15.286306+00:00",
-        "neighbor": "2026-11-30T23:12:15.286306+00:00"
+        "shop": "2026-11-30T23:21:18.730489+00:00",
+        "neighbor": "2026-11-30T23:21:18.730489+00:00"
       },
       "physical_usage_at_restore": {
         "shop": 1,
@@ -948,8 +948,8 @@
     },
     "inventory": {
       "status": "passed",
-      "completed_utc": "2026-11-30T23:11:04.797012+00:00",
-      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "completed_utc": "2026-11-30T23:25:18.282180+00:00",
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
       "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
       "fixture": "trusted synthetic SQL using repository control, project and identity migrations",
       "control_database": "inventory=control",
@@ -1130,9 +1130,9 @@
                 12001
               ],
               "nonaligned_snapshot_rows": 1,
-              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "cutoff": "2026-11-30T23:23:16.151017Z",
               "canonical_trigger_verified": true,
-              "upgrade_hold_hour_unix": 1796079600,
+              "upgrade_hold_hour_unix": null,
               "legacy_runtime_probes": {
                 "UTC": {
                   "in_held_hour": true,
@@ -1154,7 +1154,7 @@
                 9
               ],
               "nonaligned_snapshot_rows": 1,
-              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "cutoff": "2026-11-30T23:23:16.151017Z",
               "canonical_trigger_verified": true,
               "upgrade_hold_hour_unix": 1796079600,
               "legacy_runtime_probes": {
@@ -1175,7 +1175,7 @@
             "legacy_pre_membership": {
               "snapshot_counts": [],
               "nonaligned_snapshot_rows": 0,
-              "cutoff": "2026-11-30T23:09:09.081711Z",
+              "cutoff": "2026-11-30T23:23:16.151017Z",
               "canonical_trigger_verified": true,
               "upgrade_hold_hour_unix": null,
               "legacy_runtime_probes": {
@@ -1268,7 +1268,7 @@
           "snapshot_keys": 8192,
           "inventory_entries": 4096,
           "inventory_bytes": 368667,
-          "restore_elapsed_seconds": 6.523,
+          "restore_elapsed_seconds": 5.856,
           "email_inventory": {
             "accounts": 4099,
             "held_addresses": 4098,
@@ -1291,9 +1291,9 @@
               12001
             ],
             "nonaligned_snapshot_rows": 1,
-            "cutoff": "2026-11-30T23:10:45.280881Z",
+            "cutoff": "2026-11-30T23:24:56.881334Z",
             "canonical_trigger_verified": true,
-            "upgrade_hold_hour_unix": 1796079600,
+            "upgrade_hold_hour_unix": null,
             "legacy_runtime_probes": {
               "UTC": {
                 "in_held_hour": true,
@@ -1308,7 +1308,8 @@
                 "admissions": 0
               }
             }
-          }
+          },
+          "archived_snapshot_hold_unix": 1796079600
         },
         "custom_bootstrap_global_membership": {
           "restore_exit": 3,
@@ -1337,8 +1338,8 @@
     },
     "boundaries": {
       "status": "passed",
-      "completed_utc": "2026-11-30T23:11:12.658163+00:00",
-      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "completed_utc": "2026-11-30T23:25:26.040155+00:00",
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
       "quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
       "maximum_starts_per_hour": 2,
       "synthetic_cutoff_utc": "2025-11-02T06:00:00Z",
@@ -1435,7 +1436,7 @@
         }
       ],
       "canonical_real_clock": {
-        "restore_cutoff": "2026-11-30T23:11:08.947589Z",
+        "restore_cutoff": "2026-11-30T23:25:22.391791Z",
         "original_guard_requests": {
           "UTC": {
             "bucket": "2026-11-30T23:00:00Z",
@@ -1446,7 +1447,7 @@
           },
           "Asia/Kathmandu": {
             "bucket": "2026-11-30T23:00:00Z",
-            "legacy_input": "2026-11-30T22:15:00Z",
+            "legacy_input": "2026-11-30T23:15:00Z",
             "prior": null,
             "charged": null,
             "stored": null
@@ -1476,7 +1477,7 @@
           },
           "Asia/Kathmandu": {
             "bucket": "2026-11-30T23:00:00Z",
-            "legacy_input": "2026-11-30T22:15:00Z",
+            "legacy_input": "2026-11-30T23:15:00Z",
             "prior": 1,
             "charged": 2,
             "stored": 2
@@ -1497,6 +1498,119 @@
           }
         }
       }
+    },
+    "older_peer_joins_newly_provisioned_projects": {
+      "started_utc": "2026-11-30T23:37:09.294769+00:00",
+      "core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "source_core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "acceptance",
+      "hourly_cap_per_project": 1,
+      "peer_database_session_timezones": {
+        "source": "UTC",
+        "recovered": "Asia/Kathmandu"
+      },
+      "observed_accepted_runtime_sessions": {
+        "shop": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        },
+        "neighbor": {
+          "sms_recovered": {
+            "zone": "Asia/Kathmandu",
+            "admissions": 1
+          }
+        }
+      },
+      "local_hour_start_utc_by_peer": {
+        "source": "2026-11-30T23:00:00+00:00",
+        "recovered": "2026-11-30T23:15:00+00:00"
+      },
+      "rollout": "Both peers started before SMS traffic",
+      "distinct_numbers_per_project": 2,
+      "http": {
+        "shop": {
+          "source": 200,
+          "recovered": 429
+        },
+        "neighbor": {
+          "recovered": 200,
+          "source": 429
+        }
+      },
+      "usage_after_first": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "usage_after_second": {
+        "shop": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "neighbor": {
+          "2026-11-30T23:00:00+00:00": 1
+        }
+      },
+      "first_slot_contention": {
+        "race_http": {
+          "source": 200,
+          "recovered": 429
+        },
+        "pending_after_race": 1,
+        "usage_after_race": {
+          "2026-11-30T23:00:00+00:00": 1
+        },
+        "gateway_after_race": {
+          "sends": 1,
+          "checks": 0
+        },
+        "exhausted_burst_http": [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ],
+        "gateway_after_burst": {
+          "sends": 1,
+          "checks": 0
+        },
+        "redeemed_on": "recovered",
+        "observed_accepted_runtime_sessions": {
+          "sms_source": {
+            "zone": "UTC",
+            "admissions": 1
+          }
+        }
+      },
+      "gateway_final": {
+        "shop": {
+          "sends": 1,
+          "checks": 1
+        },
+        "neighbor": {
+          "sends": 1,
+          "checks": 1
+        },
+        "race": {
+          "sends": 1,
+          "checks": 1
+        }
+      },
+      "cross_peer_redemption_each_direction": true,
+      "original_private_receipts_preserved": true,
+      "foreign_project_session_http": 401,
+      "topology": "3 frozen projects, two HTTP servers, one PostgreSQL cluster, one private TLS recorder.",
+      "completed_utc": "2026-11-30T23:37:21.450986+00:00"
     }
   },
   "go_tests": {
@@ -1524,23 +1638,418 @@
   "recovery_regressions": {
     "passwords": {
       "result": "passed",
-      "started_utc": "2026-11-30T23:13:30.653315+00:00",
+      "started_utc": "2026-11-30T23:21:27.174989+00:00",
       "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
       "published_ports": 0,
-      "restore_elapsed_seconds": 7.325
+      "restore_elapsed_seconds": 7.031
     },
     "passkeys": {
       "result": "passed",
-      "started_utc": "2026-11-30T23:14:07.293492+00:00",
+      "started_utc": "2026-11-30T23:22:02.315194+00:00",
       "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
       "published_ports": 0,
-      "restore_elapsed_seconds": 5.454
+      "restore_elapsed_seconds": 5.485
     },
     "whole_instance": {
       "result": "pass",
-      "utc": "2026-11-30T23:15:00.306003+00:00",
+      "utc": "2026-11-30T23:22:51.384089+00:00",
       "file_bytes": 1048576,
       "file_sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83"
+    }
+  },
+  "intermediate_operator_revision": "cfc859a",
+  "utc_boundary_cases": {
+    "late-before": {
+      "status": "passed",
+      "completed_utc": "2026-11-30T23:23:01.990384+00:00",
+      "mode": "previous",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "case": "first canonical installation on a legacy tenant after the shared UTC cutoff",
+      "fixture_clock": "Only the isolated operator cutoff sample is set to the end of the previous UTC hour.",
+      "cutoff": "2026-11-30T22:59:59.999999Z",
+      "current_utc_hour": "2026-11-30T23:00:00+00:00",
+      "hold_args": 1,
+      "snapshot_rows": [
+        [
+          "2025-01-01T00:00:00+00:00",
+          7
+        ],
+        [
+          "2026-11-30T22:15:00+00:00",
+          12001
+        ]
+      ],
+      "legacy_runtime_timezones": [
+        "Asia/Kathmandu",
+        "UTC"
+      ],
+      "cap": 1,
+      "reservations_returned": [
+        0,
+        0
+      ],
+      "final_ledger_rows": [
+        [
+          "2025-01-01T00:00:00+00:00",
+          7
+        ],
+        [
+          "2026-11-30T22:15:00+00:00",
+          12001
+        ]
+      ],
+      "provider_contacted": false
+    },
+    "late-after": {
+      "status": "passed",
+      "completed_utc": "2026-11-30T23:23:09.682878+00:00",
+      "mode": "current",
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "case": "first canonical installation on a legacy tenant after the shared UTC cutoff",
+      "fixture_clock": "Only the isolated operator cutoff sample is set to the end of the previous UTC hour.",
+      "cutoff": "2026-11-30T22:59:59.999999Z",
+      "current_utc_hour": "2026-11-30T23:00:00+00:00",
+      "hold_args": 0,
+      "snapshot_rows": [
+        [
+          "2025-01-01T00:00:00+00:00",
+          7
+        ],
+        [
+          "2026-11-30T22:15:00+00:00",
+          12001
+        ]
+      ],
+      "legacy_runtime_timezones": [
+        "Asia/Kathmandu",
+        "UTC"
+      ],
+      "cap": 1,
+      "reservations_returned": [
+        1,
+        0
+      ],
+      "final_ledger_rows": [
+        [
+          "2026-11-30T23:00:00+00:00",
+          1
+        ]
+      ],
+      "provider_contacted": false
+    },
+    "real-delayed-before": {
+      "started_utc": "2026-11-30T23:58:01.096317+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "df1d95cdeab37d6cbd3b3c06d2a37ca94a9a6416757bed04df898850cf443a63",
+      "cluster_dump_bytes": 96648,
+      "restore_elapsed_seconds": 108.781,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "legacy_restore_spans_real_utc_hour",
+      "hourly_cap": 2,
+      "legacy_role_timezone": "Asia/Kathmandu",
+      "legacy_bucket_utc": "2026-11-30T23:15:00+00:00",
+      "scope": "frozen bookstores, source and recovery on separate private TLS provider networks",
+      "source_fenced_utc": "2026-11-30T23:58:12.285142+00:00",
+      "common_restore_cutoff_utc": "2026-11-30T23:58:17.013728+00:00",
+      "probe_entered_utc": "2026-11-30T23:58:17.276742+00:00",
+      "utc_hour_boundary": "2026-12-01T00:00:00+00:00",
+      "probe_released_before_first_install_utc": "2026-12-01T00:00:00.296785+00:00",
+      "probe_delay_seconds": 103.02,
+      "original_fractional_count_after_restore": 1,
+      "neighbor_usage_rows_after_restore": 0,
+      "canonical_trigger_arg_counts": {
+        "shop": 1,
+        "neighbor": 0
+      },
+      "source_provider": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "recovered_provider_before_requests": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "recovered_provider_after_requests": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "admission_after_boundary": {
+        "shop": [
+          429,
+          429,
+          429
+        ],
+        "neighbor": [
+          200,
+          200,
+          429
+        ]
+      },
+      "extra_install_hour_hold_observed": true,
+      "original_phone_buyer_read_private_receipt_after_restore": false,
+      "elapsed_seconds_including_cleanup": 127.485
+    },
+    "real-delayed-after": {
+      "started_utc": "2026-11-30T23:58:01.089333+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "cluster_dump_bytes": 96646,
+      "restore_elapsed_seconds": 108.989,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "legacy_restore_spans_real_utc_hour",
+      "hourly_cap": 2,
+      "legacy_role_timezone": "Asia/Kathmandu",
+      "legacy_bucket_utc": "2026-11-30T23:15:00+00:00",
+      "scope": "frozen bookstores, source and recovery on separate private TLS provider networks",
+      "source_fenced_utc": "2026-11-30T23:58:12.028878+00:00",
+      "common_restore_cutoff_utc": "2026-11-30T23:58:16.698874+00:00",
+      "probe_entered_utc": "2026-11-30T23:58:17.090707+00:00",
+      "utc_hour_boundary": "2026-12-01T00:00:00+00:00",
+      "probe_released_before_first_install_utc": "2026-12-01T00:00:00.296830+00:00",
+      "probe_delay_seconds": 103.206,
+      "original_fractional_count_after_restore": 1,
+      "neighbor_usage_rows_after_restore": 0,
+      "canonical_trigger_arg_counts": {
+        "shop": 0,
+        "neighbor": 0
+      },
+      "source_provider": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "recovered_provider_before_requests": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "recovered_provider_after_requests": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "admission_after_boundary": {
+        "shop": [
+          200,
+          200,
+          429
+        ],
+        "neighbor": [
+          200,
+          200,
+          429
+        ]
+      },
+      "extra_install_hour_hold_observed": false,
+      "original_phone_buyer_read_private_receipt_after_restore": true,
+      "elapsed_seconds_including_cleanup": 128.084
+    },
+    "rollover-current": {
+      "started_utc": "2026-11-30T23:19:35.892553+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "sms_quota_migration_sha256": "80b9766adcd654d8df3bd4289dff994f79168394233d019618bd6d2fcec663a1",
+      "restore_script_sha256": "8690d26920e4225b7ad80c64cac2b6fdcdc64b527d16a6d2c3c79da3ecd18480",
+      "cluster_dump_bytes": 96781,
+      "restore_elapsed_seconds": 6.014,
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "real_database_hour_rollover",
+      "hourly_cap": 2,
+      "quota_clock": "UTC",
+      "runtime_role_zone": "Asia/Kathmandu",
+      "utc_offset_seconds": 20700,
+      "runtime_role_zone_survived_dump": true,
+      "setup_db_time_utc": "2026-11-30T23:19:42.492866+00:00",
+      "previous_runtime_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "restore_cutoff_utc": "2026-11-30T23:19:51.065112+00:00",
+      "actual_next_hour_start_utc": "2026-12-01T00:00:00+00:00",
+      "first_observed_new_db_hour_utc": "2026-12-01T00:00:00.182976+00:00",
+      "real_wait_seconds": 2406.462,
+      "same_hour_requests": {
+        "shop": {
+          "http": 429,
+          "before_utc": "2026-11-30T23:19:53.322240+00:00",
+          "after_utc": "2026-11-30T23:19:53.463149+00:00"
+        },
+        "neighbor": {
+          "http": 429,
+          "before_utc": "2026-11-30T23:19:53.537993+00:00",
+          "after_utc": "2026-11-30T23:19:53.690025+00:00"
+        }
+      },
+      "new_hour_requests": {
+        "shop": {
+          "http": [
+            200,
+            200,
+            429
+          ],
+          "before_utc": "2026-12-01T00:00:00.269066+00:00",
+          "after_utc": "2026-12-01T00:00:01.755521+00:00",
+          "runtime_hour_messages": 2
+        },
+        "neighbor": {
+          "http": [
+            200,
+            200,
+            429
+          ],
+          "before_utc": "2026-12-01T00:00:02.005489+00:00",
+          "after_utc": "2026-12-01T00:00:03.425259+00:00",
+          "runtime_hour_messages": 2
+        }
+      },
+      "source_gateway": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "recovered_gateway_before_boundary": {
+        "shop": {
+          "sends": 0,
+          "checks": 0
+        },
+        "neighbor": {
+          "sends": 0,
+          "checks": 0
+        }
+      },
+      "recovered_gateway_after_boundary": {
+        "shop": {
+          "sends": 2,
+          "checks": 2
+        },
+        "neighbor": {
+          "sends": 2,
+          "checks": 2
+        }
+      },
+      "cutoff_unchanged_across_rollover": true,
+      "original_phone_account_and_receipt": true,
+      "method": "Configured only runtime role timezones before backup, then waited for the database clock. Quota and cutoff rows were read only by the test.",
+      "elapsed_seconds_including_cleanup": 2430.545
+    },
+    "inflight-control": {
+      "started_utc": "2026-11-30T23:30:20.639130+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "same_hour_control",
+      "hourly_cap": 2,
+      "initial_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "observed_utc_hour_change": false,
+      "probe_instant_utc": "2026-11-30T23:30:39+00:00",
+      "legacy_transaction_started_utc": "2026-11-30T23:30:36.825120+00:00",
+      "advisory_wait_started_utc": "2026-11-30T23:30:36.825469+00:00",
+      "verified_waiting_utc": "2026-11-30T23:30:36.841777+00:00",
+      "unlock_started_utc": "2026-11-30T23:30:39.202765+00:00",
+      "unlock_completed_utc": "2026-11-30T23:30:39.203073+00:00",
+      "same_transaction_challenge_inserted_utc": "2026-11-30T23:30:39.207037+00:00",
+      "wait_until_unlock_milliseconds": 2377.604,
+      "old_peer_phone_start_http": 200,
+      "new_peer_repeat_http": 429,
+      "ledger_after_admission": {
+        "2026-11-30T23:00:00+00:00": 2
+      },
+      "gateway_before_wait": {
+        "sends": 1,
+        "checks": 1
+      },
+      "gateway_after_admission_and_denial": {
+        "sends": 2,
+        "checks": 1
+      },
+      "gateway_after_redemption": {
+        "sends": 2,
+        "checks": 2
+      },
+      "original_session_and_private_receipt_preserved": true
+    },
+    "inflight-real": {
+      "started_utc": "2026-11-30T23:57:25.150562+00:00",
+      "core_sha256": "3f3c5e53e6f787615dbd4eb37f999bd2370f5def6b928f1740a182bdf3aaa445",
+      "source_core_sha256": "80fc313fd809a68a5c5f181b3840395f3a91085010d5ee13536d4c7c8e75543e",
+      "published_ports": 0,
+      "result": "passed",
+      "mode": "actual_utc_hour_rollover",
+      "hourly_cap": 1,
+      "initial_hour_start_utc": "2026-11-30T23:00:00+00:00",
+      "observed_utc_hour_change": true,
+      "probe_instant_utc": "2026-12-01T00:00:00+00:00",
+      "legacy_transaction_started_utc": "2026-11-30T23:59:57.822186+00:00",
+      "advisory_wait_started_utc": "2026-11-30T23:59:57.822848+00:00",
+      "verified_waiting_utc": "2026-11-30T23:59:57.831457+00:00",
+      "unlock_started_utc": "2026-12-01T00:00:00.201507+00:00",
+      "unlock_completed_utc": "2026-12-01T00:00:00.201926+00:00",
+      "same_transaction_challenge_inserted_utc": "2026-12-01T00:00:00.211572+00:00",
+      "wait_until_unlock_milliseconds": 2379.078,
+      "old_peer_phone_start_http": 200,
+      "new_peer_repeat_http": 429,
+      "ledger_after_admission": {
+        "2026-11-30T23:00:00+00:00": 1,
+        "2026-12-01T00:00:00+00:00": 1
+      },
+      "gateway_before_wait": {
+        "sends": 1,
+        "checks": 1
+      },
+      "gateway_after_admission_and_denial": {
+        "sends": 2,
+        "checks": 1
+      },
+      "gateway_after_redemption": {
+        "sends": 2,
+        "checks": 2
+      },
+      "original_session_and_private_receipt_preserved": true
     }
   }
 }

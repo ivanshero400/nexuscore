@@ -52,6 +52,8 @@
 - Scripted logical restore protects a verification SMS budget already spent on the source. In two frozen stores the previous restore allowed one and two extra sends. Updated databases refused both before contacting the provider, including with the previous API executable. [SMS recovery rehearsal](reports/recovery.md#sms-usage-after-a-logical-restore)
 - A migrated project's verification SMS budget uses one UTC hour across replicas. With a one-send limit, the previous release sent twice per store when UTC and Kathmandu connections shared the same database. Updated peers and a previous/updated pair each sent once per store. [Replica test and upgrade guidance](reports/release.md#one-sms-budget-across-replica-time-zones)
 
+- A real restore spanning a UTC hour made the next allowance available when the recovered tenant came online. A separate old API transaction already waiting before the boundary was charged in the hour it acquired its slot. [Timed HTTP checks](reports/recovery.md#restoring-a-legacy-tenant-across-a-utc-hour-boundary)
+
 ## Deployment-specific validation
 
 - Nonstandard PostgreSQL cluster role grants can prevent a logical dump replay when the recorded grantor was the source bootstrap superuser. The private recovery database stops on this error. Validate a deployment-specific restore for those memberships. [Backup guidance](docs/backup.md)
@@ -67,4 +69,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, run the documented real UTC rollover against the packaged core on a separate database, with UTC+05:45 runtime sessions. Allow up to one hour for the actual boundary. Verify the recovery hold before it, the two fresh sends after it and the shopper’s original receipt. Record the observed times and provider counts. [Reproduction](tests/README.md#verification-sms-budget-after-a-logical-restore)
+Next, exercise a signed pricing-formula update in two frozen bookstore projects while clients request quotes. Through the ordinary API, compare every successful response with the old or new integer formula and check the unchanged neighboring store. Record worker errors and the behavior on an interrupted worker. This tests independent project definitions and the isolated function worker under a live update.

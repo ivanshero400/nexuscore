@@ -233,6 +233,21 @@ On an ordinary live database the previous API and the candidate shared one gatew
 
 Restore-script times were 5.599 seconds on the earlier scripts, 5.408 seconds with the updated scripts and API, and 7.111 seconds with the updated scripts on the previous API. The respective dump sizes were 92,688, 92,693 and 92,693 bytes. These are single local runs.
 
-For a real cutover, fence every source SMS sender before the restore samples its cutoff and keep it fenced. Verify the database clocks are synchronized. The release tested here (`22db194`) required consistent session time zones. The subsequent tenant migration fixes accounting to UTC across differently configured connections. [Replica results](release.md#one-sms-budget-across-replica-time-zones) On physical recovery the database replays the ledger and any existing guard at its WAL position. Confirm actual provider expenditure separately before enabling sends.
+For a real cutover, fence every source SMS sender before the restore samples its cutoff and keep it fenced. Verify the database clocks are synchronized. The release tested here (`22db194`) required consistent session time zones. The subsequent tenant migration fixes accounting to UTC across differently configured connections. On physical recovery the database replays the ledger and any existing guard at its WAL position. Confirm actual provider expenditure separately before enabling sends. [Replica results](release.md#one-sms-budget-across-replica-time-zones)
 
 [Previous result](restored-sms-budget-baseline.json) · [Updated result](restored-sms-budget.json) · [Older API with updated restore](restored-sms-budget-previous-api.json) · [Reproduction](../tests/README.md#verification-sms-budget-after-a-logical-restore)
+
+## Restoring a legacy tenant across a UTC hour boundary
+
+Two real logical restores used the previous API (`22db194`) on the source and an updated API on recovery. Source runtime sessions used Asia/Kathmandu. Each snapshot contained one recent charge in a fractional-offset bucket in the first bookstore. Its archived neighbor had no usage row. Before cutover, the stores each sent two messages and the source API stopped. In each isolated run a test-only PostgreSQL trigger delayed processing of the first tenant until just after 2026-12-01T00:00:00+00:00. Both installations sampled their shared cutoff before that instant. The quota tables, database clock and stored cutoff received no test modifications.
+
+| Operator package | Common cutoff (UTC) | Time spent in the test delay | Successful new-hour sends, used store / empty store |
+|---|---|---:|---:|
+| Intermediate UTC installer (`cfc859a`) | 2026-11-30T23:58:17.013728+00:00 | 103.020 s | 0 / 2 |
+| Corrected installer | 2026-11-30T23:58:16.698874+00:00 | 103.206 s | 2 / 2 |
+
+The intermediate installer applied the ordinary upgrade hold to the first store at tenant processing time. Three post-boundary starts returned 429. The corrected installer used the existing source cutoff for a first-time UTC installation. Each restored store admitted two starts and refused a third. The original buyer opened the same private receipt. A separately tested snapshot with a legitimate older UTC hold retained its original value across two restores.
+
+An independent database-only comparison moved only the shared cutoff sample to one microsecond before a UTC boundary. Both operator packages preserved the 12,001-message fractional-offset row during restoration. With a one-send cap in the following hour the intermediate operator admitted zero of two reservations and the corrected operator admitted one. This comparison used the old runtime role and SQL without contacting a messaging gateway.
+
+In a normal restore completed before the boundary, the real PostgreSQL clock advanced while the recovered client waited 2406.462 seconds. Both stores returned 429 before the change, then each sent two messages and refused the third. The cutoff stayed fixed. [Full observations](sms-replica-quotas.json) · [Reproduction](../tests/README.md#a-legacy-tenant-restored-across-a-utc-boundary)
