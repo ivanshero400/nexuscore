@@ -70,19 +70,34 @@ class CatalogExport(unittest.TestCase):
             def log_message(self, *_):
                 pass
 
+        php = self.root / "php-service"
+        explicit_flask = self.root / "flask-service"
         with origin(Reply) as url, contextlib.redirect_stdout(io.StringIO()):
-            exporter.main(["--url", url, "--project-id", PROJECT, "--resource", RESOURCE,
-                           "--sources-file", str(self.keys), "--out", str(self.out)])
+            args = ["--url", url, "--project-id", PROJECT, "--resource", RESOURCE,
+                    "--sources-file", str(self.keys)]
+            exporter.main([*args, "--out", str(self.out)])
+            exporter.main([*args, "--target", "flask", "--out", str(explicit_flask)])
+            exporter.main([*args, "--target", "php", "--out", str(php)])
         path = f"/v1/projects/{PROJECT}/catalog/books/snapshot"
-        self.assertEqual(observed, [(path, "Bearer " + PUBLIC), (path, "Bearer " + SELLER)])
+        self.assertEqual(observed, [(path, "Bearer " + PUBLIC), (path, "Bearer " + SELLER)] * 3)
         self.assertEqual({p.name for p in self.out.iterdir()},
                          {"README.md", "app.py", "wire.py", "manifest.json", "requirements.txt", "catalog.sqlite"})
-        for file in self.out.iterdir():
-            raw = file.read_bytes()
-            for token in (PUBLIC, SELLER):
-                self.assertNotIn(token.encode(), raw)
+        self.assertEqual({p.name: p.read_bytes() for p in self.out.iterdir()},
+                         {p.name: p.read_bytes() for p in explicit_flask.iterdir()})
+        self.assertEqual({f.relative_to(php).as_posix() for f in php.rglob("*") if f.is_file()},
+                         {"README.md", "public/index.php", "catalog.php", "catalog.sqlite", "manifest.json"})
+        for project in (self.out, php):
+            for file in project.rglob("*"):
+                if file.is_file():
+                    raw = file.read_bytes()
+                    for token in (PUBLIC, SELLER):
+                        self.assertNotIn(token.encode(), raw)
         manifest = json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(manifest["format"], "nexuscore.flask-catalog.v1")
+        self.assertEqual(json.loads((php / "manifest.json").read_text()),
+                         {**manifest, "format": "nexuscore.php-catalog.v1"})
         database = self.out / "catalog.sqlite"
+        self.assertEqual(database.read_bytes(), (php / "catalog.sqlite").read_bytes())
         self.assertEqual(manifest["catalog_sha256"], hashlib.sha256(database.read_bytes()).hexdigest())
         with contextlib.closing(sqlite3.connect(database)) as db:
             rows = dict(db.execute("SELECT scope,body FROM entries"))
@@ -92,6 +107,66 @@ class CatalogExport(unittest.TestCase):
             self.assertIn('"number_text":"1E+2"', body)
         self.assertNotIn("seller_note", json.loads(rows["public"]))
         self.assertEqual(json.loads(rows["seller"])["seller_note"], "only for this seller")
+
+    def test_php_template_failure_preserves_other_exports(self):
+        existing = self.root / "existing"
+        existing.mkdir()
+        marker = existing / "marker"
+        marker.write_bytes(b"original")
+        sources = exporter.read_sources(self.keys)
+        with patch.object(exporter.NexusClient, "catalog_snapshot", return_value=json.dumps(SNAPSHOT).encode()) as fetch:
+            with self.assertRaisesRegex(exporter.ExportError, "already exists"):
+                exporter.export("http://127.0.0.1", PROJECT, RESOURCE, sources, existing, target="php")
+            with self.assertRaisesRegex(exporter.ExportError, "supported"):
+                exporter.export("http://127.0.0.1", PROJECT, RESOURCE, sources, self.out, target="unknown")
+            fetch.assert_not_called()
+            with patch.object(exporter, "PHP_TEMPLATES", self.root / "missing-templates"):
+                with self.assertRaises(FileNotFoundError):
+                    exporter.export("http://127.0.0.1", PROJECT, RESOURCE, sources, self.out, target="php")
+            self.assertEqual(fetch.call_count, len(sources))
+        self.assertEqual(marker.read_bytes(), b"original")
+        self.assertEqual(set(self.root.iterdir()), {existing, self.keys})
+
+    def test_laravel_bundle_matches_flask_scopes_and_only_publishes_front_controller(self):
+        laravel = self.root / "laravel-service"
+        with patch.object(exporter.NexusClient, "catalog_snapshot", return_value=json.dumps(SNAPSHOT).encode()):
+            exporter.export("http://127.0.0.1", PROJECT, RESOURCE, exporter.read_sources(self.keys), self.out)
+            with contextlib.redirect_stdout(io.StringIO()):
+                exporter.main(["--target", "laravel", "--url", "http://127.0.0.1", "--project-id", PROJECT,
+                               "--resource", RESOURCE, "--sources-file", str(self.keys), "--out", str(laravel)])
+        expected = {"README.md", "manifest.json", "catalog.sqlite", "catalog.php", "public/index.php",
+                    "composer.json", "composer.lock", "artisan", "bootstrap/app.php", "bootstrap/providers.php",
+                    "config/cache.php", "routes/catalog.php", "app/Http/Controllers/CatalogController.php"}
+        self.assertEqual({f.relative_to(laravel).as_posix() for f in laravel.rglob("*") if f.is_file()}, expected)
+        self.assertEqual(list((laravel / "public").iterdir()), [laravel / "public/index.php"])
+        self.assertTrue(os.access(laravel / "artisan", os.X_OK))
+        for directory in ("bootstrap/cache", "storage/framework/cache/data", "storage/framework/sessions",
+                          "storage/framework/views", "storage/logs", "resources/views"):
+            self.assertTrue((laravel / directory).is_dir())
+            self.assertEqual(list((laravel / directory).iterdir()), [])
+        flask_manifest = json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(json.loads((laravel / "manifest.json").read_text()),
+                         {**flask_manifest, "format": "nexuscore.laravel-catalog.v1"})
+        self.assertEqual((self.out / "catalog.sqlite").read_bytes(), (laravel / "catalog.sqlite").read_bytes())
+        for name in expected:
+            raw = (laravel / name).read_bytes()
+            for token in (PUBLIC, SELLER):
+                self.assertNotIn(token.encode(), raw)
+
+    def test_laravel_missing_lock_aborts_publication(self):
+        copyfile = exporter.shutil.copyfile
+
+        def missing_lock(source, output):
+            if source.name == "composer.lock":
+                raise FileNotFoundError(source.name)
+            return copyfile(source, output)
+
+        with patch.object(exporter.shutil, "copyfile", side_effect=missing_lock), \
+             patch.object(exporter.NexusClient, "catalog_snapshot", return_value=json.dumps(SNAPSHOT).encode()):
+            with self.assertRaisesRegex(FileNotFoundError, "composer.lock"):
+                exporter.export("http://127.0.0.1", PROJECT, RESOURCE, exporter.read_sources(self.keys),
+                                self.out, target="laravel")
+        self.assertEqual(set(self.root.iterdir()), {self.keys})
 
     def test_invalid_source_file(self):
         self.keys.chmod(0o644)

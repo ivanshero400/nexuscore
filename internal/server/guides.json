@@ -673,17 +673,18 @@
     ]
   },
   "standalone-catalog": {
-    "title": "Export a frozen resource as a scoped read-only Flask catalog",
+    "title": "Export a frozen resource as a scoped Flask, PHP or Laravel catalog",
     "setup": [
       "Freeze the source project and choose one resource. Select up to eight source credentials for named GET roles or verified assigned-role sessions. The database applies row and field policy for each scope.",
-      "Create a private owner-only JSON file mapping scope aliases to source credentials. Run python3 sdk/standalone/export_catalog.py --url <origin> --project-id <id> --resource books --sources-file <private-file> --out ./book-catalog from the source checkout.",
-      "Use the generated README to create independent runtime keys with NEXUS_CATALOG_KEYS_FILE. Serve the generated WSGI app and query its data routes. Use fields, limit, offset and sort=id or sort=-id.",
+      "Create a private owner-only JSON file mapping scope aliases to source credentials. From the source checkout run python3 sdk/standalone/export_catalog.py --target <flask|php|laravel> --url <origin> --project-id <id> --resource books --sources-file <private-file> --out ./book-catalog. Flask is the default.",
+      "Use the generated README to create independent runtime keys in the file named by NEXUS_CATALOG_KEYS_FILE. For PHP use PDO SQLite and public/index.php. For Laravel install the bundled composer.lock first. Serve PHP targets from the public/ document root. Flask serves app:app. List options include fields, limit, offset and sort=id or sort=-id.",
       "Each capture is a snapshot for one caller. Scopes must have the same project revision. New records, source role changes and source account revocation require a new capture or an independent key change on the generated service."
     ],
     "security": [
       "Use a named role restricted to published rows or an assigned-role account session with a declared owner field. Keep all source tokens and generated grants in server-side secret storage.",
       "Each scope is bounded to 2,000 complete rows and 8 MiB. A failed or mixed-revision capture leaves the destination unpublished.",
-      "The SQLite file contains the combined visible data for all included scopes. Protect the generated directory and checked manifest through the deployment process."
+      "The SQLite file contains the combined visible data for all included scopes. Protect the generated directory and checked manifest through the deployment process.",
+      "Only public/ is a web document root for the PHP and Laravel targets. Keep catalog.sqlite, manifest.json, runtime keys and Laravel dependencies in private server paths."
     ],
     "requests": [
       {
@@ -696,7 +697,7 @@
         "method": "GET",
         "path": "/v1/projects/{id}/data/{resource}?limit=2&offset=0",
         "credential": "new generated-service scope bearer",
-        "origin": "standalone Flask catalog",
+        "origin": "generated catalog service",
         "purpose": "Read the first two rows visible to this scope from the exported SQLite database."
       }
     ],

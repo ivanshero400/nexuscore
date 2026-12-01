@@ -647,3 +647,39 @@ The benchmark accepts the generated test bookstore and starts its own Waitress p
 For the before/after comparison of repeated reads, use the same generated database, manifest and key mapping. Keep the uncached runner and template from Git revision `7d59ce6` in a separate checkout. Copy the generated example to a private test directory and replace only its `app.py` with the one from that checkout. Run that checkout's load script against this copy and the current checkout's load script against the current example. Run the stages in separate processes on an otherwise idle host. The release measurements used the order uncached, current, current, uncached. Each startup generated fresh keys and checked all three scopes.
 
 For the one-minute sustained measurement, rerun the load command with `--sustain`. It offers 120,000 listing reads with the same Waitress process and clients.
+
+### Standalone PHP and Laravel catalogs
+
+Use the disposable PostgreSQL fixture, a compiled NexusCore executable, a Flask virtual environment, Node with TypeScript support, PHP with PDO SQLite (SQLite 3.38+), and Composer for the Laravel target. The tested Laravel 13 lock requires PHP 8.3+ and its declared extensions. The plain PHP target supports PHP 8.2+.
+
+```sh
+go build -o .nexus/catalog-core ./cmd/nexus
+python3 -B tests/run_standalone_php_catalog.py --core .nexus/catalog-core --python "$PWD/.venv/bin/python" \
+  --php "$(command -v php)" --composer "$(command -v composer)" --example-out .nexus/books-php \
+  --laravel-example-out .nexus/books-laravel --output .nexus/php-catalog-parity.json
+python3 -B tests/run_catalog_wire.py --core .nexus/catalog-core --python "$PWD/.venv/bin/python" \
+  --php "$(command -v php)" --composer "$(command -v composer)" --output .nexus/php-catalog-wire.json
+python3 -B tests/run_php_catalog_recovery.py --php "$(command -v php)" --composer "$(command -v composer)" \
+  --catalog .nexus/books-php --laravel .nexus/books-laravel --output .nexus/php-catalog-recovery.json
+```
+
+Choose new directories for the examples. The parity test exports the same frozen resource and authorized scopes to each runtime, then checks ordinary reads after removing the source API and database. Laravel dependencies are installed from the lock into a disposable copy. To repeat the install offline, first fill a private `COMPOSER_CACHE_DIR` with a standard locked install and set `COMPOSER_DISABLE_NETWORK=1` for the test. Omit `--composer` and `--laravel-example-out` for the standalone PHP comparison. Run the wire test again with `--resource research_notes` to exercise a different native resource name through the three generators and their independent routes.
+
+The recovery drill rotates a key on the same listener, restores an invalid grant file and replaces a test copy of SQLite with a different, valid database. The data route must refuse integrity mismatches and recover its original rows when the matching database is restored. The lightweight health endpoint checks availability of the files and schema. The data endpoint verifies the SQLite file digest on authorized reads.
+
+On Linux, the following drill starts a private Nginx listener and a dedicated two-worker PHP-FPM pool for each export. Run it as an unprivileged account with Linux pidfd support. It targets a worker in its own temporary pool, checks the replacement, stops the master, and checks the same endpoint after a fresh master starts.
+
+```sh
+python3 -B tests/run_php_fpm_catalog.py --php "$(command -v php)" --composer "$(command -v composer)" \
+  --nginx "$(command -v nginx)" --fpm "$(command -v php-fpm)" --catalog .nexus/books-php \
+  --laravel .nexus/books-laravel --output .nexus/php-fpm-recovery.json
+```
+
+For the load comparison, provide two executable paths for the same PHP-FPM build. One must run with OPcache disabled, the other with OPcache enabled and JIT disabled. Each executable can be a wrapper that starts FPM with its own INI file and forwards all arguments. Supply the private Composer cache used for the locked install. The benchmark runs five-second stages at 100, 500, 1,000 and 2,000 offered requests per second, validating the fields and records for each of three scopes. It records both sent requests and arrivals dropped before transmission.
+
+```sh
+export COMPOSER_DISABLE_NETWORK=1
+python3 -B tests/run_php_fpm_load.py --php "$(command -v php)" --composer "$(command -v composer)" \
+  --nginx "$(command -v nginx)" --fpm "$FPM_WITHOUT_OPCACHE" --fpm-opcache "$FPM_WITH_OPCACHE" \
+  --catalog .nexus/books-php --laravel .nexus/books-laravel --artisan-cache --output .nexus/php-fpm-load.json
+```

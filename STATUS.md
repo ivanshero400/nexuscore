@@ -4,6 +4,8 @@
 
 ## Verified scope
 
+- A frozen resource can be exported to plain PHP or an independent Laravel 13 application with a framework route, controller, Artisan and locked Composer dependencies. All three catalog targets preserve native scope projections and use fresh runtime grants. [Operator guide](docs/standalone-catalog.md) · [Evidence](reports/release.md#standalone-php-and-laravel-book-catalogs)
+
 - A frozen resource can be exported as an independent Flask/SQLite catalog. The source applies named-role field and row grants plus verified seller ownership. Public and seller scopes agreed across 55 native reads, 55 reads after source shutdown and 55 after restarting the export. [Catalog guide](docs/standalone-catalog.md) · [Measurements](reports/release.md#standalone-flask-catalog-for-publishers-and-sellers)
 
 - Standalone Flask export runs selected frozen expression functions independently. An exported bookstore price and fee passed 19 HTTP cases after the source API and database shut down and again after restart. [Export guide](docs/standalone-flask.md) · [Evidence](reports/release.md#standalone-flask-pricing-service)
@@ -67,7 +69,7 @@
 - Run merchant sandbox checkout, buyer approval, refund and webhook registration with the chosen provider account and deployment URLs. Live card processing, cash custody, wallet balances, chargebacks and a regulated settlement service are outside this release.
 - Configure and test the operator's own OAuth callback domains, SMTP delivery, SMS provider and hardware authenticators. Software tests cover the protocol. External delivery quality and carrier policies depend on the deployment.
 - Test the chosen object store, TLS ingress, signing-key custody, backup retention and recovery objectives. Measure sustained load and high availability on the target hardware. Short local benchmark results are evidence for one workload.
-- Project transfer and client SDK generation target NexusCore deployments. Standalone Flask exports cover explicitly selected integer expressions and immutable scoped catalogs. Both targets use new service credentials. Whole-project code generation for Laravel, PHP and Flask is pending, including persistent data, end-user identity, role policies, transactional workflows and payment operations.
+- Project transfer and client SDK generation target NexusCore deployments. Standalone exports cover selected integer expressions in Flask and immutable scoped catalogs in Flask, PHP and Laravel. They use independent runtime credentials. Generating a complete writable application with identity, mutable authorization, transactional workflows and payment operations remains pending.
 - The project API supports documented types, relations, declared policies and workflow actions. Custom functions use a bounded scalar ABI. Add and verify a connector before advertising a new provider. Project imports omit secrets, sessions and provider receipts. Upgrades that change column types or need a domain-specific backfill require an operator migration.
 - No public deployment or third-party security certification was performed. Consult the security report and acceptance results when choosing a production rollout.
 
@@ -75,4 +77,4 @@
 
 Read reports/verification.md and reports/install.md. Run ops/resume-check.sh for an exclusive build check. Record a new measured result and test the normal API path for any fix. The local release gate is recorded in reports/release.md. Subsequent scheduled runs should check out or reopen this revision, rerun affected regressions, and record a new measurement only when the workload or implementation changes. A longer soak on a dedicated host and real merchant/provider sandbox confirmation remain separate deployment validation items.
 
-Next, exercise the same frozen bookstore catalog from a standalone PHP target. Reuse the native authorization snapshot and its data format. Compare the generated PHP service against the tested Flask and NexusCore responses, including separate seller ownership, exact numbers, pagination, refusal of writes and restart with the source offline. Track full Laravel project generation and writable inventory/order transactions separately.
+Next, test a strictly limited writable target for independent Laravel projects. Start with a declared inventory transaction using fresh scoped credentials, native constraints and durable idempotency receipts. Use two buyers competing for the final book to verify exactly one committed reservation, isolation of seller records and replay after restarting the generated service with the source offline. Reject unsupported workflow or permission constructs during export. Keep the read-only catalog target independently selectable.

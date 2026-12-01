@@ -1,0 +1,1376 @@
+{
+  "completed_utc": "2026-12-01T02:04:09.918809+00:00",
+  "binary_sha256": {
+    "core": "0a78ddfef1acec5b65d92e7c95e1034eea2dd57686fa29df3c7dc2814c8e09e0",
+    "worker": "46a515daf41f0569ae4027dd1e8354ae5858bd79ead716a93c813bbd54e937ed",
+    "signer": "c3eadebd74ed767b3d9ed09189bbe250337091096f1c318c266f0c53835ec3f1"
+  },
+  "standalone_parity": {
+    "result": "passed",
+    "runtime": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "core_sha256": "0a78ddfef1acec5b65d92e7c95e1034eea2dd57686fa29df3c7dc2814c8e09e0",
+    "source_mode": "production",
+    "definition_version": 1,
+    "source_rows": 7,
+    "source": {
+      "scopes": {
+        "seller_a": {
+          "book_titles": [
+            "Moon Atlas",
+            "Night Draft",
+            "North Wind"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor",
+            "published",
+            "seller_note"
+          ],
+          "visible_rows": 3,
+          "inaccessible_rows": 4
+        },
+        "seller_b": {
+          "book_titles": [
+            "East Wind",
+            "Tide Draft",
+            "Tide Tables"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor",
+            "published",
+            "seller_note"
+          ],
+          "visible_rows": 3,
+          "inaccessible_rows": 4
+        },
+        "catalog": {
+          "book_titles": [
+            "East Wind",
+            "Moon Atlas",
+            "North Wind",
+            "Tide Tables"
+          ],
+          "fields": [
+            "id",
+            "title",
+            "price_minor"
+          ],
+          "visible_rows": 4,
+          "inaccessible_rows": 3
+        }
+      },
+      "calls": 55
+    },
+    "flask_after_source_shutdown": 55,
+    "php_after_source_shutdown": 55,
+    "php_after_restart": 55,
+    "source_apis_stopped": 2,
+    "source_database_removed": true,
+    "source_assigned_role_sellers": 2,
+    "identical_sqlite_and_scope_metadata": true,
+    "revoked_source_seller_reexport_refused": true,
+    "php_previous_seller_key_after_rotation_http": 403,
+    "php_write_http": 405,
+    "php_private_urls": {
+      "README.md": 404,
+      "catalog.php": 404,
+      "catalog.sqlite": 404,
+      "manifest.json": 404
+    },
+    "source_secrets_and_unselected_rows_excluded": true,
+    "generated_files_sha256": {
+      "README.md": "2149a39601437e10c288a21775868e5906bbf0b312261c461ae2328a19421885",
+      "catalog.php": "386df6ad6b815d45cbfc6fdc82241d6fea8984e9cfd279ce394afc75e617e1fb",
+      "catalog.sqlite": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+      "manifest.json": "650cb1ed8a3dbc7048f34c9341e1a01f91afbc8d817869cd61b6cdecec3302e8",
+      "public/index.php": "6664a271825cd7a633e487be3a78e37b40855bd6fafeca4bd7a642f2dd4cc7da"
+    },
+    "laravel": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "catalog_controller_registered": true,
+      "composer_network_disabled": true,
+      "after_source_shutdown": 55,
+      "after_restart": 55,
+      "previous_seller_key_after_rotation_http": 403,
+      "write_http": 405,
+      "private_urls": {
+        "README.md": 404,
+        "app/Http/Controllers/CatalogController.php": 404,
+        "artisan": 404,
+        "bootstrap/app.php": 404,
+        "bootstrap/providers.php": 404,
+        "catalog.php": 404,
+        "catalog.sqlite": 404,
+        "composer.json": 404,
+        "composer.lock": 404,
+        "config/cache.php": 404,
+        "manifest.json": 404,
+        "routes/catalog.php": 404
+      },
+      "artisan_optimize_and_clear_passed": true,
+      "generated_files_sha256": {
+        "README.md": "545fc3e682da47f3b39175d54d1210b24e98517ca047571d3d21d29310e7da13",
+        "app/Http/Controllers/CatalogController.php": "86d092ff4d12158fe56708dff9815ba59d59e2b24f67006fe2c1a8c37f7ad3e0",
+        "artisan": "c6b1fe9d2d3539b5f3a10c70669f9fbfd6d036d4bdee08a49d7493603abcc4a7",
+        "bootstrap/app.php": "c2b29c81ac7e3c985c9834271b2d296cad83f8199bb794ef5529fb9d007209ad",
+        "bootstrap/providers.php": "e3a18d7aab12d038391ec3d65609c583a694d4486dda9ca68dbac564f40d130d",
+        "catalog.php": "386df6ad6b815d45cbfc6fdc82241d6fea8984e9cfd279ce394afc75e617e1fb",
+        "catalog.sqlite": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+        "composer.json": "8c8545cf77432cfab8c1f8b633c1b1e259d3aa713092faf9b10498c78aaedd89",
+        "composer.lock": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+        "config/cache.php": "a53ccc97fd17ca489ec4e12f0609dd76108424f6396847d73a577ec63bddaa09",
+        "manifest.json": "89001861c1ebe2d350b44453ba7719542f291167c7ffd3d806688327fbb2dba6",
+        "public/index.php": "477849c8546a8b3b8b83276eb52ebf461cdbcf623677ad462b08955411df9b86",
+        "routes/catalog.php": "f837b0f49d78bc38c1a5cba58508a9b8759b836a4da3efcaa15dec6e8b4ed513"
+      }
+    }
+  },
+  "wire_precision": {
+    "status": "passed",
+    "resource": "books",
+    "core_sha256": "0a78ddfef1acec5b65d92e7c95e1034eea2dd57686fa29df3c7dc2814c8e09e0",
+    "node_version": "v24.22.3",
+    "sdk_snapshot": {
+      "sha256": "9573242417f8e9f93463b9969209dfff697a4f0a3d020840f924e040a766fec8",
+      "bytes": 1172,
+      "python_bytes_identical": true,
+      "typescript_bytes_digest_identical": true
+    },
+    "native_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "source_database_removed": true,
+    "independent_flask_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "verified_values": {
+      "integer_min": "-9223372036854775808",
+      "integer_max": "9223372036854775807",
+      "decimal_string": "98765432109876543210.12345678901234567890000",
+      "nested_integer": "900719925474099312345678901234567890123456789",
+      "nested_fraction": "0.123456789012345678901234567890123456789",
+      "nested_exponent": "9.87654321098765432109876543210987654321e-70",
+      "base64_decoded_bytes": 256,
+      "unicode_text": "كتاب «المكتبة» – 𐍈 📚",
+      "typed_boolean_and_json_null": true,
+      "nullable_column": true
+    },
+    "independent_php_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "standalone_numeric_tokens_match_source": true,
+    "php_runtime": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "independent_laravel_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "laravel_runtime": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "catalog_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "completed_utc": "2026-12-01T02:03:35.741532+00:00"
+  },
+  "artifact_and_key_recovery": {
+    "status": "passed",
+    "targets": {
+      "php": {
+        "rotated_key_without_restart": {
+          "http": 403,
+          "code": "forbidden"
+        },
+        "unchanged_neighbor_rows": 4,
+        "duplicate_key_configuration": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "changed_but_valid_sqlite": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "health_on_digest_mismatch_http": 200,
+        "health_on_missing_sqlite": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "restored_seller_rows": 3,
+        "same_listener_recovered": true
+      },
+      "laravel": {
+        "rotated_key_without_restart": {
+          "http": 403,
+          "code": "forbidden"
+        },
+        "unchanged_neighbor_rows": 4,
+        "duplicate_key_configuration": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "changed_but_valid_sqlite": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "health_on_digest_mismatch_http": 200,
+        "health_on_missing_sqlite": {
+          "http": 503,
+          "code": "catalog_unavailable"
+        },
+        "restored_seller_rows": 3,
+        "same_listener_recovered": true
+      }
+    },
+    "completed_utc": "2026-12-01T02:03:38.810744+00:00"
+  },
+  "second_resource_wire": {
+    "status": "passed",
+    "resource": "research_notes",
+    "core_sha256": "0a78ddfef1acec5b65d92e7c95e1034eea2dd57686fa29df3c7dc2814c8e09e0",
+    "node_version": "v24.22.3",
+    "sdk_snapshot": {
+      "sha256": "c41457e4737d4aead4c7cd6df1d6261190bef47af970d14c5b3a301b8abb6757",
+      "bytes": 1181,
+      "python_bytes_identical": true,
+      "typescript_bytes_digest_identical": true
+    },
+    "native_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "source_database_removed": true,
+    "independent_flask_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "verified_values": {
+      "integer_min": "-9223372036854775808",
+      "integer_max": "9223372036854775807",
+      "decimal_string": "98765432109876543210.12345678901234567890000",
+      "nested_integer": "900719925474099312345678901234567890123456789",
+      "nested_fraction": "0.123456789012345678901234567890123456789",
+      "nested_exponent": "9.87654321098765432109876543210987654321e-70",
+      "base64_decoded_bytes": 256,
+      "unicode_text": "كتاب «المكتبة» – 𐍈 📚",
+      "typed_boolean_and_json_null": true,
+      "nullable_column": true
+    },
+    "independent_php_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "standalone_numeric_tokens_match_source": true,
+    "php_runtime": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "independent_laravel_reads": [
+      "list",
+      "record",
+      "field_selection"
+    ],
+    "laravel_runtime": {
+      "framework": "Laravel Framework 13.44.1",
+      "locked_composer_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+      "catalog_controller_registered": true,
+      "composer_network_disabled": true
+    },
+    "completed_utc": "2026-12-01T02:03:34.971494+00:00"
+  },
+  "php_8_2_compatibility": {
+    "status": "passed",
+    "verified_utc": "2026-12-01T02:02:25.460224+00:00",
+    "runtime": {
+      "php": "8.2.36",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite"
+    },
+    "source": "Signed Debian bookworm-security InRelease (PHP 8.2 CLI, common and PDO SQLite) and signed bookworm main for libargon2-1. Packages were individually SHA-256/size verified and privately extracted with dpkg-deb; host SQLite system library. Virtual PHP CLI was launched with -n, extension=pdo and extension=pdo_sqlite.",
+    "archive_verification": {
+      "signer_fingerprint": "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0",
+      "release_date": "Tue, 01 Dec 2026 01:33:13 UTC",
+      "valid_until": "Tue, 08 Dec 2026 01:33:13 UTC",
+      "index_sha256": "84d8abeaf3b586eda3456716299c1d198db64a175f0e34791c9ec5678d3c4551",
+      "packages": {
+        "php8.2-cli": {
+          "Version": "8.2.36-1~deb12u1",
+          "SHA256": "a9a57edd7ea11c1e702e2b189c3f2427df8e0d5f3c00e380def5283f2c150b7c",
+          "Size": "1756464",
+          "Filename": "pool/updates/main/p/php8.2/php8.2-cli_8.2.36-1~deb12u1_amd64.deb"
+        },
+        "php8.2-common": {
+          "Version": "8.2.36-1~deb12u1",
+          "SHA256": "605d2e226045c58158722332806f5e87d66d6a2220b23c7158133c1b1c118ae2",
+          "Size": "694264",
+          "Filename": "pool/updates/main/p/php8.2/php8.2-common_8.2.36-1~deb12u1_amd64.deb"
+        },
+        "php8.2-sqlite3": {
+          "Version": "8.2.36-1~deb12u1",
+          "SHA256": "c58006936e2dd4b0b417e85f07344c247a9a5ee714db618fd9dc3927d11c3fd2",
+          "Size": "30408",
+          "Filename": "pool/updates/main/p/php8.2/php8.2-sqlite3_8.2.36-1~deb12u1_amd64.deb"
+        }
+      },
+      "additional_dependency": {
+        "base_index_sha256": "9e0b5aabb2465b3d2e7a7fe27f9913846277833f7a2826e7767acccff5b588c5",
+        "Package": "libargon2-1",
+        "Version": "0~20171227-0.3+deb12u1",
+        "SHA256": "4a8155b06270b88eed34d132acfc8ccc0b85499e1c4bfd7f31f8b199af42b1de",
+        "Filename": "pool/main/a/argon2/libargon2-1_0~20171227-0.3+deb12u1_amd64.deb"
+      }
+    },
+    "runtime_files_sha256": {
+      "catalog.php": "386df6ad6b815d45cbfc6fdc82241d6fea8984e9cfd279ce394afc75e617e1fb",
+      "public/index.php": "6664a271825cd7a633e487be3a78e37b40855bd6fafeca4bd7a642f2dd4cc7da",
+      "catalog.sqlite": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+      "manifest.json": "650cb1ed8a3dbc7048f34c9341e1a01f91afbc8d817869cd61b6cdecec3302e8"
+    },
+    "bookstore_contract": {
+      "published_and_seller_visibility_independent_of_database": true,
+      "regular_and_projected_items": true,
+      "exact_price_above_js_safe_integer": true,
+      "pagination_and_write_refusal": true,
+      "checks_by_scope": {
+        "catalog": {
+          "visible_rows": 4,
+          "foreign_rows_refused": 2,
+          "checks": 15
+        },
+        "seller_a": {
+          "visible_rows": 3,
+          "foreign_rows_refused": 3,
+          "checks": 14
+        },
+        "seller_b": {
+          "visible_rows": 3,
+          "foreign_rows_refused": 3,
+          "checks": 14
+        }
+      }
+    },
+    "recovery": {
+      "status": "passed",
+      "targets": {
+        "php": {
+          "rotated_key_without_restart": {
+            "http": 403,
+            "code": "forbidden"
+          },
+          "unchanged_neighbor_rows": 4,
+          "duplicate_key_configuration": {
+            "http": 503,
+            "code": "catalog_unavailable"
+          },
+          "changed_but_valid_sqlite": {
+            "http": 503,
+            "code": "catalog_unavailable"
+          },
+          "health_on_digest_mismatch_http": 200,
+          "health_on_missing_sqlite": {
+            "http": 503,
+            "code": "catalog_unavailable"
+          },
+          "restored_seller_rows": 3,
+          "same_listener_recovered": true
+        }
+      },
+      "completed_utc": "2026-12-01T02:02:25.241119+00:00"
+    }
+  },
+  "fastcgi_recovery": {
+    "result": "passed",
+    "versions": {
+      "php": "8.4.27",
+      "sqlite": "3.46.1",
+      "pdo_driver": "sqlite",
+      "nginx": "nginx version: nginx/1.26.3",
+      "php_fpm": "PHP 8.4.27 (fpm-fcgi) (built: Oct 21 2026 07:53:46) (NTS)"
+    },
+    "server": "Nginx HTTP over loopback to a PHP-FPM Unix socket",
+    "fpm_static_workers": 2,
+    "nginx_worker_processes": 1,
+    "targets": {
+      "php": {
+        "target": "php",
+        "laravel_framework": null,
+        "database_sha256": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+        "verified_reads_before_fault": 12,
+        "worker_interrupted_via": "pidfd SIGKILL",
+        "original_other_worker_survived": true,
+        "replacement_observed_ms": 20.493,
+        "verified_reads_on_repaired_pool": 12,
+        "private_files_http": {
+          "manifest.json": 404,
+          "catalog.sqlite": 404,
+          "catalog.php": 404
+        },
+        "forbidden_field_http": 400,
+        "write_http": 405,
+        "no_upstream_http": 502,
+        "verified_restart_ms": 50.246,
+        "previous_seller_key_http": 403,
+        "verified_reads_on_new_master": 12,
+        "nginx_listener_preserved": true
+      },
+      "laravel": {
+        "target": "laravel",
+        "laravel_framework": "Laravel Framework 13.44.1",
+        "database_sha256": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+        "verified_reads_before_fault": 12,
+        "worker_interrupted_via": "pidfd SIGKILL",
+        "original_other_worker_survived": true,
+        "replacement_observed_ms": 22.913,
+        "verified_reads_on_repaired_pool": 12,
+        "private_files_http": {
+          "manifest.json": 404,
+          "catalog.sqlite": 404,
+          "catalog.php": 404
+        },
+        "forbidden_field_http": 400,
+        "write_http": 405,
+        "no_upstream_http": 502,
+        "verified_restart_ms": 328.909,
+        "previous_seller_key_http": 403,
+        "verified_reads_on_new_master": 12,
+        "nginx_listener_preserved": true
+      }
+    }
+  },
+  "composer": {
+    "checked_utc": "2026-12-01T01:46:58.875377+00:00",
+    "command": "composer audit --locked --no-dev --format=json",
+    "exit_code": 0,
+    "composer_version": "2.11.3",
+    "lock_sha256": "c6fae6bc293f95c033110a3a5c802487a8fa45b70e7ab97624e11e03f074e77d",
+    "runtime_package_count": 75,
+    "result_counts": {
+      "advisories": 0,
+      "abandoned": 0,
+      "filter": 0,
+      "cooldown": 0
+    },
+    "official_audit_result": {
+      "advisories": [],
+      "abandoned": [],
+      "filter": [],
+      "cooldown": []
+    },
+    "fresh_install": {
+      "cli": "composer install --no-dev --prefer-dist --no-interaction",
+      "source": "warm Composer cache, COMPOSER_DISABLE_NETWORK=1",
+      "exit_code": 0,
+      "app_key_supplied": false,
+      "source_credential_supplied": false,
+      "framework_version": "13.44.1",
+      "named_routes": {
+        "catalog.health": [],
+        "catalog.records": []
+      }
+    },
+    "framework_optimization": {
+      "baseline_clear": "failed trying unrelated database/database.sqlite",
+      "fixed_cache_store": "file",
+      "optimize_exit_code": 0,
+      "optimized_catalog_health_and_reads": true,
+      "optimized_route_and_key_checks": true,
+      "optimize_clear_exit_code": 0
+    }
+  },
+  "fastcgi_load": {
+    "started_utc": "2026-12-01T01:58:31.827041+00:00",
+    "completed_utc": "2026-12-01T02:00:27.648390+00:00",
+    "catalog_sha256": "b5277e5f4d7373262bc678a5c397b7b49cd94d670e6e07a8376d44ca6a4f1633",
+    "definition_version": 1,
+    "server": {
+      "nginx": "nginx version: nginx/1.26.3",
+      "nginx_workers": 1,
+      "static_fpm_workers": 2,
+      "laravel": "Laravel Framework 13.44.1",
+      "fpm_modes": {
+        "plain": {
+          "php": "8.4.27",
+          "opcache_running": false,
+          "jit_enabled": false
+        },
+        "opcache": {
+          "php": "8.4.27",
+          "opcache_running": true,
+          "jit_enabled": false
+        }
+      }
+    },
+    "workload": "round-robin authenticated public and two seller listings in UUID order",
+    "resources": "CPU and RSS summed across both masters and all three fixed workers; RSS counts shared pages per process",
+    "load_host": {
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "available_cpu_ids": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "cgroup_cpu_max": "400000 100000",
+      "cgroup_memory_max_bytes": "17179869184"
+    },
+    "client_workers": 16,
+    "client_queue_capacity": 32,
+    "seconds_per_stage": 5,
+    "runs": {
+      "php_plain": {
+        "warmup_verified_reads_across_both_workers": 12,
+        "stages": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 166,
+              "catalog": 167,
+              "seller_a": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.322,
+              "p95": 1.869,
+              "p99": 4.103
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 1.188,
+              "p95": 1.601,
+              "p99": 2.496
+            },
+            "server_cpu_seconds": 0.51,
+            "server_cpu_percent_of_one_core": 10.2,
+            "server_start_rss_bytes": 49975296,
+            "server_peak_sampled_rss_bytes": 50024448,
+            "server_end_rss_bytes": 50024448
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 834,
+              "seller_a": 833,
+              "seller_b": 833
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 500.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.106,
+              "p95": 1.535,
+              "p99": 3.236
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.992,
+              "p95": 1.341,
+              "p99": 2.625
+            },
+            "server_cpu_seconds": 2.21,
+            "server_cpu_percent_of_one_core": 44.2,
+            "server_start_rss_bytes": 50024448,
+            "server_peak_sampled_rss_bytes": 50053120,
+            "server_end_rss_bytes": 50053120
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 5000,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 5000,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1667,
+              "seller_a": 1667,
+              "seller_b": 1666
+            },
+            "elapsed_with_drain_seconds": 5.0004,
+            "valid_responses_per_second": 999.92,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.098,
+              "p95": 2.155,
+              "p99": 4.056
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.953,
+              "p95": 1.82,
+              "p99": 3.119
+            },
+            "server_cpu_seconds": 4.23,
+            "server_cpu_percent_of_one_core": 84.59,
+            "server_start_rss_bytes": 50053120,
+            "server_peak_sampled_rss_bytes": 50212864,
+            "server_end_rss_bytes": 50212864
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 9973,
+            "dropped_requests": 27,
+            "drop_reasons": {
+              "full_client_queue": 27
+            },
+            "valid_responses": 9973,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 3327,
+              "seller_b": 3321,
+              "catalog": 3325
+            },
+            "elapsed_with_drain_seconds": 5.0007,
+            "valid_responses_per_second": 1994.33,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1.429,
+              "p95": 15.622,
+              "p99": 24.861
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 1.262,
+              "p95": 8.128,
+              "p99": 11.048
+            },
+            "server_cpu_seconds": 9.0,
+            "server_cpu_percent_of_one_core": 179.98,
+            "server_start_rss_bytes": 50212864,
+            "server_peak_sampled_rss_bytes": 50229248,
+            "server_end_rss_bytes": 50229248
+          }
+        ]
+      },
+      "php_opcache": {
+        "warmup_verified_reads_across_both_workers": 12,
+        "stages": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 167,
+              "seller_b": 166,
+              "seller_a": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.946,
+              "p95": 1.796,
+              "p99": 5.345
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.793,
+              "p95": 1.247,
+              "p99": 4.124
+            },
+            "server_cpu_seconds": 0.32,
+            "server_cpu_percent_of_one_core": 6.4,
+            "server_start_rss_bytes": 57249792,
+            "server_peak_sampled_rss_bytes": 57348096,
+            "server_end_rss_bytes": 57348096
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 833,
+              "catalog": 834,
+              "seller_a": 833
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 500.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.749,
+              "p95": 1.604,
+              "p99": 3.325
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.624,
+              "p95": 1.076,
+              "p99": 2.53
+            },
+            "server_cpu_seconds": 1.28,
+            "server_cpu_percent_of_one_core": 25.6,
+            "server_start_rss_bytes": 57352192,
+            "server_peak_sampled_rss_bytes": 57454592,
+            "server_end_rss_bytes": 57454592
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 4996,
+            "dropped_requests": 4,
+            "drop_reasons": {
+              "full_client_queue": 4
+            },
+            "valid_responses": 4996,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1665,
+              "seller_a": 1666,
+              "seller_b": 1665
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 999.2,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.706,
+              "p95": 1.69,
+              "p99": 32.478
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.596,
+              "p95": 1.193,
+              "p99": 4.725
+            },
+            "server_cpu_seconds": 2.48,
+            "server_cpu_percent_of_one_core": 49.6,
+            "server_start_rss_bytes": 57462784,
+            "server_peak_sampled_rss_bytes": 57466880,
+            "server_end_rss_bytes": 57466880
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 10000,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 10000,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 3334,
+              "seller_a": 3333,
+              "seller_b": 3333
+            },
+            "elapsed_with_drain_seconds": 5.0004,
+            "valid_responses_per_second": 1999.86,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 0.791,
+              "p95": 2.482,
+              "p99": 5.08
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 0.645,
+              "p95": 1.83,
+              "p99": 3.982
+            },
+            "server_cpu_seconds": 4.66,
+            "server_cpu_percent_of_one_core": 93.19,
+            "server_start_rss_bytes": 57466880,
+            "server_peak_sampled_rss_bytes": 57466880,
+            "server_end_rss_bytes": 57466880
+          }
+        ]
+      },
+      "laravel_opcache": {
+        "warmup_verified_reads_across_both_workers": 12,
+        "stages": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 167,
+              "seller_b": 166,
+              "seller_a": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 4.095,
+              "p95": 6.411,
+              "p99": 11.236
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 3.94,
+              "p95": 5.909,
+              "p99": 10.829
+            },
+            "server_cpu_seconds": 2.05,
+            "server_cpu_percent_of_one_core": 41.0,
+            "server_start_rss_bytes": 84123648,
+            "server_peak_sampled_rss_bytes": 84160512,
+            "server_end_rss_bytes": 84160512
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 833,
+              "catalog": 834,
+              "seller_b": 833
+            },
+            "elapsed_with_drain_seconds": 5.0057,
+            "valid_responses_per_second": 499.43,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 3.57,
+              "p95": 15.374,
+              "p99": 35.176
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 3.449,
+              "p95": 14.761,
+              "p99": 31.4
+            },
+            "server_cpu_seconds": 8.62,
+            "server_cpu_percent_of_one_core": 172.2,
+            "server_start_rss_bytes": 84160512,
+            "server_peak_sampled_rss_bytes": 84324352,
+            "server_end_rss_bytes": 84324352
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 3069,
+            "dropped_requests": 1931,
+            "drop_reasons": {
+              "full_client_queue": 1931
+            },
+            "valid_responses": 3069,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 994,
+              "seller_a": 1042,
+              "seller_b": 1033
+            },
+            "elapsed_with_drain_seconds": 5.0766,
+            "valid_responses_per_second": 604.54,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 76.874,
+              "p95": 93.764,
+              "p99": 118.451
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 25.581,
+              "p95": 32.738,
+              "p99": 43.654
+            },
+            "server_cpu_seconds": 10.22,
+            "server_cpu_percent_of_one_core": 201.32,
+            "server_start_rss_bytes": 84324352,
+            "server_peak_sampled_rss_bytes": 84373504,
+            "server_end_rss_bytes": 84373504
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 3026,
+            "dropped_requests": 6974,
+            "drop_reasons": {
+              "full_client_queue": 6974
+            },
+            "valid_responses": 3026,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 1018,
+              "seller_b": 1010,
+              "seller_a": 998
+            },
+            "elapsed_with_drain_seconds": 5.0749,
+            "valid_responses_per_second": 596.26,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 79.737,
+              "p95": 92.115,
+              "p99": 106.89
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 26.378,
+              "p95": 31.959,
+              "p99": 35.961
+            },
+            "server_cpu_seconds": 10.26,
+            "server_cpu_percent_of_one_core": 202.17,
+            "server_start_rss_bytes": 84377600,
+            "server_peak_sampled_rss_bytes": 84467712,
+            "server_end_rss_bytes": 84467712
+          }
+        ]
+      },
+      "laravel_plain": {
+        "warmup_verified_reads_across_both_workers": 12,
+        "stages": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 241,
+            "dropped_requests": 259,
+            "drop_reasons": {
+              "full_client_queue": 259
+            },
+            "valid_responses": 241,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 78,
+              "seller_b": 82,
+              "catalog": 81
+            },
+            "elapsed_with_drain_seconds": 6.2544,
+            "valid_responses_per_second": 38.53,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1193.979,
+              "p95": 1304.381,
+              "p99": 1333.326
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 402.22,
+              "p95": 466.648,
+              "p99": 475.885
+            },
+            "server_cpu_seconds": 12.38,
+            "server_cpu_percent_of_one_core": 197.94,
+            "server_start_rss_bytes": 79785984,
+            "server_peak_sampled_rss_bytes": 79785984,
+            "server_end_rss_bytes": 79785984
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 247,
+            "dropped_requests": 2253,
+            "drop_reasons": {
+              "full_client_queue": 2253
+            },
+            "valid_responses": 247,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 76,
+              "seller_a": 86,
+              "seller_b": 85
+            },
+            "elapsed_with_drain_seconds": 6.2182,
+            "valid_responses_per_second": 39.72,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1190.661,
+              "p95": 1234.607,
+              "p99": 1243.05
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 395.633,
+              "p95": 443.59,
+              "p99": 447.725
+            },
+            "server_cpu_seconds": 12.4,
+            "server_cpu_percent_of_one_core": 199.41,
+            "server_start_rss_bytes": 79790080,
+            "server_peak_sampled_rss_bytes": 79806464,
+            "server_end_rss_bytes": 79806464
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 238,
+            "dropped_requests": 4762,
+            "drop_reasons": {
+              "full_client_queue": 4762
+            },
+            "valid_responses": 238,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 79,
+              "seller_a": 84,
+              "seller_b": 75
+            },
+            "elapsed_with_drain_seconds": 6.2363,
+            "valid_responses_per_second": 38.16,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1244.284,
+              "p95": 1297.729,
+              "p99": 1303.029
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 416.587,
+              "p95": 467.243,
+              "p99": 478.624
+            },
+            "server_cpu_seconds": 12.41,
+            "server_cpu_percent_of_one_core": 199.0,
+            "server_start_rss_bytes": 79806464,
+            "server_peak_sampled_rss_bytes": 79806464,
+            "server_end_rss_bytes": 79806464
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 237,
+            "dropped_requests": 9763,
+            "drop_reasons": {
+              "full_client_queue": 9763
+            },
+            "valid_responses": 237,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "catalog": 84,
+              "seller_a": 79,
+              "seller_b": 74
+            },
+            "elapsed_with_drain_seconds": 6.2374,
+            "valid_responses_per_second": 38.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 1258.562,
+              "p95": 1343.198,
+              "p99": 1350.524
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 418.811,
+              "p95": 466.053,
+              "p99": 501.88
+            },
+            "server_cpu_seconds": 12.42,
+            "server_cpu_percent_of_one_core": 199.12,
+            "server_start_rss_bytes": 79806464,
+            "server_peak_sampled_rss_bytes": 79806464,
+            "server_end_rss_bytes": 79806464
+          }
+        ]
+      },
+      "laravel_opcache_artisan": {
+        "warmup_verified_reads_across_both_workers": 12,
+        "stages": [
+          {
+            "offered_rps": 100,
+            "offered_requests": 500,
+            "sent_requests": 500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 166,
+              "seller_a": 167,
+              "catalog": 167
+            },
+            "elapsed_with_drain_seconds": 5,
+            "valid_responses_per_second": 100.0,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 3.31,
+              "p95": 6.866,
+              "p99": 13.07
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 3.155,
+              "p95": 6.187,
+              "p99": 12.765
+            },
+            "server_cpu_seconds": 1.75,
+            "server_cpu_percent_of_one_core": 35.0,
+            "server_start_rss_bytes": 82681856,
+            "server_peak_sampled_rss_bytes": 84258816,
+            "server_end_rss_bytes": 84258816
+          },
+          {
+            "offered_rps": 500,
+            "offered_requests": 2500,
+            "sent_requests": 2500,
+            "dropped_requests": 0,
+            "drop_reasons": {},
+            "valid_responses": 2500,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_a": 833,
+              "seller_b": 833,
+              "catalog": 834
+            },
+            "elapsed_with_drain_seconds": 5.0005,
+            "valid_responses_per_second": 499.95,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 2.814,
+              "p95": 7.515,
+              "p99": 26.895
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 2.657,
+              "p95": 7.083,
+              "p99": 21.347
+            },
+            "server_cpu_seconds": 6.72,
+            "server_cpu_percent_of_one_core": 134.39,
+            "server_start_rss_bytes": 84258816,
+            "server_peak_sampled_rss_bytes": 84283392,
+            "server_end_rss_bytes": 84283392
+          },
+          {
+            "offered_rps": 1000,
+            "offered_requests": 5000,
+            "sent_requests": 3963,
+            "dropped_requests": 1037,
+            "drop_reasons": {
+              "full_client_queue": 1037
+            },
+            "valid_responses": 3963,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 1300,
+              "catalog": 1324,
+              "seller_a": 1339
+            },
+            "elapsed_with_drain_seconds": 5.0557,
+            "valid_responses_per_second": 783.87,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 59.15,
+              "p95": 71.266,
+              "p99": 90.361
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 19.777,
+              "p95": 25.01,
+              "p99": 32.35
+            },
+            "server_cpu_seconds": 10.26,
+            "server_cpu_percent_of_one_core": 202.94,
+            "server_start_rss_bytes": 84283392,
+            "server_peak_sampled_rss_bytes": 84287488,
+            "server_end_rss_bytes": 84287488
+          },
+          {
+            "offered_rps": 2000,
+            "offered_requests": 10000,
+            "sent_requests": 4009,
+            "dropped_requests": 5991,
+            "drop_reasons": {
+              "full_client_queue": 5991
+            },
+            "valid_responses": 4009,
+            "errors": 0,
+            "error_breakdown": {},
+            "valid_by_scope": {
+              "seller_b": 1355,
+              "catalog": 1320,
+              "seller_a": 1334
+            },
+            "elapsed_with_drain_seconds": 5.0534,
+            "valid_responses_per_second": 793.33,
+            "valid_latency_ms_from_scheduled": {
+              "p50": 58.373,
+              "p95": 76.505,
+              "p99": 90.182
+            },
+            "valid_latency_ms_from_send": {
+              "p50": 19.533,
+              "p95": 25.717,
+              "p99": 31.312
+            },
+            "server_cpu_seconds": 10.2,
+            "server_cpu_percent_of_one_core": 201.85,
+            "server_start_rss_bytes": 84287488,
+            "server_peak_sampled_rss_bytes": 84287488,
+            "server_end_rss_bytes": 84287488
+          }
+        ],
+        "artisan_optimize": {
+          "cleared_after_pool_shutdown": true,
+          "new_bootstrap_files": [
+            "config.php",
+            "events.php",
+            "routes-v7.php"
+          ]
+        }
+      }
+    },
+    "verified_all_sent_responses": true
+  },
+  "source_admission": {
+    "forward_policy": {
+      "fixture": "one additional stored grant member in a separate test project via PostgreSQL",
+      "unsupported": {
+        "http": 409,
+        "code": "catalog_unsupported_policy"
+      },
+      "original_definition_and_snapshot_restored": true,
+      "core_health_http": 200
+    },
+    "refusals": {
+      "development": {
+        "http": 409,
+        "code": "catalog_not_frozen"
+      },
+      "instance_admin": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "editor": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "deploy": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "reader": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "writer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "post_only": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "other_project": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "missing_bearer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "unknown_bearer": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "revoked": {
+        "http": 403,
+        "code": "forbidden"
+      },
+      "query": {
+        "http": 400,
+        "code": "invalid_request"
+      },
+      "no_resource_grant": {
+        "http": 403,
+        "code": "forbidden"
+      }
+    },
+    "row_boundary": {
+      "exact_eligible": 2000,
+      "excluded_unpublished": 1,
+      "exact_http": 200,
+      "one_row_over": {
+        "http": 413,
+        "code": "catalog_snapshot_limit"
+      },
+      "neighbor_scope_http": 200,
+      "restored_exact_ids": true
+    },
+    "concurrency": {
+      "full_snapshots": 12,
+      "matching_bookends": 12,
+      "committed_two_row_batches": 23,
+      "snapshots_with_a_batch_ack_during_http_request": 12,
+      "distinct_editions_observed": 12
+    },
+    "wire_boundary": {
+      "exact_bytes": 8388608,
+      "exact_http": 200,
+      "one_byte_over": {
+        "http": 413,
+        "code": "catalog_snapshot_limit"
+      },
+      "recovered_bytes": 8001199,
+      "recovered_matches_initial": true
+    },
+    "status": "passed",
+    "started_utc": "2026-12-01T01:46:20.329698+00:00",
+    "completed_utc": "2026-12-01T01:46:26.865523+00:00",
+    "core_sha256": "0a78ddfef1acec5b65d92e7c95e1034eea2dd57686fa29df3c7dc2814c8e09e0",
+    "data_setup": "HTTP project, schema, record and batch endpoints"
+  },
+  "native_regressions": {
+    "go_tests_and_subtests_passed": 285,
+    "go_race_packages": 8,
+    "go_vet": true,
+    "go_mod_verify": true,
+    "standalone_target_unit_tests": 31,
+    "mcp_unittests": 3,
+    "typescript_sdk_tests": 2,
+    "frozen_expression_functions": {
+      "restart_cases": 19,
+      "source_database_removed": true
+    },
+    "signed_price_updates": {
+      "successful_quotes": 100,
+      "ordinary_http_errors": 0,
+      "foreign_update_http": 403
+    },
+    "bookstore": {
+      "verified_sessions": 6,
+      "native_workflows": 11,
+      "definition_sha256": "ff8f6cee3753ece9d3521da31aa443f0790de27fdfb83660acf2d551dde9abd1",
+      "checks": [
+        "verified_members",
+        "native_account_review",
+        "merchant_and_reviewer_policy",
+        "publication",
+        "orders_and_entitlements",
+        "native_protection",
+        "native_wishlist",
+        "session_revocation",
+        "epub_integrity"
+      ]
+    }
+  },
+  "local_preview": {
+    "loopback_health_http": 200,
+    "original_database_container_preserved": true,
+    "schema_and_sample_row_match_before_update": true,
+    "http_mcp_catalog_guide_equal": true
+  }
+}

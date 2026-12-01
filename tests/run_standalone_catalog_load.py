@@ -110,7 +110,7 @@ def metadata_ok(headers, version):
             and "no-store" in headers.get("Cache-Control", ""))
 
 
-def measure(origin, path, keys, version, oracle, pid, rate, seconds):
+def measure(origin, path, keys, version, oracle, pid, rate, seconds, *, sample_usage=proc_usage):
     pending = Queue(maxsize=QUEUE_CAPACITY)
     ready = threading.Barrier(CLIENTS + 1)
     done = threading.Event()
@@ -155,7 +155,7 @@ def measure(origin, path, keys, version, oracle, pid, rate, seconds):
         threads = [pool.submit(client) for _ in range(CLIENTS)]
         try:
             ready.wait(timeout=15)
-            before = proc_usage(pid)
+            before = sample_usage(pid)
             rss = [before["rss_bytes"]]
             start = time.monotonic()
             sample_at = start + 0.2
@@ -166,7 +166,7 @@ def measure(origin, path, keys, version, oracle, pid, rate, seconds):
                     time.sleep(pause)
                 now = time.monotonic()
                 if now >= sample_at:
-                    rss.append(proc_usage(pid)["rss_bytes"])
+                    rss.append(sample_usage(pid)["rss_bytes"])
                     sample_at = now + 0.2
                 if now - due > LATE_LIMIT_SECONDS:
                     dropped["late_generator"] += 1
@@ -178,7 +178,7 @@ def measure(origin, path, keys, version, oracle, pid, rate, seconds):
         finally:
             done.set()
         samples = [sample for thread in threads for sample in thread.result(timeout=20)]
-    after = proc_usage(pid)
+    after = sample_usage(pid)
     rss.append(after["rss_bytes"])
     total = rate * seconds
     verify(len(samples) + sum(dropped.values()) == total, "Measured arrivals do not add up")

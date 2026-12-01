@@ -61,6 +61,6 @@ Both SDKs expose targeted core recipes (`guide`), public identity status (`provi
 
 Portable archives are bytes in both SDKs. Keeping the original archive bytes preserves large integers across runtime languages. Store archives in a private location and import into a new development project. Attachments are project-wide; applications can reference a file's returned ID in a resource field.
 
-For immutable catalog reads, export a selected resource with multiple scoped source credentials. Both SDKs can also fetch the caller’s raw snapshot bytes. [Catalog export and SDK calls](../docs/standalone-catalog.md)
+For immutable catalog reads, export a selected resource to Flask, PHP or Laravel with multiple scoped source credentials. Both SDKs can also fetch the caller’s raw snapshot bytes. [Catalog export and SDK calls](../docs/standalone-catalog.md)
 
 To generate a standalone Flask service for selected frozen project expressions, use the operator exporter. [Flask export](../docs/standalone-flask.md)

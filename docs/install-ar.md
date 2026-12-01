@@ -162,3 +162,17 @@ python3 sdk/standalone/export_catalog.py --url "$NEXUS_URL" --project-id "$NEXUS
 ```
 
 ملف المصادر خاص بالمشغّل وصلاحيته 0600. يعرض الدليل طريقة إنشائه من متغيّرات البيئة. تظل بيانات الكتالوج ثابتة إلى التصدير التالي. لسحب وصول بائع من خدمة Flask القائمة، احذف مفتاح نطاقه من إعداداتها وأعد تشغيل عمّال الخدمة. يمكنك استرجاع التعليمات من النواة بطلب `GET /v1/guides/standalone-catalog`. [تفاصيل الإعداد](standalone-catalog.md)
+
+## تصدير الكتالوج إلى PHP أو Laravel
+
+بعد تجميد المشروع واختيار صلاحيات الكتالوج والبائعين، مرّر `--target php` أو `--target laravel` إلى أداة التصدير نفسها. مثلًا لإنشاء مشروع Laravel للكتب، نفّذ من مجلد شيفرة النواة.
+
+```sh
+python3 sdk/standalone/export_catalog.py --target laravel --url "$NEXUS_URL" \
+  --project-id "$NEXUS_PROJECT_ID" --resource books --sources-file ./catalog-sources.json --out ./laravel-books
+cd laravel-books
+composer install --no-dev --prefer-dist --no-interaction
+php artisan --version
+```
+
+اتّبع README الناتج لإنشاء مفاتيح جديدة وتشغيل التطبيق. وجّه خادم الويب إلى مجلد `public/` فقط. تبقى قاعدة البيانات والملفات الخاصة خارج مجلد الويب. يقدّم المشروع المستقل واجهات القراءة، واختيار الحقول، وترقيم الصفحات، بحسب صلاحيات كل نطاق وقت التصدير. للاطّلاع على التعليمات من النواة اطلب `GET /v1/guides/standalone-catalog`. [دليل التصدير](standalone-catalog.md)

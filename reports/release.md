@@ -567,3 +567,39 @@ At the 2,000 requests/s stage of four five-second-per-stage runs, the uncached i
 The PostgreSQL-backed Go suite passed 285 tests and subtests, with the race detector green in eight packages. All 28 standalone target unit tests passed. The existing standalone pricing, signed function update and six-account bookstore fixtures also passed. The local preview kept its original database container and sample store data and served the catalog guide over both HTTP and MCP.
 
 [Machine-readable results](standalone-catalog.json) · [Reproduce](../tests/README.md#standalone-flask-catalog-and-scoped-snapshots) · [Catalog operator guide](../docs/standalone-catalog.md)
+
+## Standalone PHP and Laravel book catalogs
+
+A frozen project's scoped catalog can now be exported to plain PHP or a Laravel 13 application. Laravel registers a real HTTP controller and ships its Composer lock and Artisan entry point. The generated service reads its local SQLite file. The source exporter acquires each caller's view through the existing authenticated API. The PHP targets export one resource and up to eight scoped read grants. Order and payment workflows are outside this export.
+
+A seven-book source was exercised through 330 HTTP checks across the source, Flask, plain PHP and Laravel. Each detached PHP target was also checked after restart. The source API processes had stopped and the test PostgreSQL container had been removed. Each seller saw three books including its own draft. The public-facing grant saw four published titles and their prices. Withdrawing a source seller role prevented re-export with that session. The generated services rejected writes with HTTP 405. Both protected the database and private manifest from direct HTTP access.
+
+A separate wire test preserved a 45-digit JSON integer, fractional and scientific notation, signed 64-bit limits, an exact decimal string, Unicode, binary and null values through all three targets. The SDKs received the same 1,172-byte scoped snapshot. A second disposable project used the resource name `research_notes`. Both SDKs received all 1,181 bytes and each generated target served the same typed data on its own research-notes route after source shutdown. The PHP recovery test atomically rotated a key on a running server, observed HTTP 403 for the old key and recovered exact rows after restoring the original database. A structurally valid SQLite file with the wrong digest returned HTTP 503 on data reads. The lightweight health probe stayed available during that specific integrity mismatch.
+
+The plain PHP package also passed its integrity recovery drill and 43 catalog requests on PHP 8.2.36 with SQLite 3.46.1. The framework was tested on PHP 8.4.27 and SQLite 3.46.1. Composer 2.11.3 installed the 75 locked runtime packages from a private populated cache with its network disabled. A separate official advisory check returned zero advisories for the lock on December 1, 2026. The test exposed a Laravel default which tried to clear an unrelated database-backed cache. The generated file cache configuration allowed both `php artisan optimize` and `php artisan optimize:clear` to complete, with scoped reads verified in both configurations.
+
+| PHP-FPM recovery through Nginx | Plain PHP | Laravel |
+|---|---:|---:|
+| Time to observe replacement of an interrupted worker | 20.493 ms | 22.913 ms |
+| Master restart through verification of all three scopes | 50.246 ms | 328.909 ms |
+| Superseded seller key / protected files | 403 / 404 | 403 / 404 |
+
+The gateway used one Nginx worker and two PHP-FPM workers per target. The test confirmed from the private access log that each worker served scoped responses. During the separate full upstream interruption, Nginx returned HTTP 502. Both catalogs recovered on the original Nginx listener.
+
+The PostgreSQL-backed suite passed 285 Go tests and subtests. The race detector passed in eight packages, and all 31 standalone target unit tests passed. The six-account marketplace, signed bookstore price update, and detached Flask pricing fixtures passed. The existing loopback preview retained its database container, store schema and sample product. Its HTTP and MCP catalog guides returned the same PHP and Laravel export instructions.
+
+### Scoped reads on two PHP-FPM workers
+
+On one local host the generator offered 100, 500, 1,000 and 2,000 requests per second for five seconds per stage. Sixteen HTTP clients rotated through three authenticated views of the seven-book fixture. Each response was checked against the exact bytes and headers for its scope. Across five configurations the generator offered 90,000 arrivals and sent 56,999 requests. Every transmitted response passed validation. The generator dropped 33,001 arrivals before sending them.
+
+| Configuration at 2,000 offered/s | Valid responses/s including drain | P95 from scheduled arrival (ms) | Dropped of 10,000 arrivals |
+|---|---:|---:|---:|
+| Plain PHP, OPcache off | 1,994.33 | 15.622 | 27 |
+| Plain PHP, OPcache on | 1,999.86 | 2.482 | 0 |
+| Laravel, OPcache off | 38.00 | 1,343.198 | 9,763 |
+| Laravel, OPcache on | 596.26 | 92.115 | 6,974 |
+| Laravel, OPcache on and Artisan caches built | 793.33 | 76.505 | 5,991 |
+
+Both OPcache-enabled Laravel configurations handled all 2,500 arrivals during the 500/s stage. Running `php artisan optimize` on the release reduced P95 at that stage from 15.374 to 7.515 ms in this run. The workload used a small fixed catalog, a local Unix FastCGI socket, two PHP-FPM workers, one Nginx worker and JIT disabled. The results file includes P50/P95/P99, CPU, sampled RSS, and dropped arrivals by cause for each stage. Summed RSS includes shared pages in each process.
+
+[Measurements](standalone-php.json) · [Run the tests](../tests/README.md#standalone-php-and-laravel-catalogs) · [Export a catalog](../docs/standalone-catalog.md)

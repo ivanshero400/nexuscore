@@ -119,7 +119,7 @@ def export(path, project_id, source_args, env):
     verify(child.returncode == 0, f"Standalone exporter exited with status {child.returncode}")
 
 
-def inspect_bundle(path, excluded):
+def inspect_bundle(path, excluded, *, entrypoint="app.py"):
     files = {}
     for file in sorted(path.rglob("*")):
         verify(not file.is_symlink(), "Bundle must contain regular files and directories")
@@ -130,7 +130,7 @@ def inspect_bundle(path, excluded):
         verify(all(value.encode() not in content for value in excluded),
                f"Source credentials, unselected definitions or catalog data found in {file.name}")
         files[str(file.relative_to(path))] = hashlib.sha256(content).hexdigest()
-    verify("app.py" in files, "Missing generated Flask entry point")
+    verify(entrypoint in files, "Missing generated application entry point")
     return files
 
 
