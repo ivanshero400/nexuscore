@@ -1,6 +1,12 @@
 # NexusCore release checkpoint
 
-**State:** local release candidate with native PostgreSQL, standalone HTTP, MCP, SDKs and a separate browser console. Includes compound unique constraints, scoped relationship queries, declarative schedules, transactional event triggers and project-scoped TTL caching. The deployment is private. No live provider credentials or paid accounts were used.
+**State:** public source preview with native PostgreSQL, standalone HTTP, MCP, SDKs and a separate browser console. Includes compound unique constraints, scoped relationship queries, declarative schedules, transactional event triggers and project-scoped TTL caching. Verification uses private test instances. Provider integration has been exercised with local fixtures.
+
+## Public preview verification
+
+- On 3 December 2026, a disposable Go 1.26.11 instance on PostgreSQL 16.15 served capability and guide discovery. The store bootstrap, five example applications in development and frozen mode, access policies, atomic files and batches, and signed release acceptance passed. The PostgreSQL-backed Go suite passed with serial package execution. The MCP and Python/TypeScript SDK checks passed.
+- Govulncheck 1.10.0 reported no known Go vulnerabilities for the preview source and `v0.1.0-rc.1` at audit time. Composer audit reported no security advisories for the preview catalog lockfile. Gitleaks found no remaining alerts after reviewing three exact historical fingerprints for synthetic UUIDs and a public file checksum. Repeat these checks against current advisories using the [release audit guide](docs/release-audit.md).
+- The [model guide](docs/models.md) defines candidate evaluations. Live results for the named model IDs and scans of deployment-specific container images are pending.
 
 ## Verified scope
 

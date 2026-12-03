@@ -1,0 +1,6 @@
+# Historical generic-api-key false positives. Keep these fingerprint-specific.
+# SHA-256 checksum of the public inventory helper.
+7c431fdeba17079ae22c42f5eec5f8a81a5590f9:reports/restored-project-keys-allowlist.json:generic-api-key:55
+# Synthetic user UUIDs in the disposable restore fixture.
+ab12be4b341e03e93349925d801935302c41d203:tests/run_restore_inventory.py:generic-api-key:27
+ab12be4b341e03e93349925d801935302c41d203:tests/run_restore_inventory.py:generic-api-key:28

@@ -4,6 +4,8 @@
 - [Installation and example client](README.md)
 - [Agent workflow and trust boundaries](AGENTS.md)
 - [Arabic installation](docs/install-ar.md)
+- [Configure and evaluate model clients](docs/models.md)
+- [Audit a tagged release](docs/release-audit.md)
 - [JSON/YAML compiler CLI](docs/cli.md)
 - [Agent guides and scoped relation queries](docs/query.md)
 - [Account role assignment, session access and restore reviews](docs/account-roles.md) (GET /v1/guides/account-roles)
@@ -33,7 +35,7 @@
 - [Jobs and webhook delivery](docs/jobs.md)
 - [Acceptance and limitations](STATUS.md)
 
-First requests: GET /healthz, GET /v1/capabilities, GET /v1/guides/index, GET /v1/integrations/paypal/instructions.
+First requests: GET /healthz, GET /v1/capabilities, GET /v1/guides/index. Then fetch the one topic or resource needed for the task.
 For quotas and counters, request GET /v1/guides/metrics. Project editors can read GET /v1/projects/{id}/metrics.
 Project requests use Authorization: Bearer <scoped credential>.
 Discovery: GET /v1/projects/{id}/schema?resource=products and GET /v1/projects/{id}/openapi.

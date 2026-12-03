@@ -1,0 +1,83 @@
+name: Release audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  schedule:
+    - cron: '31 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing v-prefixed release tag to audit. Leave blank for the current branch.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Go and Composer advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select audit revision
+        id: revision
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            if ! [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9._-]*$ ]]; then
+              echo 'Enter an existing v-prefixed release tag.' >&2
+              exit 2
+            fi
+            revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+            git switch --detach "$revision"
+          fi
+          printf 'Auditing %s with current advisory data.\n' "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Scan Go source
+        run: |
+          GOBIN="$RUNNER_TEMP/nexus-audit" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          "$RUNNER_TEMP/nexus-audit/govulncheck" ./...
+      - name: Audit locked Composer packages
+        if: ${{ !cancelled() && steps.revision.outcome == 'success' }}
+        run: |
+          catalog=sdk/standalone/laravel_catalog
+          if [ -f "$catalog/composer.lock" ]; then
+            composer audit --locked --no-plugins --no-scripts --no-interaction --working-dir "$catalog"
+          else
+            echo 'This revision has no Laravel catalog lockfile.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  secrets:
+    name: Git history secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run pinned Gitleaks
+        run: |
+          download_dir=$(mktemp -d)
+          asset=gitleaks_8.30.1_linux_x64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$asset" \
+            --output "$download_dir/$asset"
+          (
+            cd "$download_dir"
+            printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb "$asset" | sha256sum --check
+            tar -xzf "$asset" gitleaks
+          )
+          "$download_dir/gitleaks" git --redact=100 --no-banner --log-opts='--all' .

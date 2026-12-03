@@ -1,0 +1,96 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Go, SDK and MCP tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Verify Go modules and run vet
+        run: |
+          go mod verify
+          go vet ./...
+      - name: Run Go tests against disposable PostgreSQL
+        run: |
+          container="nexus-go-tests-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          password=$(openssl rand -hex 32)
+          trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          docker run --rm --detach --name "$container" \
+            --publish 127.0.0.1::5432 \
+            --env POSTGRES_PASSWORD="$password" --env POSTGRES_DB=nexus postgres:17-alpine
+          export container
+          timeout 90 bash -c 'until docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d nexus >/dev/null 2>&1; do sleep 1; done'
+          address=$(docker port "$container" 5432/tcp)
+          export NEXUS_TEST_DSN="postgres://postgres:$password@$address/nexus?sslmode=disable"
+          export NEXUS_TEST_DATABASE_URL="$NEXUS_TEST_DSN"
+          # Provisioning uses a shared database lock across packages.
+          go test -p 1 -count=1 ./...
+      - name: Run SDK and MCP checks
+        run: |
+          python3 mcp/test_protocol.py
+          python3 sdk/python/test_batch.py
+          node --test sdk/typescript/*.test.mjs
+
+  quickstart:
+    name: Docker quickstart and HTTP acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: nexus-ci
+      NEXUS_PORT: '18975'
+      NEXUS_URL: http://127.0.0.1:18975
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Start a clean checkout
+        run: |
+          ./ops/init.sh
+          docker compose up -d --no-build --wait --wait-timeout 120
+          for endpoint in /healthz /v1/capabilities /v1/guides/index; do
+            curl --fail --silent --show-error "$NEXUS_URL$endpoint"
+          done
+          python3 ops/demo.py store --prepare-only
+      - name: Verify documented HTTP boundaries and signed updates
+        run: |
+          set -a
+          . ./.env
+          set +a
+          python3 tests/examples.py --base "$NEXUS_URL"
+          python3 tests/examples.py --base "$NEXUS_URL" --freeze
+          python3 tests/access.py --base "$NEXUS_URL"
+          python3 tests/policies.py --base "$NEXUS_URL"
+          python3 tests/files_batch.py --base "$NEXUS_URL"
+          mkdir -p "$RUNNER_TEMP/nexus-bin"
+          container=$(docker compose ps -q core)
+          docker cp "$container:/usr/local/bin/nexus-sign" "$RUNNER_TEMP/nexus-bin/nexus-sign"
+          python3 tests/releases.py --base "$NEXUS_URL" \
+            --signer "$RUNNER_TEMP/nexus-bin/nexus-sign" --private-key .nexus/offline/release.key
+      - name: Stop the disposable instance
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose down --volumes
+          fi

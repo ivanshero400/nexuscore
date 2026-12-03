@@ -1,15 +1,20 @@
 # تشغيل NexusCore وربط أول تطبيق
 
-تحتاج إلى خادم Linux يشغّل Docker وCompose v2، وأداة OpenSSL. تحتاج إلى Python 3.10 أو أحدث إذا أردت فتح لوحة الإدارة أو التطبيقات التجريبية. تُحفظ بيانات كل مشروع في قاعدة PostgreSQL خاصة به. تستطيع إغلاق اللوحة ومواصلة استخدام التطبيق والنواة.
+تحتاج إلى Linux أو WSL2 مع Docker وCompose v2، وأداة OpenSSL. تحتاج إلى Python 3.10 أو أحدث إذا أردت فتح لوحة الإدارة أو التطبيقات التجريبية. تُحفظ بيانات كل مشروع في قاعدة PostgreSQL خاصة به. تستطيع إغلاق اللوحة ومواصلة استخدام التطبيق والنواة.
+
+[دليل النماذج](models.md#اختيار-النموذج-واختباره) · [فحص الإصدارات](release-audit.md#فحص-إصدار-منشور) · [المساهمة](../CONTRIBUTING.md)
 
 ## أول تشغيل
 
-نفّذ من مجلد الشيفرة:
+نفّذ في طرفية Linux. على WSL2 تأكد من وصول التوزيعة إلى Docker عبر `docker info` ومن توفر Compose v2 عبر `docker compose version`.
 
 ```sh
+git clone https://github.com/ivanshero400/nexuscore.git
+cd nexuscore
 ./ops/init.sh
 docker compose up -d --no-build --wait
 curl --fail http://127.0.0.1:8080/healthz
+curl --fail http://127.0.0.1:8080/v1/capabilities
 curl --fail http://127.0.0.1:8080/v1/guides/index
 python3 ops/demo.py store
 ```

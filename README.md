@@ -1,9 +1,53 @@
 # NexusCore
 
-NexusCore is a self-hosted backend kernel for applications, dashboards and AI clients. One versioned project definition drives native PostgreSQL tables, authorization, HTTP APIs, OpenAPI, workflows and optional isolated functions. The core runs independently of every UI and AI provider.
+**Define your backend once. Run it on your own PostgreSQL.**
 
-[دليل التشغيل بالعربية](docs/install-ar.md) · [Feature status and evidence](STATUS.md) · [Instructions for AI clients](llms.txt) · [Release verification](reports/release.md) · [Console preview](reports/console.png)
+NexusCore turns one versioned JSON definition into real PostgreSQL tables, scoped HTTP APIs, OpenAPI contracts and transactional workflows. Build a store, an administration console or an AI client against the same project. Each project has its own database and credentials.
 
+[![Verify](https://github.com/ivanshero400/nexuscore/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/ivanshero400/nexuscore/actions/workflows/verify.yml)
+[![Release audit](https://github.com/ivanshero400/nexuscore/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/ivanshero400/nexuscore/actions/workflows/audit.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-234638)](LICENSE)
+
+[Quickstart](#quickstart) · [دليل التشغيل بالعربية](docs/install-ar.md) · [Model guide](docs/models.md) · [Audit a release](docs/release-audit.md) · [Contribute](CONTRIBUTING.md)
+
+NexusCore is in public preview. See the [releases](https://github.com/ivanshero400/nexuscore/releases) for tagged builds and the [verification report](reports/verification.md) for measured behavior.
+
+## Quickstart
+
+Use Linux or WSL2 with Docker Engine, Compose v2, BuildKit, OpenSSL and Python 3.10 or later. Run the commands inside your Linux shell. On WSL2, check from the same distribution that `docker info` can reach the engine and `docker compose version` reports Compose v2.
+
+```sh
+git clone https://github.com/ivanshero400/nexuscore.git
+cd nexuscore
+./ops/init.sh
+docker compose up -d --no-build --wait
+curl --fail http://127.0.0.1:8080/healthz
+curl --fail http://127.0.0.1:8080/v1/capabilities
+curl --fail http://127.0.0.1:8080/v1/guides/index
+python3 ops/demo.py store
+```
+
+Open the loopback URL printed by the console and use the one-time login code printed in that terminal. The store demo creates an actual PostgreSQL-backed project with products, orders and a stock-reservation workflow. In the console, open Records, choose `products` and create a row with a SKU, title, unit price and stock. Use a decimal string such as `"19.95"` for the price. The five choices are `store`, `social`, `booking`, `rides` and `knowledge`. Repeating the command reopens the saved project. Use `--prepare-only` to provision from a noninteractive shell. Project credentials are saved under `.nexus/` with private permissions. Keep that directory and `.env` out of client bundles and Git.
+
+If port 8080 is already in use, set `NEXUS_PORT=8081` in the generated `.env` before starting Compose. Use `http://127.0.0.1:8081` for discovery and run `NEXUS_URL=http://127.0.0.1:8081 python3 ops/demo.py store`.
+
+PostgreSQL has no host port. Compose publishes the kernel on loopback. `docker compose stop` stops it and keeps its data, and `docker compose up -d --wait` starts it again. To rebuild a changed checkout, run `./ops/build.sh` before `docker compose up -d --no-build --wait`. The optional build argument environment variable `NEXUS_BUILD_CA` points to a CA bundle for a private build network.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Definition["Versioned JSON definition"] --> Review["Plan and review"]
+    Review --> Kernel["NexusCore · Go"]
+    Apps["Your app · SDK · MCP client"] -->|"Scoped HTTP requests"| Kernel
+    Kernel --> Data["Project database · PostgreSQL"]
+```
+
+- **Build on a public contract.** Use the generated OpenAPI and scoped projections from your own app, the shipped console or a model client.
+- **Guard business operations.** Declare workflows such as stock reservation across records in a database transaction. A stable idempotency key lets the supported operation return the original result after a lost response.
+- **Review what changes.** Preview the full definition in development, then ship a signed update to the exact frozen production target.
+
+![NexusCore project console showing the products schema](reports/console.png)
 
 ## Use NexusCore to generate a backend
 
@@ -16,22 +60,6 @@ Freeze the desired project revision. For a new Laravel service, run the project 
 | Python / Flask | A read-only catalog, or a service running selected frozen integer expression functions such as a price calculation. [Catalog](docs/standalone-catalog.md) · [Functions](docs/standalone-flask.md) |
 
 These profiles export backend APIs. A full marketplace export would also need account and payment lifecycles, every business operation and any requested administration screens. Each of those would need an implementation and equivalence tests on its target framework.
-
-## Start on a clean Linux host
-
-Install Docker Engine with Compose v2 and BuildKit, OpenSSL, and Python 3.10+ for the optional console and examples. From this source directory run:
-
-```sh
-./ops/init.sh
-docker compose up -d --no-build --wait
-curl --fail http://127.0.0.1:8080/healthz
-curl --fail http://127.0.0.1:8080/v1/guides/index
-python3 ops/demo.py store
-```
-
-Open the loopback URL printed by the console and use the one-time login code printed in that terminal. The store demo creates a real project and installs its schema and stock-reservation workflow. The five choices are `store`, `social`, `booking`, `rides` and `knowledge`. Repeating the command reopens the saved project. Use `--prepare-only` to provision from a noninteractive shell. Project credentials are saved under `.nexus/` with private permissions. Keep that directory and `.env` out of client bundles and Git.
-
-PostgreSQL has no host port. Compose publishes the kernel on loopback. `docker compose stop` stops it and keeps its data, and `docker compose up -d --wait` starts it again. To rebuild a changed checkout, run `./ops/build.sh` before `docker compose up -d --no-build --wait`. The optional build argument environment variable `NEXUS_BUILD_CA` points to a CA bundle for a private build network.
 
 ## Connect an independent application
 
@@ -103,3 +131,7 @@ The Go binary requires a dedicated PostgreSQL cluster. The bootstrap connection 
 | Notify a signed-in user or send transactional email | [Notifications and SMTP](docs/notifications.md) |
 | Verify payment status and refunds | [Payment integrations](docs/integrations.md) |
 | Reproduce acceptance and performance checks | [Tests](tests/README.md) · [Measurements](reports/verification.md) · [Installation drill](reports/install.md) |
+
+## License
+
+NexusCore is published by [IvanShero](https://github.com/ivanshero400) under the [Apache License 2.0](LICENSE).

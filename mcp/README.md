@@ -1,5 +1,7 @@
 # NexusCore MCP
 
+See the [model guide](../docs/models.md) for a read-only first session and the evaluation cases to repeat when changing models or client adapters.
+
 The server speaks JSON-RPC 2.0 over standard input/output. Use Python 3.10 or newer. The MCP process calls the HTTP service with the selected project credential on every operation. It negotiates protocol 2025-11-25 and accepts the compatible 2025-06-18, 2025-03-26 and 2024-11-05 initialization versions.
 
 Configure a standard MCP client's process launcher with the absolute path to `mcp/server.py`. Set these environment variables through the host's secret-injection mechanism.
