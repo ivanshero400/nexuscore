@@ -1,5 +1,9 @@
 # NexusCore
 
+<p dir="rtl"><strong><a href="README.ar.md">اقرأني بالعربية</a></strong> · <a href="docs/install-ar.md">دليل التشغيل بالعربية</a></p>
+
+<p dir="rtl">NexusCore أداة مفتوحة المصدر لبناء الجزء الخلفي من تطبيقك. تكتب تعريفًا واحدًا يصف البيانات والصلاحيات والعمليات، فينشئ لك جداول PostgreSQL وواجهات API. ابدأ بمثال المتجر لتجربته على جهازك.</p>
+
 **Define your backend once. Run it on your own PostgreSQL.**
 
 NexusCore turns one versioned JSON definition into real PostgreSQL tables, scoped HTTP APIs, OpenAPI contracts and transactional workflows. Build a store, an administration console or an AI client against the same project. Each project has its own database and credentials.
